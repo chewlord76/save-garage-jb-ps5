@@ -1010,7 +1010,7 @@ SRV = {'s': None}
 
 STATE = {'console': None, 'paired': False, 'pairingStatus': 'unpaired', 'session': None, 'user': None, 'entryId': None, 'title': None, 'fileCount': 0,
          'slots': [], 'skipped': [], 'users': [], 'readyToUpload': False, 'network': None, 'reuseSummary': None,
-         'platform': None, 'encrypted': None, 'titleCopy': None, 'removedSaves': [], 'localFrom': None}
+         'platform': None, 'encrypted': None, 'jbPs5': None, 'titleCopy': None, 'removedSaves': [], 'localFrom': None}
 JOB = {'id': 0, 'kind': None, 'status': 'idle', 'stage': None, 'needPower': False, 'progress': None, 'error': None, 'hint': None, 'accounts': None,
        'wait': None, 'log': [], 'backup': [], 'crypto': {}}
 CHOICE = {'event': threading.Event(), 'owner': None, 'title': None}   # the PS5 account and GTA VI copy picked on the download page
@@ -2482,6 +2482,8 @@ def start_job(kind, fn, slots=None, target=None):
                 internal(e)
             else:
                 failed(code, str(e))
+        except (jbps5.JbPs5Error, xboxsave.XboxSaveError) as e:
+            failed(e.code, e.detail)
         except Exception as e:
             coded = os_fail(e)                  # a full drive, a data folder Windows won't let it write in: said plainly
             if coded is None:                   # a folder that isn't there, a path too long for Windows (path_fail)
@@ -6259,6 +6261,7 @@ def patch_prepare(slot_file, edits):
         with LOCK:
             slot.update(modified=True, applied=edits, changes=summarize(plog))
             enc_refresh()                       # an encrypted export made before this is out of date now
+            jb_refresh()
         stage('local_saved')
         return None
     mod = sess / 'mod' / Path(slot['dir']).name
@@ -6375,7 +6378,7 @@ SAVED_AT = 'saved-at.txt'                       # in a decrypted-edits folder: w
 FROM_DOWNLOAD = 'from-download.txt'
 FROM_DOWNLOAD_RE = re.compile(r'([0-9a-fA-F]{12})/([0-9]{8}-[0-9]{6}(?:/[0-9a-f]{24})?)')
 SESSION_FIELDS = ('session', 'slots', 'user', 'users', 'title', 'fileCount', 'selectionId',
-                  'entryId', 'readyToUpload', 'skipped', 'reuseSummary', 'platform', 'encrypted', 'titleCopy', 'removedSaves',
+                  'entryId', 'readyToUpload', 'skipped', 'reuseSummary', 'platform', 'encrypted', 'jbPs5', 'titleCopy', 'removedSaves',
                   'localFrom')
 
 
@@ -6398,7 +6401,7 @@ def read_from_download(folder):
 
 
 def open_decrypted(filename, data, subtitle='', platform=None, saved_at=None, encrypted=None, in_job=False, note_key=None,
-                   from_download=None):
+                   from_download=None, jbps5=None):
     """Open a decrypted save on its own (localEdit). platform, for a save that came from another platform or with its
     container (docs/API.md, "Saves from other platforms"): {'info': what state.platform shows, 'container': the ASAV it
     came in or None, 'base': the profile zip it came from or None}; kept in the session's platform/ folder, so the
@@ -6448,10 +6451,14 @@ def open_decrypted(filename, data, subtitle='', platform=None, saved_at=None, en
         if encrypted is not None:
             shutil.copytree(encrypted, dest / ENC_DIR, ignore=shutil.ignore_patterns(*ENC_TRANSIENT))
             enc = enc_public(dest)
+        jb = None
+        if jbps5 is not None:
+            shutil.copytree(jbps5, dest / JB_DIR, ignore=shutil.ignore_patterns(*JB_TRANSIENT))
+            jb = jb_public(dest)
         LOCAL_PREVIOUS.update({key: STATE.get(key) for key in SESSION_FIELDS})
         STATE.update(localEdit=True, session=str(dest), slots=[slot], user=None, users=[], title=None, fileCount=1,
                      selectionId=secrets.token_hex(12), entryId=None, readyToUpload=False, skipped=[], reuseSummary=None,
-                     platform=public, encrypted=enc, titleCopy=None, removedSaves=[], localFrom=came_from)
+                     platform=public, encrypted=enc, jbPs5=jb, titleCopy=None, removedSaves=[], localFrom=came_from)
         CACHE.clear()
 
 
@@ -6675,6 +6682,7 @@ def local_edit_files():
             entries.append({'id': f.parents[1].name, 'name': f.name, 'modified': int(f.stat().st_mtime),
                             'platform': source if source in ('ps5', 'xbox', 'victory', 'whiplash', 'pcport', 'vodka') else None, 'savedAt': saved,
                             'encrypted': (f.parents[1] / ENC_DIR / 'info.json').is_file(),
+                            'jbPs5': (f.parents[1] / JB_DIR / 'info.json').is_file(),
                             'noteKey': key, 'note': note_store().get(key)})      # 1.58.0 (#306): its own name and note
     return sorted(entries, key=lambda e: e['modified'], reverse=True)
 
@@ -9008,6 +9016,7 @@ def public_state(polling=False):
         s['garlic'] = garlic_state()
         s['garlicHealth'] = garlic_health()
         s['encryptedCrypto'] = enc_crypto_ready()      # an encrypted PS5 save can be opened and exported (sign-in or worker)
+        s['jbPs5Status'] = jb_status_public()
         s['backupService'] = backup_state()
         s['ownPs5'] = own_state()
         s['pool'] = pool_state()
@@ -10086,6 +10095,471 @@ def enc_download(selection):
     return (enc / 'export' / meta['name']).read_bytes(), meta['name']
 
 
+# ---------------- Direct Jailbroken PS5 bridge (engine/jbps5.py) ----------------
+import jbps5
+
+JB_SETTING = 'jbPs5'
+JB_DIR = 'jbps5'
+JB_TRANSIENT = ('work', 'export')
+
+
+def jb_elf_path():
+    return ROOT / 'assets' / 'ps5' / 'savegarage-jb-ps5.elf'
+
+
+def jb_backups_root():
+    return DATA / 'jb-ps5' / 'backups'
+
+
+def _jb_meta_cache_path():
+    return DATA / 'jb-ps5' / 'meta_cache.json'
+
+
+def _jb_meta_load():
+    try:
+        doc = json.loads(_jb_meta_cache_path().read_text('utf-8'))
+        return doc if isinstance(doc, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _jb_meta_save(cache):
+    p = _jb_meta_cache_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.parent / ('.meta_%d.tmp' % threading.get_ident())
+    tmp.write_text(json.dumps(cache, ensure_ascii=False), 'utf-8')
+    os.replace(tmp, p)
+
+
+def _jb_enrich_saves(saves, cache):
+    for s in saves:
+        m = cache.get(s.get('path') or '')
+        if isinstance(m, dict) and m.get('size') == s.get('size') and m.get('mtime') == s.get('mtime'):
+            if m.get('subtitle'):
+                s['subtitle'] = m['subtitle']
+            if m.get('savedAt'):
+                s['savedAt'] = m['savedAt']
+            if m.get('account'):
+                s['account'] = m['account']
+    return saves
+
+
+def jb_cfg():
+    try:
+        return jbps5.normalize_cfg(CFG.get(JB_SETTING))
+    except ValueError:
+        return {'host': '', 'port': jbps5.DEFAULT_PORT, 'elfldrPort': jbps5.DEFAULT_ELFLDR_PORT}
+
+
+def jb_status_public():
+    c = jb_cfg()
+    return {
+        'host': c['host'],
+        'port': c['port'],
+        'elfldrPort': c['elfldrPort'],
+        'keysReady': xbox_keys() is not None,
+        'elfReady': jb_elf_path().is_file(),
+        'backupsDir': str(jb_backups_root()),
+    }
+
+
+def jb_info(jb):
+    try:
+        info = json.loads((Path(jb) / 'info.json').read_text('utf-8'))
+    except (OSError, ValueError):
+        return None
+    return info if isinstance(info, dict) and jbps5.valid_ps5_path(info.get('ps5Path')) else None
+
+
+def jb_title(jb):
+    return (jb_info(jb) or {}).get('subtitle') or None
+
+
+def jb_export_info(jb):
+    try:
+        meta = json.loads((Path(jb) / 'export' / 'export.json').read_text('utf-8'))
+    except (OSError, ValueError):
+        return None
+    return meta if isinstance(meta, dict) and (Path(jb) / 'export' / 'export.zip').is_file() else None
+
+
+def jb_write_info(jb):
+    try:
+        meta = json.loads((Path(jb) / 'last_write.json').read_text('utf-8'))
+    except (OSError, ValueError):
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def jb_public(dest):
+    dest = Path(dest)
+    jb = dest / JB_DIR
+    info = jb_info(jb)
+    if info is None:
+        return None
+    out = {k: info.get(k) for k in ('host', 'port', 'uid', 'titleId', 'saveName', 'inner', 'ps5Path',
+                                    'account', 'subtitle', 'size', 'backupPath')}
+    out['export'] = None
+    out['lastWrite'] = None
+    edited = dest / 'edited' / info['inner']
+    current = edited if edited.is_file() else dest / 'dec' / info['saveName'] / info['inner']
+    try:
+        now_sha = hashlib.sha256(current.read_bytes()).hexdigest()
+    except OSError:
+        now_sha = None
+    em = jb_export_info(jb)
+    if em:
+        out['export'] = {k: em.get(k) for k in ('account', 'accountChanged', 'time', 'created', 'packedSize')}
+        out['export']['upToDate'] = now_sha is not None and now_sha == em.get('jsavSha256')
+    wm = jb_write_info(jb)
+    if wm:
+        out['lastWrite'] = {k: wm.get(k) for k in ('targetPath', 'backupPath', 'account', 'writtenAt', 'size')}
+        out['lastWrite']['upToDate'] = now_sha is not None and now_sha == wm.get('jsavSha256')
+    return out
+
+
+def jb_refresh():
+    if STATE.get('localEdit') and STATE.get('jbPs5') and STATE.get('session'):
+        STATE['jbPs5'] = jb_public(STATE['session'])
+
+
+def jb_settings(body):
+    cfg = jbps5.normalize_cfg(body)
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+        save_config(**{JB_SETTING: cfg})
+    return jb_status_public()
+
+
+def jb_test(body):
+    cfg = jbps5.normalize_cfg(body if isinstance(body, dict) and body.get('host') else jb_cfg())
+    if not cfg['host']:
+        raise Fail('jb_bad_host', 'Enter your jailbroken PS5 IP address')
+    info = jbps5.health(cfg['host'], cfg['port'])
+    return {'ok': True, 'health': info, 'host': cfg['host'], 'port': cfg['port']}
+
+
+def jb_deploy(body):
+    cfg = jbps5.normalize_cfg(body if isinstance(body, dict) and body.get('host') else jb_cfg())
+    if not cfg['host']:
+        raise Fail('jb_bad_host', 'Enter your jailbroken PS5 IP address')
+    info = jbps5.send_elfldr(cfg['host'], jb_elf_path(), elfldr_port=cfg['elfldrPort'], jb_port=cfg['port'])
+    with LOCK:
+        save_config(**{JB_SETTING: cfg})
+    return {'ok': True, 'health': info, 'host': cfg['host'], 'port': cfg['port']}
+
+
+def jb_list_saves(host=None, port=None):
+    c = jb_cfg()
+    h = (host or c['host']).strip()
+    p = jbps5.check_port(int(port) if port else None, c['port'])
+    if not h:
+        raise Fail('jb_bad_host', 'Enter your jailbroken PS5 IP address')
+    raw_saves = jbps5.list_saves(h, p)
+    gta_set = set(GTA_TITLES)
+    saves = []
+    for s in raw_saves:
+        tid = str(s.get('titleId') or '')
+        sname = str(s.get('saveName') or '')
+        is_gta = tid in gta_set
+        is_story = bool(s.get('isStory'))
+        saves.append({
+            'uid': str(s.get('uid') or ''),
+            'titleId': tid,
+            'saveName': sname,
+            'inner': encsave.inner_name(sname) if is_story else sname,
+            'path': str(s.get('path') or ''),
+            'size': int(s.get('size') or 0),
+            'mtime': int(s.get('mtime') or 0),
+            'isAutosave': bool(s.get('isAutosave')),
+            'isStory': is_story,
+            'isGta': is_gta,
+        })
+    _jb_enrich_saves(saves, _jb_meta_load())
+    saves.sort(key=lambda x: (not x['isGta'], not x['isStory'], x['uid'], x['titleId'], x['isAutosave'], -(x['mtime'] or 0), x['saveName']))
+    return {'ok': True, 'host': h, 'port': p, 'saves': saves}
+
+
+def jb_peek_saves(body):
+    c = jb_cfg()
+    h = str((body or {}).get('host') or c['host']).strip()
+    p = jbps5.check_port((body or {}).get('port'), c['port'])
+    if not h or not jbps5.valid_host(h):
+        raise Fail('jb_bad_host', 'Enter a valid PS5 IP address')
+    listed = jb_list_saves(h, p)
+    saves = listed['saves']
+    wanted = set((body or {}).get('paths') or [])
+    cache = _jb_meta_load()
+    changed = False
+    for s in saves:
+        ps5_path = s['path']
+        if wanted and ps5_path not in wanted:
+            continue
+        if not wanted and not (s['isGta'] and s['isStory']):
+            continue
+        cached = cache.get(ps5_path)
+        if isinstance(cached, dict) and cached.get('size') == s['size'] and cached.get('mtime') == s['mtime'] and cached.get('subtitle'):
+            continue
+        try:
+            bundle = jbps5.pull_bundle(h, p, ps5_path)
+            sfo_raw, acct = jbps5.extract_sfo_from_bundle(bundle)
+            sfo = sfo_fields_bytes(sfo_raw)
+            subtitle = sfo.get('SUBTITLE') if isinstance(sfo.get('SUBTITLE'), str) else ''
+            saved_at = savetimes.from_params(sfo.get('PARAMS'))
+            cache[ps5_path] = {
+                'size': s['size'],
+                'mtime': s['mtime'],
+                'subtitle': subtitle,
+                'savedAt': saved_at,
+                'account': acct,
+            }
+            changed = True
+        except Exception:
+            continue
+    if changed:
+        _jb_meta_save(cache)
+        _jb_enrich_saves(saves, cache)
+    return {'ok': True, 'host': h, 'port': p, 'saves': saves}
+
+
+def jb_open_start(body):
+    with LOCK:
+        if JOB['status'] == 'running' or STATE.get('localEdit'):
+            raise Fail('busy')
+    c = jb_cfg()
+    host = str((body or {}).get('host') or c['host']).strip()
+    port = jbps5.check_port((body or {}).get('port'), c['port'])
+    ps5_path = str((body or {}).get('path') or '').strip()
+    if not host or not jbps5.valid_host(host):
+        raise Fail('jb_bad_host', 'Enter a valid PS5 IP address')
+    if not jbps5.valid_ps5_path(ps5_path):
+        raise Fail('jb_bad_path', 'Invalid PS5 save path')
+    keys = xbox_keys()
+    if keys is None:
+        raise Fail('xbox_keys_missing', 'Download or load the GTA VI save key file (keys.json) first')
+    return start_job('jb-open', lambda: job_jb_open(host, port, ps5_path, keys))
+
+
+def job_jb_open(host, port, ps5_path, keys):
+    stage('jb_backing_up')
+    parts = ps5_path.split('/')
+    uid, title_id, save_name = parts[3], parts[5], parts[6]
+    log('Backing up original %s (%s) from %s...' % (save_name, title_id, host))
+    raw_img = jbps5.download_raw(host, port, ps5_path)
+    stage('jb_pulling')
+    log('Decrypting temporary copy on jailbroken PS5 (original stays untouched)...')
+    bundle = jbps5.pull_bundle(host, port, ps5_path)
+    backup_zip = jbps5.save_immutable_backup(jb_backups_root(), host, uid, title_id, save_name, raw_img, bundle)
+    log('Saved immutable backup: %s' % backup_zip)
+
+    stage('jb_opening')
+    extracted = jbps5.extract_save_from_bundle(bundle, save_name, keys)
+    sfo = sfo_fields_bytes(extracted['sfoRaw'])
+    subtitle = sfo.get('SUBTITLE') if isinstance(sfo.get('SUBTITLE'), str) else ''
+    sfo_title = sfo.get('TITLE_ID') if isinstance(sfo.get('TITLE_ID'), str) else title_id
+    saved_at = savetimes.from_params(sfo.get('PARAMS'))
+    try:
+        cache = _jb_meta_load()
+        cache[ps5_path] = {
+            'size': len(raw_img),
+            'mtime': int(time.time()) if ps5_path not in cache else cache[ps5_path].get('mtime', 0),
+            'subtitle': subtitle,
+            'savedAt': saved_at,
+            'account': extracted['account'],
+        }
+        _jb_meta_save(cache)
+    except Exception:
+        pass
+
+    work = DATA / 'jb-ps5' / 'work' / secrets.token_hex(12)
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        (work / 'bundle.zip').write_bytes(bundle)
+        if extracted['asavTemplate'] is not None:
+            (work / 'asav_template.bin').write_bytes(extracted['asavTemplate'])
+        (work / 'raw_inner.bin').write_bytes(extracted['rawSave'])
+        info = {
+            'host': host,
+            'port': port,
+            'uid': uid,
+            'titleId': sfo_title[:16] or title_id,
+            'saveName': extracted['imageName'],
+            'inner': extracted['inner'],
+            'ps5Path': ps5_path,
+            'account': extracted['account'],
+            'subtitle': subtitle,
+            'size': len(raw_img),
+            'backupPath': str(backup_zip),
+            'created': int(time.time()),
+        }
+        (work / 'info.json').write_text(json.dumps(info), 'utf-8')
+        open_decrypted(
+            extracted['inner'],
+            extracted['jsav'],
+            subtitle=subtitle,
+            saved_at=saved_at,
+            jbps5=work,
+            in_job=True,
+        )
+        stage('jb_opened')
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def sfo_fields_bytes(raw_sfo):
+    tmp = DATA / 'jb-ps5' / ('_sfo_%d.tmp' % threading.get_ident())
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        tmp.write_bytes(raw_sfo)
+        return sfo_fields(tmp)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _jb_session_context(selection, account_given):
+    with LOCK:
+        if not STATE.get('localEdit') or STATE.get('selectionId') != selection:
+            raise Fail('selection_changed')
+        if not STATE.get('jbPs5'):
+            raise Fail('jb_not_open')
+        sess, slot = Path(STATE['session']), STATE['slots'][0]
+    jb = sess / JB_DIR
+    info = jb_info(jb)
+    if info is None:
+        raise Fail('jb_not_open')
+    jsav = local_result(slot).read_bytes()
+    keys = xbox_keys()
+    acct = None if account_given in (None, '') else encsave.checked_account(account_given)
+    return sess, jb, info, jsav, keys, acct
+
+
+def _jb_build_for_session(selection, account_given):
+    sess, jb, info, jsav, keys, acct = _jb_session_context(selection, account_given)
+    if info['inner'] == savedit.AUTOSAVE_FILE and len(jsav) > savedit.AUTOSAVE_MAX:
+        raise Fail('save_autosave_too_big', '%d bytes, at most %d' % (len(jsav), savedit.AUTOSAVE_MAX))
+    bundle = (jb / 'bundle.zip').read_bytes()
+    tpl_path = jb / 'asav_template.bin'
+    asav_tpl = tpl_path.read_bytes() if tpl_path.is_file() else None
+    raw_old_p = jb / 'raw_inner.bin'
+    raw_old = raw_old_p.read_bytes() if raw_old_p.is_file() else None
+    zip_bytes, meta = jbps5.build_push_zip(bundle, asav_tpl, info['inner'], jsav, keys, account_hex=acct, raw_old_save=raw_old)
+    return sess, jb, info, zip_bytes, meta
+
+
+def jb_export_start(body):
+    with LOCK:
+        if not STATE.get('localEdit') or body.get('selectionId') != STATE.get('selectionId'):
+            raise Fail('selection_changed')
+        if not STATE.get('jbPs5'):
+            raise Fail('jb_not_open')
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+    sel = body.get('selectionId')
+    acct = body.get('account')
+    return start_job('jb-export', lambda: job_jb_export(sel, acct))
+
+
+def job_jb_export(selection, account_given):
+    stage('jb_packing')
+    sess, jb, info, zip_bytes, meta = _jb_build_for_session(selection, account_given)
+    exp = jb / 'export'
+    shutil.rmtree(exp, ignore_errors=True)
+    exp.mkdir(parents=True)
+    (exp / 'export.zip').write_bytes(zip_bytes)
+    meta['created'] = int(time.time())
+    meta['name'] = '%s_%s_edited.zip' % (info['titleId'], info['saveName'])
+    (exp / 'export.json').write_text(json.dumps(meta), 'utf-8')
+    with LOCK:
+        if STATE.get('session') == str(sess):
+            STATE['jbPs5'] = jb_public(sess)
+    stage('jb_exported')
+
+
+def jb_download(selection):
+    with LOCK:
+        if not STATE.get('localEdit') or selection != STATE.get('selectionId') or not STATE.get('jbPs5'):
+            raise Fail('selection_changed')
+        jb = Path(STATE['session']) / JB_DIR
+    meta = jb_export_info(jb)
+    if meta is None:
+        raise Fail('jb_no_export')
+    return (jb / 'export' / 'export.zip').read_bytes(), meta.get('name') or 'ps5_save_edited.zip'
+
+
+def jb_push_start(body):
+    if not isinstance(body, dict) or body.get('confirmOverwrite') is not True:
+        raise Fail('jb_overwrite_not_confirmed', 'You must explicitly confirm overwriting the PS5 save slot')
+    with LOCK:
+        if not STATE.get('localEdit') or body.get('selectionId') != STATE.get('selectionId'):
+            raise Fail('selection_changed')
+        if not STATE.get('jbPs5'):
+            raise Fail('jb_not_open')
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+    sel = body.get('selectionId')
+    acct = body.get('account')
+    target_path = body.get('targetPath')
+    return start_job('jb-push', lambda: job_jb_push(sel, acct, target_path))
+
+
+def job_jb_push(selection, account_given, target_path):
+    stage('jb_packing')
+    sess, jb, info, jsav, keys, acct = _jb_session_context(selection, account_given)
+    target = str(target_path or info['ps5Path']).strip()
+    if not jbps5.valid_ps5_path(target):
+        raise Fail('jb_bad_path', target)
+    c = jb_cfg()
+    host = info.get('host') or c['host']
+    port = int(info.get('port') or c['port'])
+    if target == info['ps5Path']:
+        _, _, _, zip_bytes, meta = _jb_build_for_session(selection, account_given)
+    else:
+        parts = target.split('/')
+        t_uid, t_title, t_save_name = parts[3], parts[5], parts[6]
+        t_canon = encsave.canon_image(t_save_name)
+        if not t_canon:
+            raise Fail('jb_not_story', 'Only GTA VI story saves (Autosave or manual slots) are supported: %s' % t_save_name)
+        t_inner = encsave.inner_name(t_canon)
+        if t_inner == savedit.AUTOSAVE_FILE and len(jsav) > savedit.AUTOSAVE_MAX:
+            raise Fail('save_autosave_too_big', '%d bytes, at most %d' % (len(jsav), savedit.AUTOSAVE_MAX))
+        log('Reading target slot %s and saving PC backup before replacing...' % t_save_name)
+        t_raw = jbps5.download_raw(host, port, target)
+        t_bundle = jbps5.pull_bundle(host, port, target)
+        jbps5.save_immutable_backup(jb_backups_root(), host, t_uid, t_title, t_save_name, t_raw, t_bundle)
+        t_ex = jbps5.extract_save_from_bundle(t_bundle, t_save_name, keys)
+        zip_bytes, meta = jbps5.build_push_zip(
+            t_bundle,
+            t_ex['asavTemplate'],
+            t_ex['inner'],
+            jsav,
+            keys,
+            account_hex=acct,
+            raw_old_save=t_ex['rawSave'],
+        )
+    stage('jb_pushing')
+    log('Backing up target slot on PS5, rebuilding PFS, verifying, and writing %s...' % target)
+    res = jbps5.push_bundle(
+        host, port, target, zip_bytes,
+        account_hex=meta['account'] if meta.get('accountChanged') else None,
+        confirm_overwrite=True,
+    )
+    log('PS5 write verified (PS5 backup at %s)' % (res.get('backupPath') or 'saved'))
+    wm = {
+        'targetPath': target,
+        'backupPath': res.get('backupPath') or '',
+        'account': meta['account'],
+        'writtenAt': int(time.time()),
+        'size': int(res.get('size') or 0),
+        'jsavSha256': meta['jsavSha256'],
+    }
+    (jb / 'last_write.json').write_text(json.dumps(wm), 'utf-8')
+    with LOCK:
+        if STATE.get('session') == str(sess):
+            STATE['jbPs5'] = jb_public(sess)
+    stage('jb_pushed')
+
+
 def content_disposition(name):
     """attachment, with an ASCII name and the exact one in RFC 5987 form."""
     from urllib.parse import quote
@@ -10256,6 +10730,58 @@ class H(BaseHTTPRequestHandler):
                 return self._send_fail(coded)
             return self._send(500, {'error': 'internal', 'detail': self._why(e)})
 
+    def _jb(self, method, url, n=0):
+        path, q = url.path, parse_qs(url.query)
+        try:
+            if method == 'GET' and path == '/api/jb-ps5/saves':
+                return self._send(200, jb_list_saves((q.get('host') or [None])[0], (q.get('port') or [None])[0]))
+            if method == 'GET' and path == '/api/jb-ps5/download':
+                data, name = jb_download((q.get('selectionId') or [''])[0])
+                return self._send(200, raw=data, ctype='application/zip',
+                                  headers={'Content-Disposition': content_disposition(name)})
+            if method == 'GET' and path == '/api/jb-ps5/elf':
+                p = jb_elf_path()
+                if not p.is_file():
+                    raise Fail('jb_elf_missing', str(p))
+                return self._send(200, raw=p.read_bytes(), ctype='application/octet-stream',
+                                  headers={'Content-Disposition': content_disposition(p.name)})
+            if method == 'POST':
+                body = self._json_body(n)
+                if path == '/api/jb-ps5/settings':
+                    return self._send(200, jb_settings(body))
+                if path == '/api/jb-ps5/test':
+                    return self._send(200, jb_test(body))
+                if path == '/api/jb-ps5/deploy':
+                    return self._send(200, jb_deploy(body))
+                if path == '/api/jb-ps5/peek':
+                    return self._send(200, jb_peek_saves(body))
+                if path == '/api/jb-ps5/open-elf-folder':
+                    p = jb_elf_path()
+                    if not p.is_file():
+                        raise Fail('jb_elf_missing', str(p))
+                    open_folder(p.parent)
+                    return self._send(200, {'ok': True, 'folder': str(p.parent)})
+                if path == '/api/jb-ps5/open':
+                    return self._send(200, {'job': jb_open_start(body)})
+                if path == '/api/jb-ps5/export':
+                    return self._send(200, {'job': jb_export_start(body)})
+                if path == '/api/jb-ps5/push':
+                    return self._send(200, {'job': jb_push_start(body)})
+            return self._send(404, {'error': 'not_found'})
+        except jbps5.JbPs5Error as e:
+            return self._send(409, {'error': e.code, 'detail': e.detail})
+        except xboxsave.XboxSaveError as e:
+            return self._send(409, {'error': e.code, 'detail': e.detail})
+        except Fail as e:
+            return self._send_fail(e)
+        except (KeyError, ValueError) as e:
+            return self._send(400, {'error': 'bad_request', 'detail': repr(e)[:300]})
+        except Exception as e:
+            coded = os_fail(e)
+            if coded is not None:
+                return self._send_fail(coded)
+            return self._send(500, {'error': 'internal', 'detail': self._why(e)})
+
     def _send_fail(self, e):
         """A Fail as the request's answer (409): its code and detail, and for disk_full the bytes free and needed."""
         body = {'error': e.code, 'detail': str(e.detail)}
@@ -10276,7 +10802,7 @@ class H(BaseHTTPRequestHandler):
             return False
         REQUEST.loopback = client.is_loopback
         path = urlsplit(self.path).path
-        if not client.is_loopback and (path.startswith(('/api/local-', '/api/xbox-cloud/', '/api/worker/', '/api/mymods/hq')) or path in
+        if not client.is_loopback and (path.startswith(('/api/local-', '/api/jb-ps5/', '/api/xbox-cloud/', '/api/worker/', '/api/mymods/hq')) or path in
                 ('/api/open-history', '/api/recover-slot', '/api/offline-backups', '/api/open-backup-slot', '/api/signout')
                 or (getattr(self, 'command', '') == 'POST' and path.startswith('/api/outfit-art'))   # writes to the data folder
                 or (STATE.get('localEdit') and path.startswith('/api/'))):
@@ -10374,6 +10900,8 @@ class H(BaseHTTPRequestHandler):
             return self._xbox('GET', url)
         if path.startswith('/api/local-enc/'):
             return self._enc('GET', url)
+        if path.startswith('/api/jb-ps5/'):
+            return self._jb('GET', url)
         if path == '/api/local-file':
             with LOCK:
                 if (not STATE.get('localEdit') or parse_qs(url.query).get('selectionId') != [STATE['selectionId']]):
@@ -10833,6 +11361,8 @@ class H(BaseHTTPRequestHandler):
                 return self._xbox('POST', urlsplit(self.path), n)
             if urlsplit(self.path).path.startswith('/api/local-enc/'):
                 return self._enc('POST', urlsplit(self.path), n)
+            if urlsplit(self.path).path.startswith('/api/jb-ps5/'):
+                return self._jb('POST', urlsplit(self.path), n)
             if urlsplit(self.path).path == '/api/outfit-art':     # a screenshot the user picked, kept in <DATA>/outfit-art/
                 if self.headers.get_content_type() != 'application/octet-stream' or not 0 < n <= OUTFIT_ART_MAX:
                     raise Fail('bad_request')
@@ -10947,8 +11477,10 @@ class H(BaseHTTPRequestHandler):
                     raise Fail('invalid_recovery_file')
                 kept = platform_reload(DATA / 'decrypted-edits' / entry['id'])
                 enc = DATA / 'decrypted-edits' / entry['id'] / ENC_DIR       # opened from an encrypted image: still exportable
-                open_decrypted(entry['name'], saved.read_bytes(), (kept or {}).get('info', {}).get('title') or enc_title(enc) or '',
+                jb = DATA / 'decrypted-edits' / entry['id'] / JB_DIR
+                open_decrypted(entry['name'], saved.read_bytes(), (kept or {}).get('info', {}).get('title') or enc_title(enc) or jb_title(jb) or '',
                                kept, saved_at=entry['savedAt'], encrypted=enc if entry['encrypted'] else None,
+                               jbps5=jb if entry.get('jbPs5') else None,
                                note_key=file_note_key(DATA / 'decrypted-edits' / entry['id'], entry['name']),
                                from_download=read_from_download(DATA / 'decrypted-edits' / entry['id']))
                 return self._send(200, public_state())
@@ -11011,6 +11543,7 @@ class H(BaseHTTPRequestHandler):
                         (Path(STATE['session']) / 'edited' / sl['inner']).unlink(missing_ok=True)
                         sl.update(modified=False, applied=None, changes=[])
                         enc_refresh()
+                        jb_refresh()
                     xbox_sync()                 # an Xbox cloud save: the download gets back the save it opened with
                     return self._send(200, public_state())
             elif path in ('/api/patch', '/api/restore') and body.get('selectionId') and body['selectionId'] != STATE.get('selectionId'):

@@ -3556,6 +3556,25 @@ div.help { display: grid; gap: var(--sg-space-6); align-items: start; }   /* the
 .enc-acct { max-width: 20rem; }
 .enc-acct input { width: 100%; font-family: var(--sg-font-mono); letter-spacing: .04em; }
 .enc-done { display: grid; gap: var(--sg-space-3); }
+.jb-form { display: flex; flex-wrap: wrap; gap: var(--sg-space-2); align-items: end; margin-block: .2rem; }
+.jb-pick .callout.danger { display: grid; gap: .35rem; }
+.jb-pick .callout.danger p { margin: 0; }
+.jb-form label { display: grid; gap: .2rem; font-size: var(--sg-text-meta); color: var(--sg-text-muted); }
+.jb-form .jb-port-lbl input { width: 5.5rem; }
+.jb-toggle { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--sg-text-meta); cursor: pointer; }
+.jb-saves { display: grid; gap: var(--sg-space-2); margin-top: .5rem; }
+.jb-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sg-space-2); margin-block: .35rem .5rem; }
+.jb-list-head > p { margin: 0; }
+.jb-saves-grid { gap: var(--sg-space-2); }
+.jb-save { min-width: min(100%, 16rem); flex: 1 1 17rem; text-align: start; }
+.jb-save .t.jb-no-sub { color: var(--sg-text-2); }
+.jb-submeta { font-size: var(--sg-text-meta); color: var(--sg-text-3); font-variant-numeric: tabular-nums; }
+.jb-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sg-space-2); padding: .55rem .75rem; border-radius: var(--sg-radius-sm); border: 1px solid var(--sg-line-control); background: var(--sg-bg-soft, rgba(255,255,255,.03)); }
+.jb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; min-width: 0; }
+.jb-push-box { display: grid; gap: var(--sg-space-3); padding-top: var(--sg-space-3); border-top: 1px solid var(--sg-line-control); }
+.jb-push-box h4 { margin: 0; font-size: var(--sg-text-body); font-weight: 600; }
+.jb-confirm { display: flex; align-items: flex-start; gap: .55rem; font-size: var(--sg-text-meta); cursor: pointer; }
+.jb-confirm input { margin-top: .2rem; }
 /* a save of the PS5 download for another platform: under "Open another save", the same panel as a file's */
 .other-save + .other-save { margin-top: calc(-1 * var(--sg-space-5)); }
 .other-save > .plat-panel { margin: var(--sg-space-2) 0 0; }
