@@ -1,47 +1,72 @@
 <div align="center">
 
 <h1>SaveGarage JB-PS5</h1>
-<p><strong>Direct-LAN GTA VI Story Save Editor for Jailbroken PS5 — Zero Data Transfer, Zero Cloud Queues, Zero Manual FTP</strong></p>
+<h3>Modify Your Jailbroken PS5 GTA VI Story Saves Directly Over Wi-Fi / LAN</h3>
+<p><strong>No PS5 Data Transfer · No Cloud Queues · No Manual FTP · Auto Backups Before Every Edit</strong></p>
 
 <p>
-  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-7d2569?style=flat-square&labelColor=302b50"></a>
-  <img alt="Platform: Jailbroken PS5 (Direct LAN)" src="https://img.shields.io/badge/PS5-Jailbroken%20Direct%20LAN-fa2889?style=flat-square&labelColor=302b50">
-  <img alt="PS5 Payload: ELF + PFS Rebuild" src="https://img.shields.io/badge/PS5%20Payload-C%20%2F%20CMP%20%2F%20PFS-ff943c?style=flat-square&labelColor=302b50">
-  <img alt="Protocol: Pure Home LAN HTTP" src="https://img.shields.io/badge/Network-100%25%20Local%20LAN-35c26d?style=flat-square&labelColor=302b50">
+  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><img alt="Download Latest Release" src="https://img.shields.io/badge/⬇_DOWNLOAD_LATEST_RELEASE-Windows_%2B_PS5_ELF-fa2889?style=for-the-badge&labelColor=302b50"></a>
+  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest/download/savegarage-jb-ps5.elf"><img alt="Download PS5 ELF" src="https://img.shields.io/badge/⬇_GET_PS5_PAYLOAD-savegarage--jb--ps5.elf-ff943c?style=for-the-badge&labelColor=302b50"></a>
 </p>
 
 <p>
-  <a href="#why-this-fork-exists"><b>Why This Fork</b></a> &nbsp;·&nbsp;
-  <a href="#how-it-works-architecture"><b>Architecture</b></a> &nbsp;·&nbsp;
-  <a href="#quick-start-jailbroken-ps5"><b>Quick Start</b></a> &nbsp;·&nbsp;
-  <a href="#safety--non-overwrite-guarantees"><b>Safety Guarantees</b></a> &nbsp;·&nbsp;
-  <a href="#ps5-payload-http-api"><b>Payload API</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest/download/SaveGarage-JB-PS5-windows-x64.zip"><img alt="Windows ZIP" src="https://img.shields.io/badge/Windows_10%2F11-SaveGarage--JB--PS5--windows--x64.zip-35c26d?style=flat-square&labelColor=302b50"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-7d2569?style=flat-square&labelColor=302b50"></a>
+  <img alt="100% Home LAN" src="https://img.shields.io/badge/Network-100%25_Local_LAN-35c26d?style=flat-square&labelColor=302b50">
+</p>
+
+<p>
+  <a href="#3-step-setup-takes-2-minutes"><b>3-Step Setup</b></a> &nbsp;·&nbsp;
+  <a href="#what-makes-this-different"><b>Why This Fork</b></a> &nbsp;·&nbsp;
+  <a href="#how-it-works-architecture"><b>How It Works</b></a> &nbsp;·&nbsp;
+  <a href="#safety--non-overwrite-guarantees"><b>Safety</b></a> &nbsp;·&nbsp;
   <a href="#building-from-source"><b>Build from Source</b></a> &nbsp;·&nbsp;
-  <a href="#upstream-save-garage-reference"><b>Full Feature List</b></a>
+  <a href="#what-you-can-change"><b>Everything You Can Edit</b></a>
 </p>
 
 </div>
 
 > [!NOTE]
-> **Unofficial Modified Fork Attribution (GPL-3.0 + `NOTICE`):**
-> **Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)** · Support the upstream project at **[savegarage.dev/support](https://savegarage.dev/support)**.
+> **Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)** · Support the original project at **[savegarage.dev/support](https://savegarage.dev/support)**.
 >
-> **SaveGarage JB-PS5** is a modified community version of Save Garage adding direct-LAN Jailbroken PS5 save mounting, local backup, PFS rebuilding, and slot-aware pushing. It is **not** an official Save Garage release and is **not** made, checked, or supported by NotHGM. For official unmodded releases (non-jailbroken PS5 Data Transfer & Xbox), see [NotHGM/save-garage/releases](https://github.com/NotHGM/save-garage/releases).
+> **SaveGarage JB-PS5** is an **unofficial modified fork** built specifically for **jailbroken PS5** users (GTA VI story mode). It is not made, checked, or supported by NotHGM. For official unmodded releases (non-jailbroken PS5 Data Transfer & Xbox), see [NotHGM/save-garage/releases](https://github.com/NotHGM/save-garage/releases).
+
+<p align="center"><img src="assets/screens/editor-overview.png" alt="SaveGarage editor overview showing money, characters, wardrobe, weapons, and garage tools" width="88%"></p>
 
 ---
 
-## Why This Fork Exists
+## 3-Step Setup (Takes 2 Minutes)
 
-Standard PS5 save editing requires PS5 Data Transfer / USB export gymnastics or waiting on external decryption worker queues. Meanwhile, manual FTP editing on a jailbroken PS5 requires manually hunting down `sdimg_SAVEDATASARCxxxx` containers, mounting PFS partitions, juggling `param.sfo` and 96-byte `keystone` files, rebuilding PFS images, and risking save corruption if anything mismatches.
+### Step 1 — Download & Launch
+1. Open **[Releases](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest)** and download **`SaveGarage-JB-PS5-windows-x64.zip`** *(unzip it anywhere and double-click **`SaveGarage.exe`**)*.
+   > **Tip:** The PS5 payload (**`savegarage-jb-ps5.elf`**) is **already bundled inside** the Windows app, and it can push itself to your PS5 in 1 click! You only need to download **`savegarage-jb-ps5.elf`** separately if you prefer placing it manually in `/data/etaHEN/payloads/` on your PS5.
+2. On your jailbroken PS5, open **etaHEN Toolbox** and turn on **ELF Loader** *(make sure your PC and PS5 are on the same Wi-Fi / LAN)*.
 
-**SaveGarage JB-PS5 eliminates all of that.** It pairs Save Garage's full PC save editor (garage & Car Editor Studio, 3D Wardrobe, money, stats, weapons, missions, teleport map, character swaps) with a custom **native C PS5 ELF payload** (`savegarage-jb-ps5.elf`) and **direct-LAN Python bridge** (`engine/jbps5.py`):
+### Step 2 — Connect & Pick Your Save
+1. In the app on your PC, look at the **Jailbroken PS5 (Direct LAN)** card, enter your **PS5 IP address** *(PS5 → Settings → Network → Connection Status)*, and click **`Send Payload (:9021)`**.
+2. Click **`Connect & Scan Saves`**, then **`Load mission names`** so you can see every slot's mission title & save date *(load your GTA VI `keys.json` once if asked)*.
+3. Click any save slot—SaveGarage **automatically backs it up to your PC** before opening it.
 
-- **1-Click Remote Payload Deploy:** Push `assets/ps5/savegarage-jb-ps5.elf` straight from the web UI to your PS5's `elfldr` (port `9021`), or launch it from `/data/etaHEN/payloads/`.
-- **100% Local LAN — No Data Transfer, No GarlicSaves, No Manual FTP:** Your console saves, `keys.json`, and decrypted bundles never leave your home network.
-- **Mission-Aware Slot Picker & Step 3 Selector:** Read-only mission peeking displays real mission titles (e.g., *Company Cars*, *Building a Life*), timestamps, container codes (`SARC0000` / `memory.dat`), and `[Original slot]` tags—no more guessing raw filenames.
-- **Safe Cross-Slot Pushing:** Edit one slot and push it into another slot on your PS5—the engine automatically pulls & backs up the target slot first, repacks with that slot's exact internal filename and `asavTemplate`, and swaps safely.
-- **Retail Build Resilience (`PPSA38500` & Friends):** Handles retail PS5 `ASAV` containers whose 32-byte trailer differs from standard expectations while still enforcing header checksum, AES-CTR, PKCS#7, LZ4, and full `JSAV` validation.
-- **Full Source Included:** Includes the complete C payload source (`ps5-payload/src/main.c` + CMP PFS/mount modules), prebuilt ELF (`assets/ps5/savegarage-jb-ps5.elf`), Python bridge (`engine/jbps5.py`), UI workflow, and automated simulator tests (`tests/test_jb_ps5.py`).
+### Step 3 — Edit & Send Back to Your PS5
+1. Edit anything you want: **Money, Cars & Car Studio, 3D Wardrobe & Characters, Guns & Ammo, Stats, Cheats, Missions, Teleport**.
+2. **Close GTA VI on your PS5** *(important so the game doesn't overwrite your slot from RAM)*.
+3. Pick your **Target PS5 slot**, tick the confirmation checkbox, and click **`Send Save to PS5`**.
+   - *Want a brand-new save slot instead of overwriting an existing one?* Open GTA VI → **Pause → Game → Save** into an empty slot → close GTA VI → click **`Refresh slots & mission names`** → pick the new slot!
+
+---
+
+## What Makes This Different
+
+Normally, editing saves on a PS5 requires either **PS5 Data Transfer** + waiting on cloud decryption servers, OR manually FTPing into `/user/home/.../savedata_prospero/`, finding `sdimg_SAVEDATASARCxxxx` containers, mounting PFS images, preserving `param.sfo` + 96-byte `keystone`, and rebuilding containers by hand.
+
+**SaveGarage JB-PS5 does the entire PS5 pipeline natively on your home network:**
+
+- **1-Click ELF Deployment (`:9021`):** Ships with `assets/ps5/savegarage-jb-ps5.elf` and beams it straight to your PS5's `elfldr`.
+- **Native On-Console PFS Engine (`:9024`):** Written in C (`ps5-payload/`), using `libSceFsInternalForVsh` + CMP modules to mount temporary copies only, pull clean bundles, rebuild PFS containers, and verify by remounting before replacing.
+- **Zero Cloud Dependency:** Your saves and `keys.json` never leave your home LAN.
+- **Mission-Labeled Target Selector:** Shows `Manual save 1 (SARC0000) — Company Cars · <date> [Original slot]` instead of raw cryptic folder names.
+- **Cross-Slot Safe Pushing:** Sending an edited save into a *different* slot automatically backs up and repacks that target slot's exact `SARCxxxx` / `memory.dat` container metadata.
+- **Retail Build Resilience (`PPSA38500`):** Handles retail PS5 `ASAV` containers whose 32-byte trailer differs while still validating header checksum, AES-CTR, PKCS#7, LZ4, and `JSAV`.
 
 ---
 
@@ -50,7 +75,7 @@ Standard PS5 save editing requires PS5 Data Transfer / USB export gymnastics or 
 ```mermaid
 flowchart LR
     PC["PC: SaveGarage JB-PS5\n(engine/app.py + jbps5.py :7283)"]
-    ELFLDR["PS5: elfldr (:9021)\nOptional 1-click ELF push"]
+    ELFLDR["PS5: elfldr (:9021)\n1-click ELF push"]
     ELF["PS5: savegarage-jb-ps5.elf (:9024)\nHTTP API + CMP PFS modules"]
     TMP["PS5 Staging\n/data/savegarage/tmp\n/data/mount_sd"]
     PS5SAVE["PS5 Console Saves\n/user/home/<uid>/savedata_prospero/<title>/sdimg_*"]
@@ -73,30 +98,11 @@ flowchart LR
 
 Every layer enforces strict fail-closed invariants:
 
-1. **Read-Only Exploration:** Scanning (`GET /api/jb/saves`), peeking mission titles, downloading raw images, and pulling bundles (`POST /api/jb/pull`) **never write to** `/user/home/.../savedata_prospero/`. Mounting and decrypting happen strictly on temporary copies under `/data/savegarage/tmp` and `/data/mount_sd`, and `unmount_save()` never copies back to any live slot.
+1. **Read-Only Exploration:** Scanning (`GET /api/jb/saves`), peeking mission titles, downloading raw images, and pulling bundles (`POST /api/jb/pull`) **never write to** `/user/home/.../savedata_prospero/`. Mounting happens strictly on temporary copies under `/data/savegarage/tmp` and `/data/mount_sd`, and `unmount_save()` never copies back to any live slot.
 2. **Immutable PC Backups Before Editing:** Before any save opens in the editor, `jbps5.save_immutable_backup()` atomically writes a unique timestamped ZIP on your PC containing the raw `sdimg_*` container, the decrypted bundle ZIP, and `backup_info.json` with its `rawSha256`.
 3. **Explicit Overwrite Lock:** Both `engine/jbps5.py` and the PS5 payload refuse `/api/jb/push` unless `confirm_overwrite=1` (`confirmOverwrite: true`) is explicitly passed after ticking the close-game confirmation checkbox and accepting the target confirmation dialog.
 4. **On-Console Pre-Overwrite Backup + Remount Verification:** Before touching the target slot, `handle_push()` saves a pre-overwrite backup on the PS5 under `/data/savegarage/backups/`, updates `sce_sys/param.sfo` and verifies the 96-byte `sce_sys/keystone`, rebuilds the PFS save container, **remounts the newly built image to verify integrity**, and only then atomically swaps it into `/user/home/.../savedata_prospero/` via `rename()`.
 5. **Cross-Slot Protection:** When pushing to a *different* slot than the one you opened, SaveGarage downloads and backs up that target slot on both PC and PS5 first, matching its container filename (`SAVEDATASARCxxxx` or `memory.dat` autosave cap checks).
-
----
-
-## Quick Start (Jailbroken PS5)
-
-### Prerequisites
-- A jailbroken PS5 connected to the same home LAN as your PC, with **ELF Loader** enabled in **etaHEN Toolbox** (default port `9021`)—or `savegarage-jb-ps5.elf` copied to `/data/etaHEN/payloads/`.
-- GTA VI save key file (`keys.json`) loaded once in SaveGarage's **Jailbroken PS5** card (for local `ASAV` decryption/encryption).
-- **Important:** Close GTA VI on the PS5 before writing edited saves back.
-
-### Workflow
-1. **Launch SaveGarage JB-PS5** on your PC (from source via `python engine/main.py --open`, or from a built executable) — opens at `http://127.0.0.1:7283/`.
-2. **Deploy & Connect:** In Step 1, open the **Jailbroken PS5 (Direct LAN)** card, enter your PS5's local IP address, and click **Send Payload (:9021)** (once per PS5 boot) → then click **Connect & Scan Saves**.
-3. **Load Mission Names & Open a Save:** Click **Load mission names** to peek mission titles and save dates read-only, then click any save slot to back it up locally and open it in the editor.
-4. **Edit Your Save:** Customize cash, bank, vehicles, outfits, weapons, stats, cheats, locations, and more in Step 2.
-5. **Send Back Safely (Step 3):**
-   - Pick your target slot in **Target PS5 slot** (defaults to `[Original slot]`).
-   - *Want a brand-new save slot?* PS5 save slots must be registered in `savedata.db` by the game first: launch GTA VI → **Pause → Game → Save** into an empty slot → close GTA VI → click **Refresh slots & mission names** → select the new slot.
-   - Check the close-game confirmation box and click **Send Save to PS5**.
 
 ---
 
@@ -144,75 +150,17 @@ cp savegarage-jb-ps5.elf ../assets/ps5/savegarage-jb-ps5.elf
 
 ---
 
-## Upstream Save Garage Reference
+## Everything Save Garage Can Edit (Upstream Reference)
 
-Below is the upstream Save Garage documentation describing all game save editing capabilities, supported platforms, and contributor credits.
+For the full list of in-game editing capabilities—Car Editor Studio, 3D Wardrobe, character swaps, 100% completion, weapons, stats, teleport map, and upstream credits—see below.
 
-<h1 align="center">
-  <img src="assets/banner.png" alt="Save Garage: a free GTA 6 save editor for PS5 and Xbox story saves." width="100%">
-</h1>
-
-<p align="center">
-  <a href="https://github.com/NotHGM/save-garage"><img alt="Upstream: NotHGM/save-garage" src="https://img.shields.io/badge/upstream-NotHGM%2Fsave--garage-fa2889?style=flat-square&labelColor=302b50"></a>
-  <a href="LICENSE"><img alt="Licence: GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-7d2569?style=flat-square&labelColor=302b50"></a>
-  <a href="https://savegarage.dev/support"><img alt="Support Upstream Save Garage" src="https://img.shields.io/badge/support-savegarage.dev-fd5d62?style=flat-square&labelColor=302b50"></a>
-</p>
-
-**Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)** — a free, open-source save editor for GTA VI (GTA 6) story mode. Change your money, ammo and guns,
-cars and their parts, Lucia's and Jason's clothes and looks, stats, levels and the 100% checklist, and even play as
-Mandy, Vicki and other characters (experimental). You run it on your own computer, it shows how far every edit has
-been tested, and it backs up your original save before anything changes.
-
-| | |
-|---|---|
-| **Jailbroken PS5 (Direct LAN — This Fork)** | One-click `savegarage-jb-ps5.elf` deploy over LAN (`:9021`), live slot/mission scanning (`:9024`), immutable PC + PS5 backups, local `ASAV` decryption, and verified atomic PFS write-back. |
-| **PS5 (Non-Jailbroken, Upstream)** | Your PS5 sends the save to your computer through its own Data Transfer feature, [GarlicSaves](https://garlicsaves.com) decrypts it, you edit it, and the PS5 takes it back the same way. |
-| **Xbox Series X\|S** | Experimental, Windows only: downloads your GTA VI cloud save through the Xbox app on your PC, edits it, and syncs it back. See [Xbox cloud saves on Windows](#xbox-cloud-saves-on-windows-experimental). |
-| **VIctory and Whiplash** | Experimental: open, edit and write back their story saves, or move a save to a PS5. See [Other platforms](#other-platforms-experimental). |
-| **Runs on** | **Windows 10 and 11**, **macOS**, **Linux** (x86-64). |
-| **Languages** | 16: English, Deutsch, Nederlands, Français, Español, Português (Brasil), Italiano, Polski, Русский, العربية, 日本語, 한국어, 中文（简体）, Türkçe, 繁體中文, and Tiếng Việt. |
-| **Price** | Free, GPL-3.0. No paid version, nothing locked, no ads. |
-
-<p align="center"><img src="assets/screens/editor-overview.png" alt="The Edit step on the manual save Delivery Method: its bank, Family Savings and cash, the row of saves to switch between, the Play as Mandy, Vicki and more card and the first task cards: Money, Clothes and outfits, Guns and ammo, Cars and garages" width="88%"></p>
+**Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)** (`16 languages`, `Free / GPL-3.0`, `No ads`).
 
 ## Contents
 
-- **Start here:** [Download](#download) · [What's new in 1.57.0](#whats-new-in-1570) ·
-  [Feature overview](#feature-overview) · [Play as Mandy, Vicki and other characters](#play-as-mandy-vicki-and-other-characters-in-gta-6) ·
-  [Before you start](#before-you-start) · [How to use it](#how-to-use-it)
-- **In detail:** [What you can change](#what-you-can-change) · [Vehicles](#vehicles) ·
-  [Car Editor Studio](#car-editor-studio-experimental) · [Other platforms](#other-platforms-experimental) ·
-  [Screenshots and recordings](#screenshots-and-recordings)
-- **Privacy and updates:** [Safety and security](#safety-and-security) · [What leaves your computer](#what-leaves-your-computer) ·
-  [Signing in to GarlicSaves](#signing-in-to-garlicsaves) · [Use your own jailbroken PS5](#use-your-own-jailbroken-ps5) ·
-  [Updates](#updates)
-- **Help:** [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Linux notes](#linux-notes) ·
-  [Run from source](#run-from-source)
-- **Project:** [Related](#related) · [Community](#community) · [Support, contributing and citing](#support-contributing-and-citing) ·
-  [Credits and licence](#credits-and-licence)
-
-## Download
-
-Save Garage comes only from the official [Releases](https://github.com/NotHGM/save-garage/releases/latest) page or from
-**[savegarage.dev/download](https://savegarage.dev/download)**. Each release has these files:
-
-- **Windows 10 and 11, desktop app:** `SaveGarage-<version>-windows-x64-setup.exe`, an installer for your Windows
-  account (no administrator rights; you can pick the drive). It opens Save Garage in its own window and brings its own
-  Python.
-- **macOS, desktop app:** `SaveGarage-<version>-macos.dmg`, notarised by Apple.
-- **Windows, in your web browser:** `SaveGarage-<version>-windows-x64.zip`. Unzip it and double-click
-  **Start Save Garage.bat**.
-- **macOS, in your web browser:** `SaveGarage-<version>-macos.zip`. Unzip it and double-click
-  **Start Save Garage.command** (needs Python 3.9 or newer).
-- **Linux:** `SaveGarage-<version>-linux-x64.tar.gz`. Unpack it and run `./SaveGarage --open`.
-- **Save Garage worker (jailbroken PS5):** `savegarage-worker-ps5.elf`, for volunteers who lend an idle console to the
-  community pool when GarlicSaves is busy. Not needed to use Save Garage.
-- `SHA256SUMS.txt` and its signature `SHA256SUMS.txt.sig` ([how to check them](#updates)).
-
-From 1.31.0 on, Save Garage installs new versions itself the next time you start it. New here? Read
-[Before you start](#before-you-start), then follow [How to use it](#how-to-use-it) or the illustrated
-[guide on savegarage.dev](https://savegarage.dev/guide). Start small: change a little, send it back and check it loads
-before you change more.
+- **SaveGarage JB-PS5:** [Download](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest) · [3-Step Setup](#3-step-setup-takes-2-minutes) · [Why This Fork](#what-makes-this-different) · [Architecture](#how-it-works-architecture) · [Safety](#safety--non-overwrite-guarantees) · [Payload API](#ps5-payload-http-api) · [Build from Source](#building-from-source)
+- **Game Editor Features:** [Feature overview](#feature-overview) · [Play as Mandy, Vicki and other characters](#play-as-mandy-vicki-and-other-characters-in-gta-6) · [What you can change](#what-you-can-change) · [Vehicles](#vehicles) · [Car Editor Studio](#car-editor-studio-experimental) · [Other platforms](#other-platforms-experimental) · [Screenshots and recordings](#screenshots-and-recordings)
+- **Help & Project:** [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Run from source](#run-from-source) · [Credits and licence](#credits-and-licence)
 
 ## What's new in 1.57.0
 
