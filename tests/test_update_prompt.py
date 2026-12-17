@@ -128,7 +128,9 @@ class Notes(unittest.TestCase):
             n = u.notes()
             self.assertEqual((n['version'], n['title'], n['cut']), (NEXT, 'Save Garage 1.49.0', False))
             self.assertIn('**Update and restart**', n['notes'])
-            self.assertEqual(n['url'], 'https://github.com/NotHGM/save-garage/releases/tag/v1.49.0')
+            self.assertEqual(n['url'], 'https://github.com/chewlord76/save-garage-jb-ps5/releases/tag/v1.49.0')
+            self.assertEqual(updater.REPO, 'chewlord76/save-garage-jb-ps5')
+            self.assertEqual(updater.Source().api, 'https://api.github.com/repos/chewlord76/save-garage-jb-ps5/releases/latest')
             u.fetch = Fetch(release(version=CURRENT))                   # this version is the latest: nothing to show
             u.check(manual=True)
             self.assertIsNone(u.notes()['version'])

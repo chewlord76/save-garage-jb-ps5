@@ -52,14 +52,14 @@ if os.name == 'nt':
 else:
     import fcntl
 
-REPO = 'NotHGM/save-garage'
+REPO = 'chewlord76/save-garage-jb-ps5'
 # The public half of the release key (Ed25519, raw 32 bytes), fingerprint
 # SHA256:869f51ec785be3965a30092c9f9efab9a553096f3d6e95ed585ab691ab325e0a (the SHA-256 of these bytes). Only a
 # SHA256SUMS.txt signed with its private key is ever installed. The private key is kept by the maintainer, outside every
 # repository; scripts/sign_release.py signs each release with it.
 PUBLIC_KEY = bytes.fromhex('6f0bfbc6f95630242a67f5559cdc2254de0cc75f52b385075b21d56e9e8b3f51')
-USER_AGENT = 'SaveGarage-update-check (+https://github.com/NotHGM/save-garage)'
-NOTES = 'https://github.com/NotHGM/save-garage/releases/tag/v%s'
+USER_AGENT = 'SaveGarage-JB-PS5-update-check (+https://github.com/chewlord76/save-garage-jb-ps5)'
+NOTES = 'https://github.com/chewlord76/save-garage-jb-ps5/releases/tag/v%s'
 CHECK_EVERY = 6 * 3600                  # seconds between automatic checks
 FIRST_CHECK = 1                         # seconds after start-up: straight away, once the page can be served
 NOTES_LIMIT, TITLE_LIMIT = 20000, 120   # characters of a release's notes and name kept for the page
@@ -119,7 +119,7 @@ def newer(a, b):
 
 
 def notes_url(version):
-    return NOTES % version if parse_version(version) else 'https://github.com/NotHGM/save-garage/releases'
+    return NOTES % version if parse_version(version) else 'https://github.com/chewlord76/save-garage-jb-ps5/releases'
 
 
 # ---------------------------------------------------------------- where things are

@@ -998,12 +998,10 @@ def load_signin():
     return a
 
 
-# Updates (engine/updater.py): a check at start-up and every 6 hours while autoUpdate is on (the default). A release
-# build downloads and stages a newer signed version, installed on the next start; a source checkout or any other
-# layout only shows that one is out. The page's update prompt can install one version the user chooses
-# (/api/update/install) and skip one (skipVersion).
+# Updates (engine/updater.py): separated from upstream NotHGM releases (checks chewlord76/save-garage-jb-ps5 only,
+# and off by default unless autoUpdate is explicitly enabled or the user clicks Check for updates).
 UPDATER = updater.Updater(VERSION, updater.detect(ROOT, VERSION, DESKTOP), proxy=G.proxy,
-                          busy=lambda: JOB['status'] == 'running', auto=CFG.get('autoUpdate', True) is not False,
+                          busy=lambda: JOB['status'] == 'running', auto=CFG.get('autoUpdate', False) is True,
                           skip=CFG.get('skipVersion'))
 RESTART = threading.Event()                                 # set by /api/update/restart: main() starts Save Garage again
 SRV = {'s': None}
