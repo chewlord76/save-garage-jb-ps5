@@ -622,7 +622,7 @@
     jb_bad_host: 'Enter a valid jailbroken PS5 IP address or hostname.',
     jb_bad_path: 'That PS5 save path is invalid.',
     jb_unreachable: 'Could not reach savegarage-jb-ps5.elf on the PS5. Check the IP, port 9024, and make sure the payload is running.',
-    jb_elfldr_unreachable: 'Could not reach elfldr on the PS5 (port 9021). Start elfldr on your PS5 or send the payload manually.',
+    jb_elfldr_unreachable: 'Could not reach elfldr on the PS5 (port 9021). elfldr is optional — launch savegarage-jb-ps5.elf via WebKit AutoLoader / Payload Manager instead, or start elfldr from the Payload Manager app.',
     jb_elf_missing: 'The PS5 payload binary (savegarage-jb-ps5.elf) was not found.',
     jb_wrong_service: 'Something else answered on that port instead of savegarage-jb-ps5.',
     jb_not_story: 'Only GTA VI story saves (Autosave or manual slots) can be opened in the editor.',
@@ -3907,25 +3907,32 @@
             <span class="jb-submeta" data-no-i18n>${esc(x.titleId)} · ${(x.size / 1048576).toFixed(1)} MiB · User ${esc(x.uid)}</span>
           </button>`).join('')}</div>`;
     const errHint = J.errCode === 'jb_elfldr_unreachable'
-      ? `<p class="note"><strong>Why this happens:</strong> Nothing is listening on port ${esc(String(v.elfldrPort))} on your PS5. Either enable <strong>ELF Loader</strong> in <strong>etaHEN Toolbox</strong> on the PS5 first, or copy <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> to <span class="fn" data-no-i18n>/data/etaHEN/payloads/</span> (USB/FTP), launch it on the PS5, and click <strong>Connect &amp; Scan Saves</strong>.</p>`
+      ? `<p class="note"><strong>Why this happens:</strong> Nothing is listening on port ${esc(String(v.elfldrPort))} (<code>elfldr</code>) on your PS5. <strong>WebKit AutoLoader does not start <code>elfldr</code> by default — and you don’t need it!</strong> Either run <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> directly in <strong>Payload Manager</strong> or add it to <strong>WebKit AutoLoader</strong> (<span class="fn" data-no-i18n>autoload.txt</span>) and click <strong>Connect &amp; Scan Saves</strong>, or download and start <code>elfldr</code> inside the <strong>Payload Manager</strong> app if you want 1-click push from this PC.</p>`
       : J.errCode === 'jb_unreachable'
-        ? `<p class="note"><strong>Why this happens:</strong> <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> isn’t running on port ${esc(String(v.port))} on your PS5 yet. Click <strong>Send Payload (:${esc(String(v.elfldrPort))})</strong> if <code>elfldr</code> is running, or launch the ELF manually on the PS5 first.</p>`
+        ? `<p class="note"><strong>Why this happens:</strong> <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> isn’t running on port ${esc(String(v.port))} on your PS5 yet. Run <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> via <strong>Payload Manager</strong> or <strong>WebKit AutoLoader</strong> (<span class="fn" data-no-i18n>/data/ps5_autoloader/</span> or USB <span class="fn" data-no-i18n>autoload.txt</span>) and click <strong>Connect &amp; Scan Saves</strong> — no <code>elfldr</code> required. (Or open <em>Optional: Send ELF over LAN</em> below if you downloaded <code>elfldr</code> from Payload Manager.)</p>`
         : '';
+    const elfldrOpen = S.keep.jbElfldr || J.errCode === 'jb_elfldr_unreachable';
     return `<div class="file-pick enc-pick jb-pick" id="jb-ps5-card"><span class="porthole" aria-hidden="true">${ic('console')}</span>
       <div class="fp-text"><strong>Jailbroken PS5 (Direct LAN — No Data Transfer)</strong>
-        <p class="note">Connect directly to <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> on your jailbroken PS5. Opening a save never modifies your console save and always keeps an immutable backup on this PC first.</p></div>
+        <p class="note">Connect directly to <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> on your jailbroken PS5 (run it from <strong>Payload Manager</strong> or <strong>WebKit AutoLoader</strong> — no <code>elfldr</code> needed). Opening a save never modifies your console save and always keeps an immutable backup on this PC first.</p></div>
       <div class="fp-slots">
         <div class="jb-form">
           <label><span>PS5 IP</span><input class="ip" id="jb-host" type="text" placeholder="192.168.1.50" value="${esc(v.host)}" data-jb-host ${off}></label>
           <label class="jb-port-lbl"><span>Port</span><input class="ip" id="jb-port" type="number" min="1" max="65535" value="${esc(String(v.port))}" data-jb-port ${off}></label>
-          <label class="jb-port-lbl"><span>elfldr</span><input class="ip" id="jb-elfldr" type="number" min="1" max="65535" value="${esc(String(v.elfldrPort))}" data-jb-elfldr ${off}></label>
         </div>
         <div class="row jb-acts">
           <button class="btn small primary" type="button" data-act="jb-scan" ${off}>${ic('search')}${J.busy === 'scan' ? 'Scanning…' : 'Connect &amp; Scan Saves'}</button>
-          ${cfg.elfReady ? `<button class="btn small" type="button" data-act="jb-deploy" ${off}>${ic('send')}${J.busy === 'deploy' ? 'Sending ELF…' : `Send Payload (:${esc(String(v.elfldrPort))})`}</button>` : ''}
-          ${cfg.elfReady ? `<button class="btn small" type="button" data-act="jb-elf-folder" ${off}>${ic('folder')}Open ELF folder</button>` : ''}
           ${saves.length ? `<label class="jb-toggle"><input type="checkbox" data-jb-all ${J.showAll ? 'checked' : ''}> Show all PS5 titles (${saves.length})</label>` : ''}
         </div>
+        ${cfg.elfReady ? `<details class="other-save" data-keep="jbElfldr" ${elfldrOpen ? 'open' : ''}><summary>${ic('chevron-down')}Optional: Send ELF over LAN with elfldr (not needed for Payload Manager / AutoLoader)</summary>
+          <div class="stack" style="margin-top:var(--sg-space-2)">
+            <p class="note">Most WebKit AutoLoader setups don’t run <code>elfldr</code> by default. Only use this if you downloaded and started <code>elfldr</code> from the <strong>Payload Manager</strong> app on your PS5.</p>
+            <div class="row jb-acts">
+              <label class="jb-port-lbl"><span>elfldr port</span><input class="ip" id="jb-elfldr" type="number" min="1" max="65535" value="${esc(String(v.elfldrPort))}" data-jb-elfldr ${off}></label>
+              <button class="btn small" type="button" data-act="jb-deploy" ${off}>${ic('send')}${J.busy === 'deploy' ? 'Sending ELF…' : `Send Payload (:${esc(String(v.elfldrPort))})`}</button>
+              <button class="btn small quiet" type="button" data-act="jb-elf-folder" ${off}>${ic('folder')}Open ELF folder</button>
+            </div>
+          </div></details>` : ''}
         ${keysOk ? '' : `<div class="callout signin-first"><span>GTA VI save keys (<span class="fn" data-no-i18n>keys.json</span>) are needed once to decode ASAV save data locally.</span>
           <div class="row"><button class="btn small primary" type="button" data-act="jb-keys-dl" ${off}>${ic('download')}Download key file</button>
           <label class="btn small file-btn">${ic('upload')}<span>Load key file</span><input type="file" data-jb-keys ${off}></label></div></div>`}

@@ -2,7 +2,7 @@
 
 <h1>SaveGarage JB-PS5</h1>
 <h3>Modify Your Jailbroken PS5 GTA VI Story Saves Directly Over Wi-Fi / LAN</h3>
-<p><strong>No PS5 Data Transfer · No Cloud Queues · No Manual FTP · Auto Backups Before Every Edit</strong></p>
+<p><strong>No PS5 Data Transfer · No Cloud Queues · No Manual FTP · No <code>elfldr</code> Required</strong></p>
 
 <p>
   <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><img alt="Download Latest Release" src="https://img.shields.io/badge/⬇_DOWNLOAD_LATEST_RELEASE-Windows_%2B_PS5_ELF-fa2889?style=for-the-badge&labelColor=302b50"></a>
@@ -35,16 +35,18 @@
 
 ---
 
-## 3-Step Setup (Takes 2 Minutes)
+## 3-Step Setup (Takes 2 Minutes — No `elfldr` Needed)
 
-### Step 1 — Download & Launch
-1. Open **[Releases](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest)** and download **`SaveGarage-JB-PS5-windows-x64.zip`** *(unzip it anywhere and double-click **`SaveGarage.exe`**)*.
-   > **Tip:** The PS5 payload (**`savegarage-jb-ps5.elf`**) is **already bundled inside** the Windows app, and it can push itself to your PS5 in 1 click! You only need to download **`savegarage-jb-ps5.elf`** separately if you prefer placing it manually in `/data/etaHEN/payloads/` on your PS5.
-2. On your jailbroken PS5, open **etaHEN Toolbox** and turn on **ELF Loader** *(make sure your PC and PS5 are on the same Wi-Fi / LAN)*.
+### Step 1 — Download & Run `savegarage-jb-ps5.elf` on Your PS5
+1. Open **[Releases](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest)** and download **`SaveGarage-JB-PS5-windows-x64.zip`** *(unzip it and open **`SaveGarage.exe`**)* plus **`savegarage-jb-ps5.elf`**.
+2. Launch **`savegarage-jb-ps5.elf`** on your jailbroken PS5 using whichever method you prefer (**no `elfldr` or etaHEN required!**):
+   - **Payload Manager (`pldmgr.elf` — built into WebKit AutoLoader):** Run `savegarage-jb-ps5.elf` directly from Payload Manager.
+   - **WebKit AutoLoader (`autoload.txt`):** Copy `savegarage-jb-ps5.elf` into `/data/ps5_autoloader/` (or `ps5_autoloader/` on a USB drive) and add `savegarage-jb-ps5.elf` to your `autoload.txt`.
+   - *(Optional)* **Prefer 1-click push from your PC instead?** Because WebKit AutoLoader does not start `elfldr` by default, download and start the **`elfldr`** payload from the **Payload Manager** app on your PS5—then use **Optional: Send ELF over LAN with elfldr (`:9021`)** inside `SaveGarage.exe` (`savegarage-jb-ps5.elf` is already bundled inside the Windows app).
 
-### Step 2 — Connect & Pick Your Save
-1. In the app on your PC, look at the **Jailbroken PS5 (Direct LAN)** card, enter your **PS5 IP address** *(PS5 → Settings → Network → Connection Status)*, and click **`Send Payload (:9021)`**.
-2. Click **`Connect & Scan Saves`**, then **`Load mission names`** so you can see every slot's mission title & save date *(load your GTA VI `keys.json` once if asked)*.
+### Step 2 — Connect Over Wi-Fi / LAN & Pick Your Save
+1. In the app on your PC, look at the **Jailbroken PS5 (Direct LAN)** card, enter your **PS5 IP address** *(PS5 → Settings → Network → Connection Status)*, and click **`Connect & Scan Saves`**.
+2. Click **`Load mission names`** so you can see every slot's mission title & save date *(load your GTA VI `keys.json` once if asked)*.
 3. Click any save slot—SaveGarage **automatically backs it up to your PC** before opening it.
 
 ### Step 3 — Edit & Send Back to Your PS5
@@ -61,7 +63,7 @@ Normally, editing saves on a PS5 requires either **PS5 Data Transfer** + waiting
 
 **SaveGarage JB-PS5 does the entire PS5 pipeline natively on your home network:**
 
-- **1-Click ELF Deployment (`:9021`):** Ships with `assets/ps5/savegarage-jb-ps5.elf` and beams it straight to your PS5's `elfldr`.
+- **Works Without `elfldr` or etaHEN:** Run `savegarage-jb-ps5.elf` directly via **Payload Manager** or **WebKit AutoLoader** (`autoload.txt` / USB) and connect straight over port `9024`—with optional 1-click LAN deploy (`:9021`) if you load `elfldr` from Payload Manager.
 - **Native On-Console PFS Engine (`:9024`):** Written in C (`ps5-payload/`), using `libSceFsInternalForVsh` + CMP modules to mount temporary copies only, pull clean bundles, rebuild PFS containers, and verify by remounting before replacing.
 - **Zero Cloud Dependency:** Your saves and `keys.json` never leave your home LAN.
 - **Mission-Labeled Target Selector:** Shows `Manual save 1 (SARC0000) — Company Cars · <date> [Original slot]` instead of raw cryptic folder names.
@@ -75,14 +77,14 @@ Normally, editing saves on a PS5 requires either **PS5 Data Transfer** + waiting
 ```mermaid
 flowchart LR
     PC["PC: SaveGarage JB-PS5\n(engine/app.py + jbps5.py :7283)"]
-    ELFLDR["PS5: elfldr (:9021)\n1-click ELF push"]
+    LOADER["PS5: AutoLoader / Payload Manager\n(or optional elfldr :9021)"]
     ELF["PS5: savegarage-jb-ps5.elf (:9024)\nHTTP API + CMP PFS modules"]
     TMP["PS5 Staging\n/data/savegarage/tmp\n/data/mount_sd"]
     PS5SAVE["PS5 Console Saves\n/user/home/<uid>/savedata_prospero/<title>/sdimg_*"]
     PCBAK["PC Immutable Backup\n<DataDir>/jb-ps5/backups/<host>/<uid>/<title>/*.zip"]
     PS5BAK["PS5 Pre-Overwrite Backup\n/data/savegarage/backups/"]
 
-    PC -- "1. Send ELF (TCP :9021)" --> ELFLDR --> ELF
+    LOADER -- "1. Launch ELF locally (or optional PC push :9021)" --> ELF
     PC <-- "2. Scan / Raw / Pull / Peek (LAN HTTP :9024)" --> ELF
     ELF -- "Copy + mount temp copy only" --> TMP
     ELF -. "Read-only scan/copy" .-> PS5SAVE
