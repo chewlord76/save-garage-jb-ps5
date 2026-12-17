@@ -39,10 +39,8 @@
 
 ### Step 1 — Download & Run `savegarage-jb-ps5.elf` on Your PS5
 1. Open **[Releases](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest)** and download **`SaveGarage-JB-PS5-windows-x64.zip`** *(unzip it and open **`SaveGarage.exe`**)* plus **`savegarage-jb-ps5.elf`**.
-2. Launch **`savegarage-jb-ps5.elf`** on your jailbroken PS5 using whichever method you prefer (**no `elfldr` or etaHEN required!**):
-   - **Payload Manager (`pldmgr.elf` — built into WebKit AutoLoader):** Run `savegarage-jb-ps5.elf` directly from Payload Manager.
-   - **WebKit AutoLoader (`autoload.txt`):** Copy `savegarage-jb-ps5.elf` into `/data/ps5_autoloader/` (or `ps5_autoloader/` on a USB drive) and add `savegarage-jb-ps5.elf` to your `autoload.txt`.
-   - *(Optional)* **Prefer 1-click push from your PC instead?** Because WebKit AutoLoader does not start `elfldr` by default, download and start the **`elfldr`** payload from the **Payload Manager** app on your PS5—then use **Optional: Send ELF over LAN with elfldr (`:9021`)** inside `SaveGarage.exe` (`savegarage-jb-ps5.elf` is already bundled inside the Windows app).
+2. Launch **`savegarage-jb-ps5.elf`** on your jailbroken PS5 using **Payload Manager** *(no `elfldr` needed — just make sure your PS5 and PC are on the same Wi-Fi / LAN)*.
+   - *(Optional)* Prefer sending the ELF directly from your PC instead? Download and start **`elfldr`** inside the **Payload Manager** app on your PS5, then use **Optional: Send ELF over LAN with elfldr (`:9021`)** inside `SaveGarage.exe`.
 
 ### Step 2 — Connect Over Wi-Fi / LAN & Pick Your Save
 1. In the app on your PC, look at the **Jailbroken PS5 (Direct LAN)** card, enter your **PS5 IP address** *(PS5 → Settings → Network → Connection Status)*, and click **`Connect & Scan Saves`**.
@@ -63,7 +61,7 @@ Normally, editing saves on a PS5 requires either **PS5 Data Transfer** + waiting
 
 **SaveGarage JB-PS5 does the entire PS5 pipeline natively on your home network:**
 
-- **Works Without `elfldr` or etaHEN:** Run `savegarage-jb-ps5.elf` directly via **Payload Manager** or **WebKit AutoLoader** (`autoload.txt` / USB) and connect straight over port `9024`—with optional 1-click LAN deploy (`:9021`) if you load `elfldr` from Payload Manager.
+- **Works Without `elfldr`:** Run `savegarage-jb-ps5.elf` directly via **Payload Manager** and connect straight over port `9024`—with optional 1-click LAN deploy (`:9021`) if you load `elfldr` from Payload Manager.
 - **Native On-Console PFS Engine (`:9024`):** Written in C (`ps5-payload/`), using `libSceFsInternalForVsh` + CMP modules to mount temporary copies only, pull clean bundles, rebuild PFS containers, and verify by remounting before replacing.
 - **Zero Cloud Dependency:** Your saves and `keys.json` never leave your home LAN.
 - **Mission-Labeled Target Selector:** Shows `Manual save 1 (SARC0000) — Company Cars · <date> [Original slot]` instead of raw cryptic folder names.
@@ -77,7 +75,7 @@ Normally, editing saves on a PS5 requires either **PS5 Data Transfer** + waiting
 ```mermaid
 flowchart LR
     PC["PC: SaveGarage JB-PS5\n(engine/app.py + jbps5.py :7283)"]
-    LOADER["PS5: AutoLoader / Payload Manager\n(or optional elfldr :9021)"]
+    LOADER["PS5: Payload Manager\n(or optional elfldr :9021)"]
     ELF["PS5: savegarage-jb-ps5.elf (:9024)\nHTTP API + CMP PFS modules"]
     TMP["PS5 Staging\n/data/savegarage/tmp\n/data/mount_sd"]
     PS5SAVE["PS5 Console Saves\n/user/home/<uid>/savedata_prospero/<title>/sdimg_*"]
