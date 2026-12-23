@@ -14,6 +14,7 @@
   <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest/download/SaveGarage-JB-PS5-windows-x64.zip"><img alt="Windows ZIP" src="https://img.shields.io/badge/Windows_10%2F11-x64_ZIP-35c26d?style=flat-square&labelColor=302b50"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-7d2569?style=flat-square&labelColor=302b50"></a>
   <img alt="100% Local LAN" src="https://img.shields.io/badge/Network-100%25_Local_LAN-35c26d?style=flat-square&labelColor=302b50">
+  <img alt="PS5 Firmware" src="https://img.shields.io/badge/PS5_FW-%E2%89%A413.60_%2B_14.00%E2%80%9314.23-ff943c?style=flat-square&labelColor=302b50">
   <a href="#donations"><img alt="Support chewlord76" src="https://img.shields.io/badge/Support_JB--PS5_Maintainer-Crypto_Donations-f7931a?style=flat-square&labelColor=302b50"></a>
 </p>
 
@@ -39,6 +40,7 @@
 
 ### 1. Run `savegarage-jb-ps5.elf` on Your PS5
 - Launch **`savegarage-jb-ps5.elf`** on your jailbroken PS5 with **Payload Manager** *(keep PS5 and PC on the same Wi-Fi / LAN — no `elfldr` needed)*.
+- **One universal ELF** supports **FW `≤ 13.60` and `14.00–14.23`** *(`14.23` community-reported; `13.60` & earlier paths unchanged)*.
 - *(Optional)* Prefer pushing the ELF from your PC? Start **`elfldr`** in Payload Manager and use the optional `:9021` toggle inside the app.
 
 ### 2. Connect & Open a Save
@@ -189,7 +191,7 @@ scripts\build_windows.bat          # Windows → build_out/dist/SaveGarage/SaveG
 ./scripts/build_linux.sh           # Linux
 
 # Build PS5 payload (requires PS5 Payload SDK)
-cd ps5-payload && make && cp savegarage-jb-ps5.elf ../assets/ps5/
+cd ps5-payload && make && python3 patch_fw_1423.py savegarage-jb-ps5.elf && cp savegarage-jb-ps5.elf ../assets/ps5/
 
 # Quick tests & static check
 python -m unittest tests.test_jb_ps5 -v
