@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import money, garlic, garlicstats, savedit, updater, slotreuse, savetimes, gtatitles, drafts, slotnotes
 import removedsaves
 import poolrouting
+import velocity
 import winpath
 import saveline
 import winfirewall
@@ -18,6 +19,7 @@ import stdfds
 import sendtool
 import privports
 import models3d
+import assetcache
 import pagecheck
 import assetgrant
 import keepawake
@@ -54,7 +56,7 @@ elif os.name == 'nt':
     GT_DIR = Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
-VERSION = '1.63.1'
+VERSION = '1.68.0'
 # the 3D models' grant (engine/assetgrant.py, 1.57.0): asked of savegarage.dev's relay when the page first wants them
 ASSET_GRANTS = assetgrant.Grants(version=VERSION)
 # The ports the PS5's Data Transfer is offered when it pairs and when a save is sent back: TCP 1004 (control), TCP 1005
@@ -116,6 +118,54 @@ SHELL = SHELL if re.fullmatch(r'[a-z][a-z-]{0,15}/[0-9][0-9.]{0,15}', SHELL) els
 CLOSED_PAGE = ('<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Save Garage</title>'
                '<body style="font:16px system-ui,sans-serif;background:#100f27;color:#f8f0e8;margin:3em">'
                '<h1>This Save Garage page has closed</h1><p>Open Save Garage again from its app.</p></body>').encode('utf-8')
+# WEB-EDIT MODE (webedit-168, PROTOTYPE): SAVEGARAGE_WEBEDIT=1 turns the engine into a file-in, file-out editor for a
+# hosted browser deployment (savegarage.dev). It edits an ALREADY-DECRYPTED save the user uploads and hands the edited
+# save back; it NEVER pairs with a console, transfers over the network, signs in to GarlicSaves, runs save crypto, or
+# touches this machine's own files. Those surfaces are refused by webedit_blocked() below. The upload path is the
+# existing /api/local-open (open_decrypted, localEdit), the edit path is /api/patch, and the edited decrypted save goes
+# back out through the new GET /api/webedit/download. Multi-user isolation is a DEPLOY concern (one ephemeral instance
+# per session; see the build-plan note), not done here: this is the single-instance proof. Default (unset) is unchanged.
+WEBEDIT = os.environ.get('SAVEGARAGE_WEBEDIT') == '1'
+# In web-edit mode the engine is an upload, edit, download editor for an already-decrypted save, for a hosted public
+# deployment. The gate is an ALLOWLIST (webedit-168b): only the upload, the save-reading and edit endpoints, and the
+# edited-save download are reachable; EVERYTHING else under /api/ is refused with web_edit_disabled. That refuses, by
+# default, not only the console, network, GarlicSaves/Velocity, crypto and host-control endpoints but also the ones that
+# browse or manage THIS machine's own save files (the save library, history, backups, folder pickers), which a hosted
+# instance must never expose. WEBEDIT_BLOCK stays as a deny-first second layer so a dangerous path can never slip in
+# even if the allowlist is later widened by mistake. Static (non-/api) UI assets are always served. Default (unset) off.
+WEBEDIT_BLOCK = ('/api/pair', '/api/download', '/api/upload', '/api/send-prep', '/api/retry-decrypt', '/api/decrypt-slot',
+                 '/api/cloud-fix', '/api/signin', '/api/network', '/api/recover-slot', '/api/open-history', '/api/quit',
+                 '/api/xbox-cloud/', '/api/xbox/', '/api/platform/', '/api/vodka/', '/api/local-enc/', '/api/mymods/hq')
+# The only /api paths web-edit mode allows: the upload (local-open), ending the session (local-close), the edited bytes
+# (local-file, webedit/download), the edit and preview writes, and the save-data reads each editor tab needs. Exact
+# matches, plus a few safe families by prefix. Anything not here is refused. local-open is EXACT so local-open-folder,
+# local-reopen, local-delete (host filesystem) are NOT allowed; mymods/char and mymods/origwords are exact so mymods/hq
+# (the remote Save Garage HQ) is NOT allowed.
+WEBEDIT_ALLOW = frozenset((
+    '/api/state', '/api/drafts', '/api/slot', '/api/slot-note', '/api/savedata', '/api/world', '/api/teleport/ground',
+    '/api/completion', '/api/completion/reapply', '/api/progress-export', '/api/trophies', '/api/missions',
+    '/api/items', '/api/items/catalog', '/api/garments', '/api/garment-names', '/api/models3d', '/api/outfit-art',
+    '/api/outfit-editor', '/api/item-code', '/api/equip', '/api/story-hair', '/api/modded-looks', '/api/wardrobe-check',
+    '/api/garage', '/api/mymods/char', '/api/mymods/origwords', '/api/local-open', '/api/local-close', '/api/local-file',
+    '/api/preview', '/api/patch', '/api/patch-many', '/api/stash-edits', '/api/stunt-edits', '/api/cancel',
+    '/api/webedit/download', '/api/webedit/guide',
+))
+WEBEDIT_ALLOW_PREFIX = ('/api/charlooks/', '/api/garage/', '/api/outfit-art/', '/api/webedit/')
+
+
+def webedit_blocked(path):
+    """True when, in web-edit mode, this /api path must be refused (console, network, GarlicSaves, crypto or host)."""
+    return any(path == p or path.startswith(p) for p in WEBEDIT_BLOCK)
+
+
+def webedit_allowed(path):
+    """True when, in web-edit mode, this /api path is on the allowlist (the upload, edit and save-read endpoints)."""
+    return path in WEBEDIT_ALLOW or path.startswith(WEBEDIT_ALLOW_PREFIX)
+
+
+def webedit_refused(path):
+    """Web-edit gate: refuse any /api path that is on the deny-first list, or that is not on the allowlist."""
+    return path.startswith('/api/') and (webedit_blocked(path) or not webedit_allowed(path))
 # the page's own file types, named here rather than by the system's MIME table (Windows can map .js to text/plain, which
 # a module script with nosniff refuses)
 STATIC_TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -493,6 +543,87 @@ POOL_KEYS = _pool_keys_service()
 POOL_CRYPT = _pool_crypt_service()
 
 
+# ---- the Velocity crypt failover (velocityfail-165): GarlicSaves primary -> Velocity -> Save Garage pool/backup ------
+# Velocity (engine/velocity.py, api.vty.dev) is the DEFAULT failover behind GarlicSaves: no SAVEGARAGE_CRYPT env and no
+# consent toggle (unlike the pool's opt-in crypt consent, which stays off by default). It is one Member of the crypt
+# chain, slotted in by _crypt_fallback after the user's own console and before the pool / maintainer backup, so the
+# effective order is GarlicSaves (the FailoverGarlic primary) -> Velocity -> pool -> backup. Two safety rules:
+#   * OFF SWITCH: SAVEGARAGE_VELOCITY=off (velocity.failover_on) drops the member entirely, so the chain is exactly
+#     today's; nothing else turns Velocity on or off.
+#   * PRIORITY GUARD: a Garlic Priority account is never failed over to Velocity (it stays on GarlicSaves). The member
+#     gate velocity_allowed() says yes for a known non-Priority account (account_priority() is False) AND for an unknown
+#     state (None: the account check never answered); only a confirmed Priority account (True), or a gate error
+#     (Member.ok() treats an exception as no), keeps the account off Velocity. 1.67.0 (queueclosed-167): this was
+#     widened from "known non-Priority only". The old conservative reading (None also blocked) stranded free users whose
+#     Priority GarlicSaves had not confirmed, which is most likely exactly when the free queue is closed under load, so
+#     they never moved onto the failover. A Priority account does not wait in the free queue anyway, so it rarely
+#     reaches this fallback; letting an unknown account reach Velocity when GarlicSaves is busy gets the save done.
+def velocity_failover_on():
+    """Whether the Velocity crypt failover member is on (default on; SAVEGARAGE_VELOCITY=off turns it off)."""
+    return velocity.failover_on()
+
+
+class _VelocityChainMember:
+    """Adapts a VelocityCrypt for a poolrouting.CryptChain. A Velocity failure (unreachable, rate limited, a worker that
+    failed or stalled, a bad reply) means the save never left Velocity, so it is raised as garlic.Unavailable, which the
+    chain's PASS_ON catches to try the next member (the Save Garage pool, then the maintainer backup) instead of letting
+    the whole chain fail. This mirrors how the pool and backup members (engine/relayworker.py) raise garlic.Unavailable
+    on failure so the chain hands on. Every other attribute (SERVICE, STOPPABLE, BUSY_TRIES, available, status) is
+    delegated to the wrapped VelocityCrypt so the chain treats it exactly as before, only its errors now pass on."""
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def _call(self, op, args, kw):
+        try:
+            return getattr(self._inner, op)(*args, **kw)
+        except velocity.VelocityError as e:
+            raise garlic.Unavailable(503) from e
+
+    def decrypt(self, *a, **k):
+        return self._call('decrypt', a, k)
+
+    def encrypt(self, *a, **k):
+        return self._call('encrypt', a, k)
+
+    def resign(self, *a, **k):
+        return self._call('resign', a, k)
+
+
+def _velocity_crypt():
+    """The VelocityCrypt that stands behind GarlicSaves as the default crypt failover, or None when it is switched off
+    (SAVEGARAGE_VELOCITY=off) or cannot be built. No account, no token: a self-contained client of api.vty.dev. Wrapped
+    so a Velocity failure passes on to the pool/backup instead of failing the chain (see _VelocityChainMember)."""
+    if not velocity_failover_on():
+        return None
+    try:
+        return _VelocityChainMember(velocity.from_env(version=VERSION))
+    except Exception:
+        return None
+
+
+def velocity_allowed():
+    """The Velocity member gate: ON BY DEFAULT, blocked only for an account KNOWN to have Garlic Priority. Yes for a
+    known non-Priority account (account_priority() is False) AND for an unknown state (None), so the common case where
+    GarlicSaves has not confirmed Priority (its account check went unanswered, most likely exactly when its free queue
+    is closed under load) still fails over to Velocity instead of being stranded in a closed queue. Only a confirmed
+    Priority account (True) is kept off Velocity, and a Priority account does not wait in the free queue anyway, so it
+    rarely reaches this fallback; if GarlicSaves is truly down, letting it reach Velocity still gets the save done. A
+    gate error is treated as no. There is no consent toggle: unlike the pool, consent is not required for this
+    maintainer-run failover. 1.67.0 (queueclosed-167): widened from "known non-Priority only" to "not known Priority"
+    because free users whose Priority was unknown were not moving onto the failover when the free queue was closed."""
+    try:
+        return account_priority() is not True
+    except Exception:
+        return False
+
+
+VELOCITY_CRYPT = _velocity_crypt()
+
+
 def crypto_failover(op, phase, error):
     """FailoverGarlic's notify: a line in the job log each time the fallback steps in for GarlicSaves, and, when it is
     Save Garage's backup service, the step marked in state.job.backup so the page can say so (state.job.worker when it
@@ -596,14 +727,34 @@ def relayworker_pool_service():
         return 'a community console in the Save Garage pool'
 
 
-# An off-device service is one that is not the player's own hardware: the maintainer's backup service, or a volunteer
-# console in the pool. The page names such a step as the backup (state.job.backup/backupBy); the user's own worker is
-# not. Checked by the service's own SERVICE string, so a new own-worker name is never mistaken for off-device.
-OFFDEVICE_SERVICES = ("Save Garage's backup service", relayworker_pool_service())
+# An off-device service is one that is not the player's own hardware: the maintainer's backup service, a volunteer
+# console in the pool, or the Velocity API (api.vty.dev). The page names such a step as the backup
+# (state.job.backup/backupBy); the user's own worker is not. Checked by the service's own SERVICE string, so a new
+# own-worker name is never mistaken for off-device.
+OFFDEVICE_SERVICES = ("Save Garage's backup service", relayworker_pool_service(), velocity.VelocityCrypt.SERVICE)
 
 
 def offdevice_service(name):
     return bool(name) and name in OFFDEVICE_SERVICES
+
+
+def crypt_service_key(service, by):
+    """The crypt service handling the save now, as a stable key for the page (state.job.crypto[key].at). The pipeline
+    rail maps it to a label and animates the hand-off when it changes: 'garlic' GarlicSaves, 'velocity' the Velocity
+    failover, 'pool' a community console in the Save Garage pool, 'backup' Save Garage's own backup service, 'worker'
+    the user's own PS5. For a hedge race ('both'/'bothWorker', GarlicSaves still trying too) it is the fallback that
+    stepped in, which is the hand-off the rail shows; the line beside the rail says GarlicSaves is still trying. The
+    key is derived from the same service/by the job log and state.job.crypto already carry (crypto_kw), so this adds no
+    new routing and makes no new decision."""
+    if service in ('worker', 'bothWorker'):
+        return 'worker'
+    if service in ('backup', 'both'):
+        if by == velocity.VelocityCrypt.SERVICE:
+            return 'velocity'
+        if by and 'pool' in by:
+            return 'pool'
+        return 'backup'
+    return 'garlic'
 
 
 def own_did(what):
@@ -680,17 +831,24 @@ def _key_fallback(local):
 
 def _crypt_fallback(fallback, backup):
     """GarlicSaves' save-crypto fallback (FailoverGarlic.fallback): `fallback` (the user's own console when it is the
-    fallback and not asked first, else the maintainer backup, exactly as #200 built it) with the pool folded in
-    (poolrouting.CryptChain) when a pool crypt service exists. Own console always allowed; the maintainer backup keeps
-    its backup-switch gate; the pool keeps its separate crypt consent. With no pool service this is `fallback`
+    fallback and not asked first, else the maintainer backup, exactly as #200 built it) with Velocity (the default
+    failover, velocityfail-165) and the pool folded in (poolrouting.CryptChain). Order: the user's own console (most
+    private), then Velocity (default on, off only by env, and never for a Priority account), then the pool (its
+    separate crypt consent), then the maintainer backup (the backup switch). So the effective order behind GarlicSaves
+    is own console -> Velocity -> pool -> backup, which is GarlicSaves -> Velocity -> pool/backup in the common case
+    (no own-console fallback). With Velocity off (SAVEGARAGE_VELOCITY=off) and no pool service this is `fallback`
     itself, byte-for-byte #200."""
-    if POOL_CRYPT is None:
+    velo = VELOCITY_CRYPT
+    if POOL_CRYPT is None and velo is None:
         return fallback                                 # byte-for-byte #200: the single bare crypt fallback (or None)
     own_fb = fallback if (fallback is not None and fallback is not backup) else None
     ms = []
     if own_fb is not None:
         ms.append(poolrouting.Member(own_fb))           # the user's own console: always allowed
-    ms.append(poolrouting.Member(POOL_CRYPT, pool_crypt_allowed))   # the pool: the separate crypt consent
+    if velo is not None:
+        ms.append(poolrouting.Member(velo, velocity_allowed))   # Velocity: default on, blocked for a Priority account
+    if POOL_CRYPT is not None:
+        ms.append(poolrouting.Member(POOL_CRYPT, pool_crypt_allowed))   # the pool: the separate crypt consent
     if backup is not None:
         ms.append(poolrouting.Member(backup, backup_on))  # the maintainer backup: the backup switch
     return poolrouting.CryptChain(ms, default_service=ms[0].service.SERVICE)
@@ -865,7 +1023,8 @@ def set_aside_config(path, why):
 
 def config_write_cause(e, path=None):
     """Why config.json couldn't be read or written (an OSError), for the sign-in card and Show details: {'cause':
-    'disk_full' | 'read_only' | 'not_owner' | 'folder_not_writable' | 'file_not_writable' | 'denied' | 'other',
+    'disk_full' | 'read_only' | 'path_not_found' | 'not_owner' | 'folder_not_writable' | 'file_not_writable' | 'denied'
+    | 'other',
     'line': the Show details line}. Names the errno, never a path (the user name is in it): "the Save Garage data
     folder". not_owner: the folder or the file belongs to another user (POSIX st_uid, made with sudo)."""
     path = Path(path or DATA / 'config.json')
@@ -877,6 +1036,9 @@ def config_write_cause(e, path=None):
         cause, why = 'disk_full', 'the drive that holds the Save Garage data folder is full'
     elif e.errno == errno.EROFS:
         cause, why = 'read_only', 'the drive that holds the Save Garage data folder is read-only'
+    elif e.errno in (errno.ENOENT, errno.ENOTDIR):
+        cause, why = 'path_not_found', ('the Save Garage data folder could not be found (it may have been moved or '
+                                        'deleted, or Save Garage is running from inside a zip)')
     elif e.errno in DENIED_ERRNO or isinstance(e, PermissionError):
         cause, why = 'denied', 'the system refused it (an antivirus or a privacy setting can do that)'
         for p, what in ((folder, 'the Save Garage data folder'), (path, 'its settings file (config.json)')):
@@ -1016,6 +1178,11 @@ CANCEL = threading.Event()                                  # set by /api/cancel
 G.stop = CANCEL                                             # ... and one waiting for a GarlicSaves save job (garlic.Cancelled)
 PROC = {'p': None}
 RELAY = {'r': None}
+# 1.65.0 (kerosene-165): "Add a character (Kerosene)" (charlooksadd.py). Custom character looks a player pastes this
+# editing session, in memory only: {'session': the session they belong to, 'items': {'who:id': preset}}. Keyed by the
+# session path so a new save / session reset empties it on its own (no persistence, no write to the generated
+# catalogue). _charlooks_custom_store() returns the live dict for the current session, resetting it on a change.
+CHARLOOKS_CUSTOM = {'session': None, 'items': {}}
 
 # ---------------- the Save Garage line (engine/saveline.py; dev_scratch/research/queue/01-design.md) ----------------
 # Save Garage's own waiting line for GarlicSaves at savegarage.dev/queue/v1, apart from the community pool. OFF by
@@ -1252,7 +1419,8 @@ def key_line(msg):
     if msg.startswith('Key service: your PS5 answered'):       # the user's own worker gave the keys (1.56.0)
         own_did('keys')
         return
-    if msg.startswith('Key service:') and not msg.startswith('Key service: answered in'):
+    late = re.match(r'Key service: answered in ([0-9.]+) s', msg)        # latekeys: an answer after the PS5's ~30 s is late too
+    if msg.startswith('Key service:') and (not late or float(late.group(1)) > KEY_WAIT):
         with LOCK:
             if JOB.get('kind') == 'upload' and JOB.get('status') == 'running':
                 JOB['keyBusy'] = True
@@ -3811,12 +3979,36 @@ def read_slot(name, top, standalone=False):
             'dir': str(top), 'account': sfo['_account'], 'items': info['items'], 'ledger': info['ledger'], 'ammo': ammo,
             'size': len(data), 'sizeLimit': savedit.AUTOSAVE_MAX if name == savedit.AUTOSAVE_FILE else None,
             'savedAt': savetimes.from_params(sfo.get('PARAMS')), 'modified': False, 'changes': [], 'applied': None,
-            'draftKey': drafts.key_for(name, data)}     # which save the page's unsaved edits belong to (drafts.py)
+            'draftBase': drafts.base_key(name, data)}   # the save's bytes the page's unsaved edits are against; the
+                                                        # draftKey folds in the download/file scope (scoped_draft_key)
 
 
 def draft_store():
     """The unsaved edits the page keeps here across a restart (drafts.py), in the data folder."""
     return drafts.Store(DATA / 'drafts')
+
+
+def draft_scope():
+    """What a PS5 download's draft belongs to besides its bytes (GitHub #517): the very download it is being edited in,
+    and the console and user on a shared computer. The very download, not just its account, so a fresh download of the
+    same save starts clean and a stale draft does not come back; another user or console is another scope, so one PS5
+    user's unsaved draft never surfaces in another's on the same computer. None for a file opened on its own (localEdit:
+    a decrypted file, an Xbox save, a save edited here), which keeps the content key alone, so the player's own unsaved
+    edits on the file they are editing still come back (the 1.53.0 resume). None when no save is open. Called with LOCK
+    held."""
+    sess = STATE.get('session')
+    if not sess or STATE.get('localEdit'):
+        return None
+    host = (STATE.get('console') or {}).get('hostId') or ''
+    owner = (STATE.get('user') or {}).get('id') or ''
+    return 'ps5|%s|%s|%s' % (host, owner, source_snapshot(Path(sess)).name)
+
+
+def scoped_draft_key(slot):
+    """A save's draftKey from its content key (slot['draftBase'], read_slot) under the current download or opened file
+    (draft_scope), or None when the save has no bytes read yet or no save is open. Called with LOCK held."""
+    base = slot.get('draftBase')
+    return drafts.key_for(draft_scope(), base) if base else None
 
 
 def build_preset_store():
@@ -3977,9 +4169,10 @@ def set_slot_note(body):
 
 
 def draft_keys():
-    """The draftKeys of the saves open now: the only drafts the page may read or write."""
+    """The draftKeys of the saves open now (scoped to this very download or opened file, GitHub #517): the only drafts
+    the page may read or write."""
     with LOCK:
-        return {s.get('draftKey') for s in STATE.get('slots') or [] if s.get('draftKey')}
+        return {k for k in (scoped_draft_key(s) for s in STATE.get('slots') or []) if k}
 
 
 # ---------------- detail data for the editor ----------------
@@ -4266,6 +4459,8 @@ def slot_items(slot):
             out['storyBlock'] = None
         import weaponunlocks
         out['variantStates'] = weaponunlocks.status(b)     # owned weapon variants the locker won't equip yet (fixVariants)
+        import givetools
+        out['giveTools'] = givetools.read(b)
         try:
             import outfits
             out['outfits'], out['errors'] = outfits.read(b), {}
@@ -4301,9 +4496,28 @@ def slot_items(slot):
         except Exception as e:                  # a save this can't read leaves the rest of the section working
             out['nails'] = None
             out['errors']['nails'] = repr(e)[:200]
+        try:                                    # Jason's fursuit: whether it can go on, and its colours now (fursuit.py)
+            import fursuit
+            out['fursuit'] = fursuit.read(b)
+        except Exception as e:                  # a save this can't read leaves the rest of the section working
+            out['fursuit'] = None
+            out['errors']['fursuit'] = repr(e)[:200]
+        try:                                    # 1.66.0 (eyecolour.py, experimental): each character's worn eye kit now and the colours on offer
+            import eyecolour
+            out['eyeColour'] = eyecolour.read(b)
+        except Exception as e:                  # a save this can't read leaves the rest of the section working
+            out['eyeColour'] = None
+            out['errors']['eyeColour'] = repr(e)[:200]
+        try:                                    # 1.66.0 (npcwear.py, experimental): the curated NPC garments (Chrome Hearts
+            import npcwear                       # pants, chains) that can be worn now WITH their render-cache entry, per character
+            out['npcWear'] = npcwear.read(b)
+        except Exception as e:                  # a save this can't read leaves the rest of the section working
+            out['npcWear'] = None
+            out['errors']['npcWear'] = repr(e)[:200]
         try:                                    # Character looks: the looks on offer and what each character's looks hold (charlooks.py)
             import charlooks
-            out['charLooks'] = charlooks.read(b, lazy=True)     # the generated looks: GET /api/charlooks/presets, once
+            with charlooks.session_scope(charlooks_customs()):  # 1.65.0: recognise a this-session custom look as 'now'
+                out['charLooks'] = charlooks.read(b, lazy=True)     # the generated looks: GET /api/charlooks/presets, once
         except Exception as e:                  # a save this can't read leaves the rest of the section working
             out['charLooks'] = None
             out['errors']['charLooks'] = repr(e)[:200]
@@ -4327,7 +4541,8 @@ def written_path(slot):
 def slot_looks_now(slot):
     """1.60.0 (npcnow, GitHub #337): the look each character has in the save as last written (written_path), for NPC
     swap's and Character looks' "Lucia now: ..." line and its warning: {'written': read from the edited copy,
-    'characters': {who: {'now', 'cacheMissing', 'problem'}}} (charlooks.read's fields). Until 1.60.0 the line read the
+    'characters': {who: {'now', 'cacheMissing', 'problem', 'shape', 'shapeAny'}}} (charlooks.read's fields;
+    'shape'/'shapeAny' added by shapesync-164 so the Body sliders panel reflects the save as last written). Until 1.60.0 the line read the
     save as downloaded, so after Save edits it still said "her own look" and players took the write as failed. Nothing
     is written. Cached per session, file, and the edited copy's size and time, so a new Save edits reads it again."""
     path, written = written_path(slot)
@@ -4335,9 +4550,14 @@ def slot_looks_now(slot):
 
     def build():
         import charlooks
-        r = charlooks.read(path.read_bytes(), lazy=True)
+        with charlooks.session_scope(charlooks_customs()):   # 1.65.0: a this-session custom look reads back as 'now'
+            r = charlooks.read(path.read_bytes(), lazy=True)
+        # shapesync-164 (GitHub #506): the body-slider kits the save holds as last written, so the Body sliders panel
+        # and its Copy code / per-row remove / clear-all / apply act on the effective shape (after a saved body/look
+        # swap), not the download's. 'shape' is {layer: kit} shape_now names; 'shapeAny' is any slider-layer kit at all.
         return {'written': written, 'characters': {w: {'now': c.get('now'), 'cacheMissing': bool(c.get('cacheMissing')),
-                                                       'problem': c.get('problem')}
+                                                       'problem': c.get('problem'), 'shape': c.get('shape') or {},
+                                                       'shapeAny': bool(c.get('shapeAny'))}
                                                    for w, c in (r.get('characters') or {}).items()}}
     return cached(('looksnow', slot['file'], str(path), st.st_size, st.st_mtime_ns), build)
 
@@ -5161,9 +5381,11 @@ def decrypt_note(info, news):
         # 1.59.4: waiting for GarlicSaves' free queue to reopen (or its limit to pass), the backup service busy too
         stage = 'waitClosed' if wait['why'] == 'closed' else 'waitLimited'
     pos = info.get('position') if service == 'garlic' and status is None else news.get('position')
+    svcs = wait.get('services') if wait is not None else None
     info.update(stage=stage, position=pos if stage == 'queue' and isinstance(pos, int) and pos > 0 else None,
                 pool=bool(news.get('by')) and 'pool' in str(news.get('by')),
-                waiting=wait.get('waiting') if wait is not None and isinstance(wait.get('waiting'), int) else None)
+                waiting=wait.get('waiting') if wait is not None and isinstance(wait.get('waiting'), int) else None,
+                services=[str(s) for s in svcs if s] if isinstance(svcs, (list, tuple)) and len(svcs) > 1 else None)
 
 
 def decrypt_info(slot, now=None):
@@ -5185,7 +5407,9 @@ def decrypt_info(slot, now=None):
     return {'stage': stage, 'position': pos, 'pool': pool, 'try': info.get('attempt') or 1,
             'tries': info.get('tries') or DECRYPT_TRIES, 'garlic': bool(info.get('garlic')),
             'waited': max(0, int(now - asked)) if asked is not None else None,
-            **({'waiting': info.get('waiting')} if state == 'running' and stage in ('waitClosed', 'waitLimited') else {})}
+            **({'waiting': info.get('waiting')} if state == 'running' and stage in ('waitClosed', 'waitLimited') else {}),
+            **({'services': info.get('services')} if state == 'running' and stage in ('waitClosed', 'waitLimited')
+               and info.get('services') else {})}
 
 
 def _decrypt_done(slot):
@@ -6010,6 +6234,10 @@ def patch_edits(body):
             raise ValueError('fixVariants must be true or false')
         if body['fixVariants']:
             edits['fixVariants'] = True
+    if body.get('giveTools'):
+        if not isinstance(body['giveTools'], dict):
+            raise ValueError('giveTools must be an object')
+        edits['giveTools'] = body['giveTools']
     if body.get('consumables'):                 # the Ammo tab's consumables, to the most a character carries (consumables.py)
         if not isinstance(body['consumables'], dict):
             raise ValueError('consumables must be an object')
@@ -6025,7 +6253,10 @@ def patch_edits(body):
     if body.get('outfitEditor'):                # the Custom Outfit Editor's saved-outfit slots (outfiteditor.py, experimental)
         if not isinstance(body['outfitEditor'], dict):
             raise ValueError('outfitEditor must be an object')
-        edits['outfitEditor'] = body['outfitEditor']
+        # 1.64.0 (noshow-164, GitHub #297): the save's platform, set here from the session, not the client. On Xbox a
+        # noshow='xbox' piece stays refused; on PS5/unknown the outfit's experimental switch may let it through. The
+        # client's top-level 'allowSlotClash' (slotclash-164, experimental slot-clash relax) rides through unchanged.
+        edits['outfitEditor'] = {**body['outfitEditor'], 'xbox': not is_ps5_session()}
     if body.get('equip'):                       # equip/unequip an item by hash (equip.py, experimental)
         if not isinstance(body['equip'], dict):
             raise ValueError('equip must be an object')
@@ -6057,7 +6288,22 @@ def patch_edits(body):
     if body.get('npcDress'):                    # clothes worn now over an NPC look (npcdress.py, 1.60.0, experimental)
         if not isinstance(body['npcDress'], dict):
             raise ValueError('npcDress must be an object')
-        edits['npcDress'] = body['npcDress']
+        # 1.64.0 (noshow-164, GitHub #297): the save's platform, set here from the session; a noshow='xbox' piece stays
+        # refused on Xbox, let through (with force) on a non-Xbox target.
+        edits['npcDress'] = {**body['npcDress'], 'xbox': not is_ps5_session()}
+    if body.get('npcWear'):                     # 1.66.0 (npcwear.py, experimental): a curated NPC garment worn now (Chrome
+        if not isinstance(body['npcWear'], dict):   # Hearts pants, the reported chains), WITH its render-cache entry so the
+            raise ValueError('npcWear must be an object')   # game draws it. npcwear._norm rejects any key but experimental
+        edits['npcWear'] = body['npcWear']      # and the characters, so this is passed through plain (no xbox flag).
+    if body.get('eyeColour'):                   # 1.66.0 (eyecolour.py, experimental, GitHub #694): swap the worn eye kit
+        if not isinstance(body['eyeColour'], dict):   # to a chosen colour with its render-cache entry. eyecolour._norm
+            raise ValueError('eyeColour must be an object')   # rejects any key but experimental and the characters, so
+        edits['eyeColour'] = body['eyeColour']  # pass through plain (no xbox flag), like npcWear. Without this the eye
+                                                # colour save path got dropped server-side and returned no_change (#694).
+    if body.get('fursuit'):                     # Jason's fursuit in the player's colours (fursuit.py, experimental)
+        if not isinstance(body['fursuit'], dict):
+            raise ValueError('fursuit must be an object')
+        edits['fursuit'] = body['fursuit']
     if body.get('nails'):                       # the nail salon: keep one manicure/pedicure, or take them off (nails.py, experimental)
         if not isinstance(body['nails'], dict):
             raise ValueError('nails must be an object')
@@ -6070,6 +6316,10 @@ def patch_edits(body):
         if not isinstance(body['garage'], dict):
             raise ValueError('garage must be an object')
         edits['garage'] = body['garage']
+    if body.get('restoreSafehouse'):            # restore Jason's Key Lento house after Chapter 1 (safehouse.py, #499, experimental)
+        if not isinstance(body['restoreSafehouse'], dict):
+            raise ValueError('restoreSafehouse must be an object')
+        edits['restoreSafehouse'] = body['restoreSafehouse']
     if body.get('raw'):
         if not isinstance(body['raw'], list):
             raise ValueError('raw must be a list')
@@ -6201,6 +6451,37 @@ def item_limit_groups(b, detail):
     return '%s; clothing %d, weapons %d' % (detail, groups.get('clothing', 0), groups.get('weapons', 0))
 
 
+def _charlooks_custom_store():
+    """The current session's custom-looks dict {'who:id': preset}, emptied when the session changes (a new save opened,
+    or the session reset): never persisted, never written to the generated catalogue."""
+    with LOCK:
+        cur = STATE.get('session')
+        if CHARLOOKS_CUSTOM['session'] != cur:
+            CHARLOOKS_CUSTOM['session'] = cur
+            CHARLOOKS_CUSTOM['items'] = {}
+        return CHARLOOKS_CUSTOM['items']
+
+
+def charlooks_customs():
+    """This session's custom looks as {(who, id): preset}, for charlooks.session_scope."""
+    return {tuple(k.split(':', 1)): p for k, p in _charlooks_custom_store().items()}
+
+
+def _charlooks_custom_entry(p):
+    """The list entry for one session custom look, the same shape the presets page renders for a generated look
+    (charlooks._short), with 'custom' so the page tags it as a this-session add."""
+    import charlooks
+    return {**charlooks._short(p), 'custom': True, 'who': p['who']}
+
+
+def _charlooks_custom_list(store):
+    """{who: [entry]} of every session custom look, for the page to redraw the list after an add/remove/clear."""
+    out = {w: [] for w in ('lucia', 'jason')}
+    for key, p in store.items():
+        out[p['who']].append(_charlooks_custom_entry(p))
+    return out
+
+
 def patch_prepare(slot_file, edits):
     """A save's edits applied in its mod/ copy, ready to encrypt: {'slot', 'mod', 'edits', 'plog'}; None when the session
     keeps edits on this computer (an encrypted-file session: saved already, stage local_saved)."""
@@ -6215,7 +6496,11 @@ def patch_prepare(slot_file, edits):
     src = Path(slot['dir']) / slot['inner']
     orig = src.read_bytes()
     try:
-        data, plog = savedit.apply(orig, edits)
+        # 1.65.0 (kerosene-165): this session's pasted custom looks resolve as presets for this write only
+        # (charlooks.session_scope); they are never merged into the module PRESETS other sessions share.
+        import charlooks
+        with charlooks.session_scope(charlooks_customs()):
+            data, plog = savedit.apply(orig, edits)
     except money.SaveError as e:                     # its detail, when it has one, names the item it was about; a
         # bad_request's names the part of the edit and the field (savedit.named), its part goes to the page too
         detail = str(getattr(e, 'detail', '') or '')
@@ -6925,14 +7210,17 @@ def crypto_kw(key, op, check=None, progress=True, report=None):
     def tell(info):
         service = info.get('service') or 'garlic'
         fb = getattr(_garlic_side(), 'fallback', None)   # the save-crypto fallback (own console, backup, or the chain)
-        if OWN is not None and service in ('backup', 'both') and fb is OWN:
-            service = {'backup': 'worker', 'both': 'bothWorker'}[service]     # the user's own PS5 is GarlicSaves' fallback
+        # the user's own PS5 is GarlicSaves' fallback, bare or as the chain member that worked (the SERVICE names it):
+        # name it the worker, so Velocity folded into the chain doesn't stop the page saying the PS5 did it
+        own_fb = OWN is not None and (fb is OWN or getattr(fb, 'SERVICE', None) == getattr(OWN, 'SERVICE', None))
+        if own_fb and service in ('backup', 'both'):
+            service = {'backup': 'worker', 'both': 'bothWorker'}[service]
         # when a fallback worked (service 'backup' or 'both'), name which off-device one, so the page can say it was
         # a community console in the pool and not the maintainer backup (state.job.crypto[key].by). The chain's
         # SERVICE is the member that worked; the own console isn't off-device (it was remapped to 'worker' above).
         by = getattr(fb, 'SERVICE', None) if service in ('backup', 'both') else None
-        entry = {'op': op, 'service': service, 'by': by, 'status': info.get('status'),
-                 'position': info.get('position'), 'eta': info.get('eta')}
+        entry = {'op': op, 'service': service, 'by': by, 'at': crypt_service_key(service, by),
+                 'status': info.get('status'), 'position': info.get('position'), 'eta': info.get('eta')}
         if info.get('back') and service in ('garlic', 'both'):
             entry['back'] = True                # 1.59.1: back at GarlicSaves, the backup service being busy
             if info.get('backWhy') in ('priority', 'workers'):
@@ -6941,6 +7229,14 @@ def crypto_kw(key, op, check=None, progress=True, report=None):
         if isinstance(w, dict) and w.get('why') in ('closed', 'limited'):
             # 1.59.4: waiting for GarlicSaves (its free queue closed, or its limit) with the backup service busy too
             entry['wait'] = {'why': w['why'], 'waiting': w['waiting'] if isinstance(w.get('waiting'), int) else None}
+            # 1.68.0 (velofreewait-168): the ordered fallback services the job cycles through (Velocity, then the Save
+            # Garage backup), and which one is being tried right now, so the page's service rail and words name it and
+            # don't read as idling on a closed GarlicSaves queue. Only present when there is more than one (a chain).
+            svcs = w.get('services')
+            if isinstance(svcs, (list, tuple)) and len(svcs) > 1:
+                entry['wait']['services'] = [str(s) for s in svcs if s]
+                if w.get('now'):
+                    entry['wait']['now'] = str(w['now'])
         again = info.get('backupIn')
         if isinstance(w, dict) and isinstance(again, int) and not isinstance(again, bool) and again >= 0:
             entry['backupIn'] = again           # 1.62.0: the busy backup is asked again in this many seconds
@@ -7654,6 +7950,42 @@ def job_recover(name, selection_id, data):
         except OSError as exc:
             log('Could not remove an older recovery: %s' % exc)
     stage('ready_to_upload')
+
+
+STASH_SKIP = ('upload', 'uploaded', 'send-ready', 'snapshot-sent')
+
+
+def stash_edits():
+    """Send the originals, keep my edits (keepedits): copy the open download, its edits included, to a new download
+    folder of this PS5 (sessions/<now>, never sent back), so that putting its originals back (POST /api/restore) and
+    sending them loses nothing: the copy is opened later from the downloads list,
+    and sent with its edits. Returns {'id': the copy, as POST /api/open-history takes it}."""
+    with LOCK:
+        if JOB['status'] == 'running' or STATE.get('localEdit'):
+            raise Fail('busy')
+        sess = STATE.get('session')
+        if not sess or not STATE.get('console') or not any(x.get('modified') for x in STATE.get('slots') or []):
+            raise Fail('bad_slot')
+        src = Path(sess)
+        if src.parent.name != 'sessions':          # a recovered copy: its download folder
+            src = source_snapshot(src)
+        root = console_dir() / 'sessions'
+        t = time.time()
+        while True:
+            name = time.strftime('%Y%m%d-%H%M%S', time.localtime(t))
+            if not (root / name).exists():
+                break
+            t += 1
+    dest = root / name
+    try:
+        shutil.copytree(src, dest, ignore=lambda d, names: [n for n in names if Path(d) == src and n in STASH_SKIP])
+        (dest / 'stashed-from.txt').write_text(src.name, 'ascii')
+    except Exception:
+        shutil.rmtree(dest, ignore_errors=True)   # keepedits: a half-copied folder must never be left for the downloads list to show as a real download
+        raise
+    scans_changed()                             # the downloads list reads the folder again
+    log('Your edits are kept in a copy of this download (%s). Open it from the downloads list to send them later.' % name)
+    return {'id': name}
 
 
 def job_restore(slot_file=None):
@@ -8950,6 +9282,10 @@ def public_state(polling=False):
             except (OSError, ValueError):
                 sl['noteKey'] = None
             sl['note'] = notes.get(sl['noteKey'])
+            # #517: the draftKey the page's unsaved edits belong to, scoped to this very download or opened file, so a
+            # stale or another user's draft never comes back (scoped_draft_key); draftBase stays on this computer only
+            sl['draftKey'] = scoped_draft_key(sl)
+            sl.pop('draftBase', None)
             if sl['file'] in stale:
                 sl['decryptStale'] = True       # no progress for a long time: the page offers Try again (GitHub #279)
             for it in sl['items']:
@@ -9009,6 +9345,7 @@ def public_state(polling=False):
         s['rememberPairing'] = remember_pairing()
         s['canQuit'] = DESKTOP
         s['shell'] = SHELL or None
+        s['webEdit'] = WEBEDIT                           # webedit-168: the hosted upload/edit/download page (no console, network or crypto)
         s['version'] = VERSION
         s['update'] = update_state()
         s['garlic'] = garlic_state()
@@ -10815,6 +11152,24 @@ class H(BaseHTTPRequestHandler):
             return False
         return not (token and TOKEN) or self._has_token()      # no desktop token set: nothing more to check
 
+    def _models_cache_base(self):
+        """GitHub #606: this server's address for the models kept on this computer, by the host the page was opened at
+        (_local_only has checked it is one of OK_HOSTS)."""
+        host = (self.headers.get('Host') or '').split(':')[0]
+        return 'http://%s:%d%s' % (host, self._port(), assetcache.PREFIX) if host in OK_HOSTS else None
+
+    def _models_cache(self, rel):
+        """GET /assets3d-local/<file> (GitHub #606): a models file from the cache, or fetched into it from
+        savegarage.dev under the current grant. Nothing without the cache on and a valid grant."""
+        grant = ASSET_GRANTS.get() if assetcache.enabled(CFG) and models3d.needs_grant(CFG) else None
+        g = grant.get('grant') if isinstance(grant, dict) else None
+        if not isinstance(g, str) or not models3d.GRANT_RE.match(g):
+            return self._send(404, {'error': 'not_found'})
+        got = assetcache.get(DATA / 'assets3d-cache', rel, '%sg/%s/' % (models3d.DEFAULT_ASSETS, g))
+        if not got:
+            return self._send(404, {'error': 'not_found'})
+        return self._send(200, raw=got[0], ctype=got[1], headers={'Cache-Control': 'private, max-age=86400'})
+
     def _port(self):
         """The port this server listens on (PORT, or the one a test server was given)."""
         try:
@@ -10894,6 +11249,19 @@ class H(BaseHTTPRequestHandler):
             if TOKEN and not path.startswith('/api/') and self._local_only(token=False):
                 return self._send(403, raw=CLOSED_PAGE, ctype='text/html; charset=utf-8')
             return self._send(403, {'error': 'forbidden'})
+        if WEBEDIT and path == '/api/webedit/download':      # webedit-168: the edited decrypted save goes back out
+            with LOCK:
+                if not STATE.get('localEdit') or not STATE.get('slots'):
+                    return self._send(404, {'error': 'no_session'})
+                slot = STATE['slots'][0]
+            try:
+                data = local_result(slot).read_bytes()
+            except OSError:
+                return self._send(404, {'error': 'no_session'})
+            return self._send(200, raw=data, ctype='application/octet-stream',
+                              headers={'Content-Disposition': content_disposition(slot['inner']), 'X-Content-Type-Options': 'nosniff'})
+        if WEBEDIT and webedit_refused(path):               # webedit-168b: allowlist (deny-first) of the edit and read endpoints
+            return self._send(403, {'error': 'web_edit_disabled'})
         if path.startswith(('/api/xbox/', '/api/platform/', '/api/vodka/')):
             return self._xbox('GET', url)
         if path.startswith('/api/local-enc/'):
@@ -11094,7 +11462,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(500, {'error': 'internal', 'detail': self._why(e)})
         if path == '/api/models3d':                    # 3D: where the Save Garage 3D models are, under the grant (1.57.0)
             grant = ASSET_GRANTS.get(force=parse_qs(url.query).get('renew') == ['1']) if models3d.needs_grant(CFG) else None
-            out = models3d.index(CFG, grant)
+            out = models3d.index(CFG, grant, self._models_cache_base() if assetcache.enabled(CFG) else None)
             if MAP_ART_DIR:                            # dev only: the map art served from this computer (see MAP_ART_DIR)
                 out = dict(out, mapArt='/mapart/')
             return self._send(200, out)
@@ -11127,7 +11495,9 @@ class H(BaseHTTPRequestHandler):
         if path == '/api/charlooks/presets':          # Character looks of the game's other people (charlooks.generated, 1.58.0): no save read
             try:
                 import charlooks
-                return self._send(200, charlooks.generated())
+                # 1.65.0 (kerosene-165): list this session's pasted custom looks too ("Add a character (Kerosene)")
+                with charlooks.session_scope(charlooks_customs()):
+                    return self._send(200, charlooks.generated())
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': self._why(e)})
         if path == '/api/charlooks/hash':             # 1.62.0 (anyhash-162): what a typed custom hash is (charlookshash.check): no save read
@@ -11288,6 +11658,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, raw=slot_stats(slot))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': self._why(e)})
+        if path.startswith(assetcache.PREFIX):          # GitHub #606: the 3D models kept on this computer, under the grant
+            return self._models_cache(unquote(path[len(assetcache.PREFIX):]))
         if MAP_ART_DIR and path.startswith('/mapart/'):   # dev only (MAP_ART_DIR): a staged map art folder, read only
             f = (MAP_ART_DIR / path[len('/mapart/'):]).resolve()
             if MAP_ART_DIR not in f.parents or not f.is_file() or f.suffix.lower() not in MAP_ART_TYPES:
@@ -11340,6 +11712,8 @@ class H(BaseHTTPRequestHandler):
     def _do_post(self):
         if not self._local_only():
             return self._send(403, {'error': 'forbidden'})
+        if WEBEDIT and webedit_refused(urlsplit(self.path).path):      # webedit-168b: allowlist (deny-first), no console/network/crypto/host/filesystem
+            return self._send(403, {'error': 'web_edit_disabled'})
         try:
             n = int(self.headers.get('Content-Length') or 0)
             if not 0 <= n <= MAX_BODY:          # secapp-160: a negative length read until the connection closed
@@ -11482,6 +11856,8 @@ class H(BaseHTTPRequestHandler):
                                note_key=file_note_key(DATA / 'decrypted-edits' / entry['id'], entry['name']),
                                from_download=read_from_download(DATA / 'decrypted-edits' / entry['id']))
                 return self._send(200, public_state())
+            if path == '/api/stash-edits':             # keepedits: this download's edits kept in a copy, before its originals go back
+                return self._send(200, stash_edits())
             if path == '/api/open-history':
                 name = body.get('session')
                 with LOCK:
@@ -11526,7 +11902,8 @@ class H(BaseHTTPRequestHandler):
                 if path not in ('/api/patch', '/api/preview', '/api/stunt-edits', '/api/cancel', '/api/quit', '/api/network',
                                 '/api/restore', '/api/update/check', '/api/update/settings', '/api/update/restart', '/api/update/install',
                                 '/api/outfit-editor/check', '/api/outfit-editor/import', '/api/garage/share', '/api/charlooks/check',
-                                '/api/garage/import', '/api/garage/remove-preview', '/api/garage/buildpresets',
+                                '/api/charlooks/custom',   # 1.65.0 (kerosene-165): session store only, nothing written to the save
+                                '/api/garage/import', '/api/garage/remove-preview', '/api/garage/recover-preview', '/api/garage/buildpresets',
                                 '/api/garage/buildpreset-preview') and not xbox_multi:
                     raise Fail('selection_changed')
                 if (xbox_multi or path in ('/api/patch', '/api/restore')) and body.get('selectionId') != STATE['selectionId']:
@@ -11741,6 +12118,16 @@ class H(BaseHTTPRequestHandler):
                         not all(isinstance(x, str) and len(x) <= 10 for x in pids):
                     raise Fail('bad_request')
                 return self._send(200, garage.unown_preview(slot_bytes(slot), pids))
+            if path == '/api/garage/recover-preview':  # RECOVERY (garage.py, #544): undo an out-of-order safehouse give, nothing written
+                import garage
+                slot = slot_by_file(body.get('file') or '') if STATE['session'] else None
+                if not slot:
+                    raise Fail('bad_slot')
+                pids = body.get('properties')
+                if not isinstance(pids, list) or not 1 <= len(pids) <= len(garage.PROPERTIES) or \
+                        not all(isinstance(x, str) and len(x) <= 10 for x in pids):
+                    raise Fail('bad_request')
+                return self._send(200, garage.recover_preview(slot_bytes(slot), pids))
             if path in ('/api/garage/buildpresets', '/api/garage/buildpreset-preview'):   # BUILD PRESETS (buildpreset.py, 1.60.0)
                 return self._send(200, build_presets_post(path, body))
             if path in ('/api/garage/share', '/api/garage/import'):   # vehicle share codes and files (vehicleshare.py): nothing written
@@ -11751,7 +12138,7 @@ class H(BaseHTTPRequestHandler):
                     raise Fail('bad_slot')
                 b = slot_bytes(slot)
                 try:
-                    if path == '/api/garage/share':        # parked cars of this save -> their codes (and a file for several)
+                    if path == '/api/garage/share':        # eligible cars of this save -> their codes (and a file for several)
                         keys = body.get('keys') if 'keys' in body else [body.get('key')]
                         if not isinstance(keys, list) or not 1 <= len(keys) <= vehicleshare.MAX_CARS:
                             raise _fl.FeatureError('bad_request')
@@ -11761,7 +12148,8 @@ class H(BaseHTTPRequestHandler):
                             raise _fl.FeatureError('bad_request')
                         got = vehicleshare.share(b, keys, edits or None)
                         cars = got['cars']
-                        out = {'cars': cars, 'edits': got['edits'], 'experimental': True, 'tested': vehicleshare.TESTED,
+                        out = {'cars': cars, 'edits': got['edits'], 'experimental': True,
+                               'tested': vehicleshare.TESTED and all(c['spot'] is not None for c in cars),
                                'file': vehicleshare.build_file([dict(c['car'], label=c['label']) for c in cars]),
                                'fileExt': vehicleshare.FILE_EXT}
                         return self._send(200, out)
@@ -11789,6 +12177,28 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, charlooks.restore_check(slot_bytes(slot), body.get('who'), body.get('restore')))
                 except _fl.FeatureError as e:
                     return self._send(200, {'refused': str(e)})
+            if path == '/api/charlooks/custom':         # 1.65.0 (kerosene-165): "Add a character (Kerosene)" (charlooksadd.py): no save read
+                import charlooksadd
+                import featurelib as _fl
+                store = _charlooks_custom_store()
+                if body.get('clear') is True:           # drop every session custom
+                    store.clear()
+                    return self._send(200, {'ok': True, 'looks': _charlooks_custom_list(store)})
+                rm = body.get('remove')                 # drop one by its id
+                if isinstance(rm, str):
+                    for k in [k for k in store if k.split(':', 1)[1] == rm]:
+                        store.pop(k, None)
+                    return self._send(200, {'ok': True, 'looks': _charlooks_custom_list(store)})
+                who = body.get('who')
+                dump = body.get('dump') if isinstance(body.get('dump'), str) else body.get('text')
+                try:
+                    built = charlooksadd.add(store, who, dump, body.get('name'))
+                except _fl.FeatureError as e:
+                    return self._send(200, {'refused': str(e), 'detail': getattr(e, 'detail', None)})
+                added = [{'look': _charlooks_custom_entry(x['preset']), 'dropped': x['dropped'],
+                          'model': charlooksadd.resolve_model(x['preset'].get('model'))} for x in built]
+                return self._send(200, {'ok': True, 'added': added, 'look': added[0]['look'], 'dropped': added[0]['dropped'],
+                                        'model': added[0]['model'], 'looks': _charlooks_custom_list(store)})
             if path in ('/api/outfit-editor/check', '/api/outfit-editor/import'):   # nothing written
                 import outfiteditor
                 import featurelib as _fl
@@ -11808,13 +12218,23 @@ class H(BaseHTTPRequestHandler):
                 if not slot:
                     raise Fail('bad_slot')
                 b = slot_bytes(slot)
+                # 1.64.0 (noshow-164, GitHub #297): the save's platform, set here from the session (not the client), so
+                # the preview refuses a noshow='xbox' piece on Xbox and lets it through the experimental switch on PS5,
+                # exactly as the real write (patch_edits) does.
+                raw = body.get('edit') or {}
+                xbox = not is_ps5_session()
+                # 1.64.0 (slotclash-164): the client's top-level 'allowSlotClash' must ride through to the preview too,
+                # exactly as the real write (patch_edits) carries it, or oeGate's pre-save check keeps refusing a
+                # slot-clash outfit the write would allow. Passed through unchanged so _norm validates it (bad_request).
+                clash = {'allowSlotClash': raw['allowSlotClash']} if 'allowSlotClash' in raw else {}
+                edit = {**{w: v for w, v in raw.items() if w in outfiteditor.WHO}, 'xbox': xbox, **clash}
                 try:
-                    pieces = outfiteditor.check_pieces(b, body.get('edit'))
+                    pieces = outfiteditor.check_pieces(b, edit)
                 except _fl.FeatureError:
                     pieces = None
                 try:
-                    problems = outfiteditor.check(b, body.get('edit'))
-                    _, plog = outfiteditor.apply(b, {w: {**v, 'acknowledgeUnverified': True} for w, v in (body.get('edit') or {}).items()})
+                    problems = outfiteditor.check(b, edit)
+                    _, plog = outfiteditor.apply(b, {**{w: {**v, 'acknowledgeUnverified': True} for w, v in raw.items() if w in outfiteditor.WHO}, 'xbox': xbox, **clash})
                     return self._send(200, {'problems': problems, 'preview': plog, 'pieces': pieces})
                 except _fl.FeatureError as e:
                     return self._send(200, {'refused': str(e), 'detail': getattr(e, 'detail', None), 'field': getattr(e, 'field', None),

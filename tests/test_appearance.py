@@ -157,7 +157,8 @@ def over(rgba, bg):
 class Wiring(unittest.TestCase):
     def test_loaded_early_and_after_the_colour_settings(self):
         scripts = re.findall(r'<script\b[^>]*\bsrc="([^"?]+\.js)"', INDEX)
-        self.assertEqual(scripts[:3], ['boot-check.js', 'colour-vision.js', 'appearance.js'], scripts)
+        # nav-choice.js (the redesign's data-nav picker) loads early too, right after boot-check and before the colours
+        self.assertEqual(scripts[:4], ['boot-check.js', 'nav-choice.js', 'colour-vision.js', 'appearance.js'], scripts)
         self.assertIn('<script src="appearance.js"></script>', INDEX)          # not deferred: before the first frame
         sheets = re.findall(r'<link rel="stylesheet" href="([^"?]+\.css)"', INDEX)
         # after colour-vision.css, so Light can give each colour-vision set its light colours
@@ -575,16 +576,17 @@ class InTheBrowser(unittest.TestCase):
         self.assertEqual(o['title'], 'Display')
         self.assertTrue(o['describedby'])
         self.assertEqual(o['focus'], 'ap-theme:dark')              # focus starts on the chosen theme
-        self.assertEqual(o['legends'], ['Theme', 'Text size'])
+        # the colour themes (ui/themes.css, tests/test_themes.py) sit between the two; Custom's colours are hidden until chosen
+        self.assertEqual(o['legends'], ['Theme', 'Colour theme', 'Custom colours', 'Text size'])
         self.assertEqual([t['value'] for t in o['themes']], THEMES)
         self.assertTrue(all(t['desc'] for t in o['themes']))
         self.assertEqual([s['value'] for s in o['sizes']], SIZES)
         self.assertEqual(o['status'], 'polite')
         self.assertEqual(k['afterArrow']['theme'], 'light')       # arrow keys choose, at once
         self.assertEqual(k['announced'], 'Light')
-        self.assertEqual(k['tabOrder'], ['ap-size:100', 'ap-reset', 'ap-close', 'ap-theme:light', 'ap-size:100'])   # Tab stays in the dialog
-        self.assertEqual(k['shiftTab'], 'ap-theme:light')
-        self.assertEqual(k['shiftTab2'], 'ap-close')
+        self.assertEqual(k['tabOrder'], ['ap-palette:original', 'ap-size:100', 'ap-reset', 'ap-close', 'ap-theme:light'])   # Tab stays in the dialog
+        self.assertEqual(k['shiftTab'], 'ap-close')
+        self.assertEqual(k['shiftTab2'], 'ap-reset')
         self.assertEqual(k['afterSizeArrows']['size'], '150')     # the same in the sizes
         self.assertEqual(k['afterSizeArrows']['rootPx'], 24)
         self.assertEqual(k['sizeAnnounced'], '150%')

@@ -120,6 +120,7 @@
       <li><strong>${USER_DATA_ONLY}</strong> <span class="why">${USER_DATA_WHY}</span></li>
       <li><strong>Close GTA VI first.</strong> <span class="why">Close the game on the PS5 before you delete its save and send. A game left open or in rest mode still has the old save, and can save it again over your edits.</span></li>
       <li><strong>${esc(`Stopped at 0 of ${total} files?`)}</strong> <span>Your GTA VI saves are still on the PS5. Delete them on the PS5 first, then send again.</span></li></ul>
+    <p class="note send-musts-count">${esc(`The transfer counts ${total} files because that is every save slot inside your one GTA VI save. It does not mean ${total} saves are changed: only the save you edited is changed, the rest go back exactly as they were, and you delete the one GTA VI save on the PS5, not each slot.`)}</p>
     <button class="link musts-why" type="button" data-act="musts-why" aria-expanded="${!!S.mustsWhy}">${S.mustsWhy ? 'Less help' : 'Why?'}</button></div>`;
   // 1.52.0: an edited Autosave is the one edit players lost (presidentsdaughter, 6 Dec 2026: "Fix Lucia's look" on the
   // Autosave of Credit Check changed nothing on her PS5, the same fix on a manual save of it took the piercings away).
@@ -144,6 +145,12 @@
   // delete step stays, but it now comes only after this notice and only once the engine has checked the original and
   // its backup on this computer (state.backupReady). A tick the first time (SEND_SAFE_KEY); shown, ticked, every time
   // after. Its folder button opens where the open download is kept.
+  // 1.66.0 (Discord, a renewed data-loss surge): players deleted their only console save, then couldn't send the edited
+  // one back while GarlicSaves' free queue was jammed and lost progress. So the delete-step notice now carries a louder,
+  // plain warning: don't delete your only copy unless you're sure you can send back, the free transfer can be busy and
+  // slow right now, keep a backup first, and the pool toggle (Use the Save Garage pool for transfer keys, under Advanced
+  // options on the Sign in step) as the way past the GarlicSaves free queue. Only in the delete path, not when the
+  // experimental replace option is on. Honest, no promises the queue will clear and no times.
   const SEND_SAFE_KEY = 'save-garage-send-safe';
   const folderButton = (id, primary) => `<button class="btn small${primary ? ' primary' : ''}" type="button" data-act="open-folder" data-id="${esc(id || '')}">${ic('folder')}Open the folder</button>`;
   function sendSafeNotice() {
@@ -152,6 +159,9 @@
       <strong>${over ? 'Don’t delete the save on your PS5.' : 'Don’t delete the save on your PS5 until the step below.'}</strong>
       <p>${over ? 'Save Garage writes your edited save over it. Your original and a backup stay on this computer.'
         : 'Your original save and a backup stay on this computer. The PS5 only takes your edited save once its old one is gone, so you delete it right before you send, not earlier. If sending fails, your save is still here and you can send it again.'}</p>
+      ${over ? '' : `<p><strong>Don’t delete your only copy of this save unless you are sure you can send the edited one back.</strong></p>
+      <p>The free transfer through GarlicSaves can be busy and slow right now, so sending back may not be straight away. Keep a backup of your current save first, for example to PS Plus cloud, as well as the original Save Garage keeps on this computer.</p>
+      <p>To avoid waiting on GarlicSaves’ free queue, turn on “Use the Save Garage pool for transfer keys” under Advanced options on the Sign in step. It sends only the pairing handshake to community volunteers’ PS5s, not your save.</p>`}
       ${onThisComputer() ? `<div class="row">${folderButton('open')}</div>` : ''}
       <label class="check"><input type="checkbox" data-act="send-safe" ${S.sendSafe ? 'checked' : ''}><span>${over ? 'I understand. My original and a backup stay on this computer.'
         : 'I understand. I delete the save on my PS5 only at the step below, right before I send.'}</span></label></div>`;
@@ -167,7 +177,8 @@
   const sendFailedSafe = (st, job) => job?.kind === 'upload' && job.status === 'error' && job.error?.code !== 'incomplete_backup' && st?.backupReady !== false
     ? `<div class="callout send-safe-after" role="status" data-send-failed-safe><strong>Your save is safe on this computer.</strong>
         <p>The send-back didn’t finish, but nothing is lost: your original save, its backup and your edits are still on this computer. If you already deleted the save on your PS5, send it again and the PS5 gets your edited save.</p>
-        <div class="row"><button class="btn primary" type="button" data-act="upload" ${running() || (keyBlock(st) && !keyGateable(st)) ? 'disabled' : ''}>${ic('send', 1)}Send it again</button>${onThisComputer() ? folderButton('open') : ''}</div></div>` : '';
+        <p>Save Garage keeps a dated backup of every download, so you can send this save again whenever the transfer is free. A failed send-back deletes nothing here. Your earlier downloads and backups are under Earlier downloads on the Download step.</p>
+        <div class="row"><button class="btn primary" type="button" data-act="upload" ${running() || (keyBlock(st) && !keyGateable(st)) ? 'disabled' : ''}>${ic('send', 1)}Send it again</button>${onThisComputer() ? folderButton('open') : ''}<button type="button" class="btn" data-act="pb-go" data-go="${esc(JSON.stringify({view: 'download', open: 'dlEarlier'}))}">${ic('restore')}<span>Earlier downloads</span></button></div></div>` : '';
   // 1.60.0 (GitHub #375): the game's save list shows a percentage in a save's title, such as (71%), which Save Garage
   // never rewrites, so players read an old one as an edit that failed. Also in the Xbox send's Done line (xbox-download.js)
   const PCT_NOTE = 'The percentage in a save’s title in the game’s save list, such as (71%), comes from the game. It changes only when the game saves again, so check your progress in the pause menu after you load.';
@@ -343,7 +354,7 @@
     save_inventory_damaged: 'This character’s inventory already breaks a rule the game keeps, such as an item listed twice, so it is left alone to keep it safe.',
     save_not_repairable: 'This character’s inventory breaks a rule that can’t be repaired safely, so it is left as it is.',
     save_inventory_ok: 'This character’s inventory already keeps the game’s rules, so there is nothing to fix.',
-    save_item_limit: 'There isn’t room in the character’s inventory for all of these items. To make room, remove owned clothing the character doesn’t use (Wardrobe and gear, Tools & hair), take items out from under their guns (Weapon parts, What this gun has in this save), or pick fewer items.',
+    save_item_limit: 'Adding all of these items would take this character past Save Garage’s safe limit. That limit isn’t the free slots the game shows. It’s the most items the game is known to save safely, plus a little room, so your save still loads. To stay under it, remove owned clothing the character doesn’t use (Wardrobe and gear, Tools & hair), take items out from under their guns (Weapon parts, What this gun has in this save), or pick fewer items.',
     save_not_offered: 'That item can’t be added to this character. Reload the page and try again.',
     save_standout_character: 'This save doesn’t say which character it was made as, so standout weapons can’t be added to it. Try a save the game wrote itself.',
     save_weapons_lost: 'Nothing was written: the edit would have lost or changed a weapon, finish or part the save already has. Please report it.',
@@ -375,10 +386,13 @@
     save_barber_look_hair: 'This hair comes with another character’s look from NPC swap, and this look has no hair colour the Barber can change. An NPC swap look that comes with its own hair colour can be recoloured here after you write it. To recolour this hair, put the character’s own look back in NPC swap, or pick a Barber hairstyle first.',
     save_barber_look_face: 'This character wears another character’s look from NPC swap, and the Barber can’t tell which part of it is the hair, so the hair is left as it is.',
     // Character looks (charlooks.py)
+    save_npc_look_on: 'Jason is wearing another character’s look, and the fursuit only fits his own body. Take the look off first (NPC swap), save, then try the fursuit again.',
     save_looks_layout: 'This character’s look records in this save aren’t stored the way the game writes them, so their look is left as it is.',
-    save_no_look: 'None of this character’s look records in this save holds a face yet. Play past the prologue, save, and try again.',
+    save_no_look: 'This save holds no face for this character. If this happened right after a character or NPC swap that looked invisible in the game, the game itself removed the stored face when it saved. A brand new save, from before you get past the prologue, can also have no face yet.',
     save_no_npc_look: 'Wear it now is only for a character with an NPC look on. Pick the look in NPC swap first, or save it.',   // 1.60.0 (npcdress.py)
     save_npc_only: 'A piece only NPCs wear can’t be worn this way. The NPC’s own clothes go on through the look’s clothes option in NPC swap.',
+    // 1.64.0 (npcdress.py, GitHub #497): force on, but the piece is part of a look (a drawn face, hair or overlay), not clothes, so it can't be worn as clothes even with the option; any real clothes in the same outfit still go on
+    save_npc_look_piece: 'This piece belongs to a character’s look (a face, hair or body piece an NPC wears), not clothes, so it can’t be worn even with NPC-only clothes turned on. Any clothes in the same outfit were still put on.',
     save_restore_mismatch: 'The kept copy of the own look doesn’t match this save any more (the game changed the look since). Use “Put back the look the game gives” instead.',
     save_restore_invalid: 'The kept copy of the own look can’t be put back: it doesn’t hold the character’s own face. Use “Put back the look the game gives” instead.',   // 1.61.0 (lookback)
     // 1.62.0 (anyhash-162): custom hashes (charlookshash.py)
@@ -411,6 +425,11 @@
     save_other_garage: 'For now a car moves only within its own garage. Pick another spot in the same garage.',
     // REMOVING A GARAGE (garage.py, #313)
     save_not_removable: 'That garage can’t be removed: the story or an edition gives it.',
+    // GIVING A SAFEHOUSE OUT OF STORY ORDER (garage.py, #544)
+    save_give_breaks_story: 'A story safehouse, a garage the game never sells or the not-in-game Ocean Beach garage can’t be part of a blanket give: giving one out of order can break the map and the Y Hotel valet. Tick it on its own under Experimental, with its warning, if you really need it.',
+    save_safehouse_kept: 'The Y Hotel is kept so its valet (car service) can work. The recovery never removes it.',
+    // RESTORE JASON'S KEY LENTO HOUSE (safehouse.py, GitHub #499, experimental)
+    save_safehouse_not_restorable: 'This save can’t have Jason’s Key Lento house restored: it has no property storage, or no estate entry for the house, so it isn’t a story save Save Garage can restore it in.',
     save_garage_has_cars: 'A car belongs to that garage. Move it to another garage in the game first, then download the save again.',
     save_not_given_by_save_garage: 'That garage stays: the save doesn’t show that Save Garage gave it, so it may have been bought in the game.',
     save_unknown_model: 'A vehicle in the edit isn’t one Save Garage knows. Reload the page and try again.',
@@ -445,6 +464,10 @@
     save_bad_label: 'An edited outfit has a name the game has no text for. Pick another name in the Outfit editor.',
     save_bad_state: 'How a garment is worn (StateName) is a value the game never writes, so nothing was written.',
     save_hides_outfit: 'A garment in the edit made the game hide a whole outfit on a PS5, so nothing was written. Remove it.',
+    save_no_active_outfit: 'This character is wearing a saved outfit, not their own worn clothes, so there was no active outfit to add this garment to. Take the saved outfit off in the game, save, then download again.',
+    save_not_allowed: 'This isn’t one of the items Save Garage can add yet, so nothing was written.',
+    save_no_eye_kit: 'This save has no eye kit on this character to change, so nothing was written.',
+    save_no_cache_room: 'This save’s look cache has no free space left to add this, so nothing was written. It can fill up when a lot of looks are stored.',
     save_not_shown: 'A garment in the edit doesn’t show on Xbox (player test): the game never showed it on the character, so nothing was written. Remove it.',
     save_slot_clash: 'An edited outfit has two garments for the same part of the body, which hides it in the game. Keep one of them.',
     save_unnamed_outfit: 'An edited outfit with garments has no name. Pick a name in the Outfit editor.',
@@ -489,7 +512,7 @@
     save_share_wrong_part: 'A shared car has a mod row of another model, so it wasn’t added.',
     save_share_foreign_row: 'A shared car carries something that isn’t a car part, such as a gun, a garment or another vehicle, so it wasn’t added.',
     save_share_unsupported: 'A shared car holds something a vehicle code can’t carry.',
-    save_share_not_parked: 'Only a car parked in a garage spot can be shared.',
+    save_share_not_parked: 'Park this vehicle in a garage in the game before sharing it.',
     save_share_no_record: 'That car has no parts record yet, so it can’t be shared.',
     save_no_police_build: 'Save Garage has no police parts list for that car. Only the Tempesta, the ’19 Buffalo and the Lowline can have the police look.',
     save_no_police_variant: 'That police car isn’t one Save Garage can add for this model.',
@@ -516,6 +539,8 @@
     save_mod_wrong_slot: 'A part picked belongs to another slot of this car, so nothing was written.',
     save_mod_tracker: 'A tracker isn’t a mod Save Garage writes.',
     save_mod_no_stock: 'That slot always holds a part on this car, so it can’t be left empty. Pick one of its parts.',
+    // BOOST ON A VEHICLE WITH NO ENGINE (garage.py BOOST_CRASH_MODELS; rcg5): nitrous/KERS on a firetruck or wheelchair crashes the game
+    save_mod_boost_crash: 'A nitrous or KERS boost crashes the game on this vehicle, which has no engine to tune, so Save Garage leaves it off. You can still set the boost back to Stock.',
     // parts from other cars (garage.py PARTS FROM OTHER CARS, experimental)
     save_partswap_unsupported: 'A part from another car is for a slot this car doesn’t have, so nothing was written. Pick a part marked Fits or May not show.',
     save_mod_slot_locked: 'That slot holds a part the game manages itself on this car, so it is left alone.',
@@ -539,6 +564,7 @@
     save_range_not_gold: 'The shooting range rewards go with gold on all 42 courses. Pick the shooting ranges under Activities too, or win the rest in the game first.',
     save_range_character: 'This save doesn’t say which character it was made as, so the shooting range rewards can’t be given. Try a save the game wrote itself.',
     save_range_rewards_layout: 'This save’s inventory or unlock lists don’t look the way Save Garage expects, so the shooting range rewards are left out.',
+    save_tools_layout: 'This save’s inventory, awards or stats don’t look the way Save Garage expects, so the tools are left as they are.',
     // a shooting-range course's medal other than gold (activities2.py COURSE MEDALS, 1.60.0, experimental)
     save_range_medals_experimental: 'Bronze, silver, None and a lower shooting-range medal are experimental: turn on Experimental at the top of the Completion tab first.',
     save_read_only: 'That part of the save is read-only.',
@@ -748,6 +774,7 @@
   const NOT_SAVED_WHY = {
     disk_full: 'The drive that holds Save Garage’s data folder is full, so the sign-in couldn’t be kept there.',
     read_only: 'The drive that holds Save Garage’s data folder is read-only, so the sign-in couldn’t be kept there.',
+    path_not_found: 'Save Garage couldn’t find its data folder, so the sign-in couldn’t be kept there. This can happen when Save Garage is run from inside a zip.',
     not_owner: 'Save Garage’s data folder, or the settings file in it, belongs to another user of this computer. That happens when Save Garage was started once with sudo or as an administrator.',
     folder_not_writable: 'Save Garage’s data folder can’t be written to, so the sign-in couldn’t be kept there.',
     file_not_writable: 'The settings file in Save Garage’s data folder can’t be written to, so the sign-in couldn’t be kept there.',
@@ -773,6 +800,21 @@
     'enc-export': 'edit'};
   // a sign-in link GarlicSaves gave (the server only passes on http and https addresses; checked again here)
   const webLink = v => typeof v === 'string' && /^https?:\/\/[!-~]+$/i.test(v) ? v : null;
+  // qr (GitHub #608): an address meant for another device as a QR code (ui/qr.js), with a line under it; '' without
+  const qrOf = (url, label, note) => {
+    const svg = window.SGQR && url ? window.SGQR.svg(url, T(label)) : '';
+    return svg ? `<div class="qr-box">${svg}<p class="note">${note}</p></div>` : '';
+  };
+  // the editor's own address, in the footer, when the page is open at a home-network address (main.py --host)
+  const PRIVATE_V4 = /^(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}$/;
+  function lanQr() {
+    const box = $('#foot-qr');
+    if (!box || !PRIVATE_V4.test(location.hostname)) return;
+    const url = location.origin + '/', body = qrOf(url, 'QR code of this address', 'Scan it with a phone or tablet on the same network.');
+    if (!body) return;
+    box.querySelector('.foot-qr-body').innerHTML = body + `<code dir="ltr" data-no-i18n>${esc(url)}</code>`;
+    box.hidden = false;
+  }
 
   // ================================================================ problem cards (1.53.0)
   // Every error the page shows is one "problem card" (styles.css, the pb- block at the end): a red (something failed) or
@@ -1051,7 +1093,7 @@
       fix: {go: {tab: 'wardrobe', wd: 'weapons'}, label: 'Open Weapons & gear'}},
     save_gun_not_owned: {tone: 'warn', title: 'A gun part needs its gun', why: 'A part or kit is for a gun this character doesn’t have.', steps: ['Open Weapons & gear.', 'Pick the gun too, or take the part out.', 'Save again.'],
       fix: {go: {tab: 'wardrobe', wd: 'weapons'}, label: 'Open Weapons & gear'}},
-    save_item_limit: {tone: 'warn', title: 'There isn’t room in the inventory', why: null, steps: [PB_SAFE, 'Remove owned clothing or gun parts the character doesn’t use, or pick fewer items.', 'Save again.'],
+    save_item_limit: {tone: 'warn', title: 'This is past Save Garage’s safe item limit', why: 'Save Garage’s item limit isn’t the free slots the game shows. It’s the most items the game is known to save safely, plus a little room, so your save still loads.', steps: [PB_SAFE, 'Remove owned clothing or gun parts the character doesn’t use, or pick fewer items.', 'Save again.'],
       fix: {go: {tab: 'wardrobe', wd: 'tools'}, label: 'Open Tools & hair'}, fix2: {go: {tab: 'wardrobe', wd: 'gear'}, label: 'Open Weapon parts'}},
     save_weapons_lost: {title: 'Save Garage stopped to keep your guns', why: null, steps: [PB_SAFE, 'Undo the gun edits, then save again.', PB_SUPPORT]},
     save_garment_worn: {tone: 'warn', title: 'A watch to remove is being worn', why: null, steps: ['In the game, take the watch off at a wardrobe.', 'Save in the game, then download again.', 'Try again.']},
@@ -1066,9 +1108,10 @@
     // settings after the last save file; until 1.61.0 the send tool answered each with zeros (a black screen, no game
     // sound). Now it sends none and ends the transfer. _after: the save files had gone across first (error.afterFiles)
     console_settings_ticked: {title: 'Console Settings is ticked on the PS5', why: 'The PS5 asked for its console settings, because Console Settings is ticked in Data Transfer. Save Garage never sends console settings, so it stopped the transfer before any save file went across.',
-      steps: ['On the PS5, untick Console Settings.', 'Tick only User data, then send again.'], fix: {retry: true}, help: ['send', 'user-data']},
+      steps: [['On the PS5, go back to the screen that asks what to transfer.', 'It is the first screen of Data Transfer. If you clicked past it, back out of Data Transfer and open it again: that screen comes first, so you can pick again.'],
+        'There, tick only User data and untick Console Settings.', 'Then send again.'], fix: {retry: true}, help: ['send', 'user-data']},
     console_settings_ticked_after: {tone: 'warn', title: 'Console Settings is ticked on the PS5', why: 'The PS5 asked for its console settings after the save files had gone across, because Console Settings is ticked in Data Transfer. Save Garage never sends console settings, so it stopped the transfer there and sent none.',
-      steps: ['Load the save in GTA VI.', 'If your edits are there, you’re done.', 'If not, untick Console Settings on the PS5, tick only User data, and send again.'], fix: {retry: true}, help: ['send', 'user-data']},
+      steps: ['Load the save in GTA VI.', 'If your edits are there, you’re done.', ['If not, go back to the screen that asks what to transfer on the PS5, tick only User data and untick Console Settings, then send again.', 'That screen is the first of Data Transfer. If you clicked past it, back out of Data Transfer and open it again to pick again.']], fix: {retry: true}, help: ['send', 'user-data']},
     // GitHub #189: the PS5 read the save list and ran its speed check, then asked for nothing more (297 minutes there)
     upload_stalled: {title: 'The PS5 didn’t take the save', why: 'The PS5 connected and read the save list, then stopped asking for the save. Nothing came from it for several minutes, so Save Garage stopped waiting. Your edits are still on this computer.',
       steps: [['Back out of Data Transfer on the PS5, then turn the PS5 off fully and on again.', 'Power, then Turn Off PS5. Not rest mode.'],
@@ -1258,7 +1301,7 @@
       {tone: 'warn', title: 'This needs Experimental turned on', steps: ['Turn on Experimental in that section.', 'Save again.']}],
     [/^save_(unverified_garment|garment_dropped|unknown_label|bad_label|unverified_flag|slot_clash|unnamed_outfit|too_many_kits|hides_outfit|not_shown|unknown_state|bad_state|slot_worn|outfit_slot_twice|bad_export|unverified_slot|not_owned|no_wardrobe_row|unknown_item|not_compatible|bad_hash|kept_elsewhere|same_slot)$/,
       {tone: 'warn', title: 'An outfit can’t be saved yet', steps: ['Open that outfit in the Outfit editor and change it.', 'Save again.'], fix: {go: {tab: 'wardrobe', wd: 'editor'}, label: 'Open the Outfit editor'}}],
-    [/^save_(vehicle_limit|no_free_spot|spot_taken|other_garage|not_removable|garage_has_cars|not_given_by_save_garage|bad_spot|vehicle_active|record_shared|remove_unsupported|no_donor|no_record_asked|no_edition_car|slot_in_use|unknown_model|unknown_property|unknown_standout|invalid_standout|standout_call_only|model_held_back|no_police_build|no_police_variant|no_police_spec|no_armed_build|tracker_too_early|mod_.*)$/,
+    [/^save_(vehicle_limit|no_free_spot|spot_taken|other_garage|not_removable|garage_has_cars|not_given_by_save_garage|give_breaks_story|safehouse_kept|bad_spot|vehicle_active|record_shared|remove_unsupported|no_donor|no_record_asked|no_edition_car|slot_in_use|unknown_model|unknown_property|unknown_standout|invalid_standout|standout_call_only|model_held_back|no_police_build|no_police_variant|no_police_spec|no_armed_build|tracker_too_early|mod_.*)$/,
       {tone: 'warn', title: 'This garage change can’t be made', steps: ['Change or undo it in the Garage.', 'Save again.'], fix: {go: {tab: 'garage'}, label: 'Open the Garage'}}],
     [/^save_(bad_plate|plate_.*)$/, {tone: 'warn', title: 'That plate can’t be used', steps: ['Change the plate in the Garage.', 'Save again.'], fix: {go: {tab: 'garage', ga: 'mine'}, label: 'Open Your garages'}}],
     [/^save_(bad_value|out_of_range|bad_time|protected_stat|read_only|not_editable)$/, {tone: 'warn', title: 'A value can’t be used', steps: ['Change the value.', 'Save again.']}],
@@ -1399,11 +1442,28 @@
     return got.length ? ['GarlicSaves right now:', ...got] : [];
   }
   const gsSpans = parts => `<span>${esc(parts[0])}</span> ${parts.slice(1).map(t => `<span>${esc(t)}</span>`).join(' · ')}`;
+  // 1.68.0: the open-but-waiting confusion. GarlicSaves' free queue can be open AND have a line, so a user reads "free
+  // queue open" and still waits, then blames Save Garage. Say plainly, only then, that the wait is GarlicSaves' line and
+  // the app is fine. Not for an account with Priority (its jobs do not wait on the free queue).
+  const gsOpenWait = d => d && d.closed === false && !d.cooldown && Number.isFinite(d.freeQueued) && d.freeQueued > 0 && !gsPrio();
   // in a waiting line: ask for it, and show it once it is there
   function gsLine(cls = 'detail gs-live') {
     gsWant(false);
-    const parts = gsParts(gsNow());
-    return parts.length ? `<div class="${cls}">${gsSpans(parts)}</div>` : '';
+    const d = gsNow();
+    const parts = gsParts(d);
+    if (!parts.length) return '';
+    const note = gsOpenWait(d) ? `<p class="detail gs-why">${esc(T('Open means GarlicSaves is taking jobs again, but there is a line, so you still wait your turn. The wait is GarlicSaves, the free key service, not Save Garage. Your PS5 and your saves are fine.'))}</p>` : '';
+    return `<div class="${cls}">${gsSpans(parts)}</div>${note}`;
+  }
+  // 1.68.0 (queuewarn-168): GarlicSaves is very busy right now for a free account (queue closed, paused, no workers, or
+  // a long line). Used to warn people BEFORE they delete their PS5 save at the send-back step, so they do not delete
+  // into a long queue and then wait with no save to play. Priority accounts do not wait on the free queue, so never.
+  const gsBusyNow = d => !!d && d.ok !== false && !gsPrio() && (d.closed || d.cooldown || d.workers === 0 || (Number.isFinite(d.freeQueued) && d.freeQueued >= 25));
+  // the warning shown at the delete step while GarlicSaves is very busy; '' when not busy, when overwriting (no delete),
+  // or when the live status is not known yet. Reuses the live status line (gsLine).
+  function gsDeleteWarn() {
+    if (S.overwrite || !gsBusyNow(gsNow())) return '';
+    return `<div class="callout warn gs-delete-warn"><p><strong>${esc(T('GarlicSaves is very busy right now, so sending your save back may take a while.'))}</strong> ${esc(T('You can keep the GTA VI save on your PS5 until it is your turn, then delete it right before you send. Your edits stay safe on this computer the whole time.'))}</p>${gsLine('detail gs-live')}</div>`;
   }
   // a "down" card, when GarlicSaves' workers are online: up, with its free queue closed, or up and this request failed.
   // Down stays down when no worker is online, or when there are no stats.
@@ -2017,11 +2077,12 @@
   // (1.62.0, discordtab-162: Join Discord, from its pill in the masthead and Find a feature)
   const SIDE = ['credits', 'help', 'usage', 'discord'];
   // the screen to show: Credits or Help when one was opened, else the step the flow is at
-  // the experimental Xbox cloud transfer (pull request #120, ui/xbox-download.js): only on Windows, once chosen there;
+  // the Xbox cloud transfer (pull request #120, ui/xbox-download.js): only on Windows, once chosen there;
   // everywhere else this is false and the steps below are the PS5's, as before
   const xboxUI = () => window.SGPlatformChoice?.getPlatform() === 'xbox';
   const viewFor = st => SIDE.includes(S.manualView) ? S.manualView : flowView(st);
   function flowView(st) {
+    if (st.webEdit) return st.localEdit ? 'edit' : 'download';   // webedit-168: the hosted editor is upload, then edit; no console flow
     if (xboxUI()) return window.SGXboxFlow.getStep();
     if (st.xboxCloudSession && S.manualView === 'connect') return 'connect';
     if (st.localEdit && !jbModeOn(st)) return 'edit';
@@ -2428,6 +2489,17 @@
       ol.innerHTML = html; ol.dataset.html = html; ol.style.setProperty('--count', steps.length);
       for (const li of ol.children) sunWatch.observe(li);
     }
+    // 1.67.0: when the flow moves forward a step, give the Support and VIP pills one subtle hop (reduced-motion safe)
+    if (idx >= 0) {
+      const prevStep = ol.dataset.step === undefined ? null : +ol.dataset.step;
+      if (prevStep !== null && idx > prevStep) {
+        for (const sel of ['#support-pill', '#vip-pill']) {
+          const el = $(sel);
+          if (el) { el.classList.remove('nudge-hop'); void el.offsetWidth; el.classList.add('nudge-hop'); }
+        }
+      }
+      ol.dataset.step = idx;
+    }
     placeSun();
     mastArt(view);
   }
@@ -2641,7 +2713,7 @@
   //   then the first one), and each other one folds into a line with its first sentence that opens it again. Errors
   //   (role="alert"), information callouts and callouts in job boxes are left alone.
   const CLAMP = '.title-card > p, .section-head > p, p.help, span.help, p.note, p.detail, .lp-head > p, .clamp';
-  const CLAMP_SKIP = '.w3e, .wdx-root, .callout, .job, [data-job], [data-stall], .send-musts, .signin-code, .copy-panel, .help-groups, .credits, dialog, .caps dd, .review, .local-recent';
+  const CLAMP_SKIP = '.w3e, .wdx-root, .callout, .job, [data-job], [data-stall], .send-musts, .signin-code, .copy-panel, .help-groups, .credits, dialog, .caps dd, .review, .local-recent, .jb-pc-ports, .jb-pick';
   const moreOpen = new Set(), foldOpen = new Set();
   const textKey = el => el.textContent.replace(/\s+/g, ' ').trim().slice(0, 80);
   function clampLong() {
@@ -2782,6 +2854,8 @@
     gn3dMount();                                 // Weapon parts' gun in 3D, the same way
     b3dMount();                                  // Body sliders' approximate 3D preview (GitHub #465), the same way
     nw3Mount();                                  // the new Wardrobe (preview), moved into this drawing (or closed)
+    fsMount();                                   // the Fursuit part, the same way
+    ocatMount();                                 // the classic Outfit editor's NPC clothes catalogue, moved in (or let go)
     if (main.querySelector('[data-gp3d-host]')) gpMount(); else if (GP.viewer || S.ga.pol.want) gpClose();   // the Police section's 3D preview
     if (main.querySelector('[data-ge3d-host]')) geMount(); else if (GE.viewer || S.ga.ge.want) geClose();   // the 3D garage editor
     // the long texts shortened (More help) and the warnings folded now, not a frame later: the page has its final height
@@ -3116,7 +3190,8 @@
   }
   // where the downloads are kept on this computer, and its folder button (state.savesFolder, loopback only)
   const savesWhere = st => onThisComputer() && st?.savesFolder ? `<div class="saves-where"><p class="note"><span>Every download is kept in this folder, from every PS5, also after a restart:</span>
-      <code dir="ltr" data-no-i18n>${esc(st.savesFolder)}</code></p><div class="row">${folderButton('')}</div></div>` : '';
+      <code dir="ltr" data-no-i18n>${esc(st.savesFolder)}</code>
+      <span>This is Save Garage’s own folder, not your browser’s Downloads folder, so a downloaded save does not appear in Downloads. Click Open the folder below to see it.</span></p><div class="row">${folderButton('')}</div></div>` : '';
   // the Connect and Download steps with no save open: the downloads already on this computer are safe and one click away
   // (1.57.0: after a restart, players saw an empty step and thought their saves were gone)
   const savesSafe = st => onThisComputer() && st?.savesHere && !st.hasSession && !returnFile
@@ -3147,7 +3222,7 @@
   // it, only when they ask, or loads their own copy. A save goes to a PS5 through a save of a download (pull request
   // #34's recovery); a save of the PS5 download goes to the other platforms the same way as a file. An Xbox save comes
   // from the player's own cloud storage, downloaded with a read-only tool Save Garage links to and never runs. Xbox cloud
-  // storage refuses uploads from other apps, so the only way back onto an Xbox is the experimental Xbox cloud transfer
+  // storage refuses uploads from other apps, so the only way back onto an Xbox is the Xbox cloud transfer
   // (pull request #120), which works only where SGPlatformChoice.isSupported(): Windows, on the PC itself.
   const PLAT = {ps5: 'PS5', xbox: 'Xbox Series', victory: 'VIctory', whiplash: 'Whiplash', pcport: 'PC port (Xbox build)', vodka: 'VODKA'};
   // 'pcport' is a neutral PC port of the Xbox build (platforms.PCPORT): the same leaked Xbox save in a 7952987A title
@@ -3170,10 +3245,10 @@
       vodka: 'A save from VODKA on this PC',
       asav: platform === 'ps5' ? 'A PS5 save container' : platform === 'xbox' ? 'An Xbox save file' : 'A save file of a slot folder'}[kind] || 'Save files';
   }
-  // the way back onto an Xbox, as it is for this page: on Windows (on the PC itself) the experimental Xbox cloud transfer,
+  // the way back onto an Xbox, as it is for this page: on Windows (on the PC itself) the Xbox cloud transfer,
   // elsewhere only a pointer to it
-  const XBOX_BACK_HERE = 'To send an edited save back to your Xbox, use the experimental Xbox cloud transfer on this PC: on the Connect step, click Choose your console, then Xbox Series X|S.';
-  const XBOX_BACK_ELSEWHERE = 'Saves can go back onto an Xbox console only with the experimental Xbox cloud transfer, which works only in Save Garage on Windows, on the PC itself. Xbox cloud storage refuses uploads from other apps.';
+  const XBOX_BACK_HERE = 'To send an edited save back to your Xbox, use the Xbox cloud transfer on this PC: on the Connect step, click Choose your console, then Xbox Series X|S.';
+  const XBOX_BACK_ELSEWHERE = 'Saves can go back onto an Xbox console only with the Xbox cloud transfer, which works only in Save Garage on Windows, on the PC itself. Xbox cloud storage refuses uploads from other apps.';
   const xboxBackHere = () => window.SGPlatformChoice?.isSupported() === true;
   const xboxBack = () => xboxBackHere()
     ? 'These files can’t go onto an Xbox console by themselves, because Xbox cloud storage refuses uploads from other apps. ' + XBOX_BACK_HERE
@@ -3577,8 +3652,10 @@
     if (got.error) { P.busy = null; P.error = got.error; platRedraw(); platFocus(`[data-plat-out="${where}"] .pb-card`); return; }
     platBaseFile(where, got.zip, got.name);
   }
-  // a save of the PS5 download, to play on an Xbox, VIctory or Whiplash
-  const downloadOut = () => `<details class="other-save plat-from-ps5" data-keep="platOut" ${S.keep.platOut ? 'open' : ''}><summary>${ic('chevron-down')}Use this save on an Xbox, VIctory or Whiplash</summary>
+  // a save of the PS5 download, to play on an Xbox, VIctory or Whiplash (and, when VODKA is on this PC, VODKA: the save
+  // goes in as an Xbox container, so a PS5 save edited here can be turned into a VODKA/LARP save without leaving this
+  // flow, vodkaexport-166). The summary names VODKA only when it is here, so the destination it adds is not a dead name.
+  const downloadOut = () => `<details class="other-save plat-from-ps5" data-keep="platOut" ${S.keep.platOut ? 'open' : ''}><summary>${ic('chevron-down')}${vodkaHere() ? 'Use this save on an Xbox, VIctory, Whiplash or VODKA' : 'Use this save on an Xbox, VIctory or Whiplash'}</summary>
       <section class="panel local-file plat-panel" aria-labelledby="po-h"><div class="lf-head"><h2 class="h3" id="po-h">Use this save on another platform</h2>${riskTag('platform')}</div>
         <p class="detail">Save Garage writes this save for another platform, as it is saved here. Your PS5 and this download stay as they are.</p>
         <fieldset class="plat-dest"><legend>Where you’ll play it</legend><div class="plat-picks">${[...XBOX_FORMAT, ...vodkaDests()].map(d => destPick('download', d, platState('download').dest)).join('')}</div></fieldset>
@@ -3954,6 +4031,7 @@
         await keysSend('fetch');
         onState(await api('/api/state'));
         J.msg = 'GTA VI save keys installed.';
+        S.mainKey = ''; renderMain();
       } else if (kind === 'elf-folder') {
         const res = await api('/api/jb-ps5/open-elf-folder', {});
         J.msg = `Opened ELF folder: ${res.folder}`;
@@ -4269,8 +4347,8 @@
   }
 
   function viewConnect() {
-    if (window.SGPlatformChoice.needsChoice()) return window.SGPlatformChoice.platformChoiceHTML(pcLocalChoice());
     if (jbModeOn(S.state)) return viewLocalConnect();
+    if (window.SGPlatformChoice.needsChoice()) return window.SGPlatformChoice.platformChoiceHTML(pcLocalChoice());
     return (window.SGPlatformChoice.isSupported() ? '<div class="sgpm-return-row"><button class="btn quiet sgpm-return" type="button" data-sgpm-choice="reset">Choose your console</button></div>' : '') + viewPSConnect();
   }
 
@@ -4603,7 +4681,7 @@
           <div class="lbl">Enter this code on GarlicSaves</div>
           <div class="code" data-no-i18n>${esc(s.code)}</div>
           ${link ? `<a class="btn primary" data-signin-open href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open GarlicSaves${ic('external', 1)}</a>
-          <p class="note">To use another device, open this address there: <span class="addr" data-no-i18n>${esc(link)}</span></p>` : ''}
+          <p class="note">To use another device, open this address there: <span class="addr" data-no-i18n>${esc(link)}</span></p>${qrOf(link, 'QR code of the GarlicSaves address', 'Or scan it with your phone’s camera.')}` : ''}
         </div>` : '';
     return `
       <section class="title-card st3-head">${chip}<h1>Sign in to GarlicSaves</h1>
@@ -4945,7 +5023,46 @@
     } finally { delete box.dataset.busy; }
   }
 
+  // webedit-168: the hosted browser editor (savegarage.dev). No console, no transfer, no crypto: upload an ALREADY
+  // decrypted save, edit it, download the edited save, then send it back with the downloadable app or another tool.
+  function viewWebEdit() {
+    const busy = running() ? 'disabled' : '';
+    return `
+      <section class="title-card st3-head"><h1>Edit your GTA VI save in your browser</h1>
+        <p>This page edits a save you already have on your device. It does not talk to a console, and it does not unlock (decrypt) saves. Upload a decrypted save, make your edits, download the edited save, then put it back on your PS5 or Xbox with the Save Garage app or another tool.</p></section>
+      <div class="stack st3-body">
+        <section class="panel">
+          <h2 class="h3">1. Upload your decrypted save</h2>
+          <p class="note">It must already be decrypted: a file like memory.dat or SARC0001, or an Xbox, VIctory or Whiplash save. This page does not decrypt saves.</p>
+          <div class="row"><label class="btn primary file-btn">${ic('upload')}<span>Choose your save file</span><input type="file" data-local-open ${busy}></label></div>
+          <div data-pick-msg>${pickNote()}</div>
+        </section>
+        <details class="other-save adv st3-fold" data-keep="webGetSave" ${S.keep.webGetSave ? 'open' : ''}><summary>${ic('chevron-down')}How do I get a decrypted save?</summary><div class="adv-body">
+          <ul class="how">
+            <li><strong>Save Garage app (easiest).</strong><span>Download the free Save Garage app from <a href="https://savegarage.dev" target="_blank" rel="noopener">savegarage.dev</a>, download your save from your PS5 with it, and it keeps a decrypted copy on your computer that you can upload here.</span></li>
+            <li><strong>GarlicSaves.</strong><span>If you decrypt your save through GarlicSaves, upload the decrypted file it gives you.</span></li>
+            <li><strong>Jailbroken PS5.</strong><span>Copy the decrypted save off the console over FTP, then upload it here.</span></li>
+          </ul></div></details>
+        <details class="other-save adv st3-fold" data-keep="webPutBack" ${S.keep.webPutBack ? 'open' : ''}><summary>${ic('chevron-down')}How do I put the edited save back?</summary><div class="adv-body">
+          <ul class="how">
+            <li><strong>PS5.</strong><span>Use the Save Garage app on a computer: Download your save, open the edited file you got here, then Send back over Data Transfer.</span></li>
+            <li><strong>Xbox Series.</strong><span>Use the Save Garage app on a Windows PC: choose Xbox Series, then put the edited save in its slot through your Xbox cloud saves.</span></li>
+            <li><strong>VIctory or Whiplash (PC).</strong><span>Replace the save file in your game's save folder with the edited one, following that tool's own steps.</span></li>
+          </ul>
+          <p class="note">Keep a copy of your original save first.</p></div></details>
+      </div>`;
+  }
+
+  // webedit-168: in the hosted editor, the bar at the top of the edit screen to save edits then download the edited save.
+  function webEditBar() {
+    return `<div class="callout info webedit-bar" role="note">
+        <p><strong>Editing in your browser.</strong> Make your edits, use Save edits to apply them, then download the edited save and put it back on your console with the Save Garage app.</p>
+        <div class="row"><a class="btn primary" href="/api/webedit/download" download>${ic('download')}Download edited save</a></div>
+        <p class="note">Keep a copy of your original save. Save your edits first, then download.</p></div>`;
+  }
+
   function viewDownload() {
+    if (S.state.webEdit) return viewWebEdit();
     const st = S.state, again = st.hasSession, job = st.job || {};
     // 1.60.0 (nostory-160): edits saved and not sent (a download now, after the PS5's save was deleted, finds nothing);
     // a download that just found nothing on the PS5, or no download open with edits in one kept here: where they are
@@ -4955,6 +5072,7 @@
     return `
       <section class="title-card st3-head">${stepChip('download', S.state)}<h1>Download your save</h1>
         <p>Save Garage copies your GTA VI saves from the PS5 to this computer, so you can edit them.</p>
+        <p class="note">Unlocking your saves falls back on its own: GarlicSaves first, then Velocity, then Save Garage. Copying them off the PS5 uses GarlicSaves, so if a download is waiting, that wait is the GarlicSaves queue, not Save Garage. Your saves stay safe on this computer.</p>
         ${stepGuide('download')}${gotSave()}</section>
       <div class="stack st3-body">
         ${returnFile && (!S.state.hasSession || !S.state.paired) ? returnNote() : ''}
@@ -5066,6 +5184,14 @@
     const q = S.state?.queueWait || {};
     return `${q.minutes == null ? 'Save Garage keeps waiting until you cancel.' : `Save Garage stops waiting after ${q.minutes} minutes.`} You can change this on the Sign in step, under Advanced options.`;
   };
+  // 1.68.0 (velofreewait-168): in a free wait the save-crypto fallback is an ordered chain (Velocity, then the Save
+  // Garage backup). The engine sends the services it cycles through (c.wait.services) so the words name them and the
+  // card doesn't read as idling on a closed GarlicSaves queue. The sentence is translated; the service names are proper
+  // nouns kept as they are (data-no-i18n), the same as the GarlicSaves -> Velocity -> Save Garage rail above.
+  const SVC_CYCLE_NOTE = 'Save Garage is trying its other save services in turn and cycling back to the first, so your save still gets done.';
+  const cycleNote = svc => Array.isArray(svc) && svc.length > 1
+    ? `<div class="detail svc-cycle"><span>${esc(T(SVC_CYCLE_NOTE))}</span> <span data-no-i18n>(${esc(svc.join(', '))})</span></div>`
+    : '';
   // awake-161 (GitHub #380): while a job or a background decrypt runs, the engine keeps the computer from sleeping
   // (state.awake, true only when the OS took it); said on each waiting card so a player leaving it overnight knows
   const AWAKE_NOTE = 'Save Garage keeps this computer awake while it waits.';
@@ -5119,7 +5245,8 @@
     const again = i.try > 1 ? `<p class="detail">${esc(`Retrying (try ${i.try} of ${i.tries}): the copy that came back was damaged, so Save Garage asked again.`)}</p>` : '';
     const garlic = !i.stage || DEC_GARLIC.includes(i.stage);
     const live = garlic ? gsLine() : '';
-    const waitNote = i.stage === 'waitClosed' || i.stage === 'waitLimited' ? `<p class="detail">${esc(waitLimitNote())}</p>` : '';
+    const freeWaiting = i.stage === 'waitClosed' || i.stage === 'waitLimited';
+    const waitNote = freeWaiting ? `${cycleNote(i.services)}<p class="detail">${esc(waitLimitNote())}</p>` : '';
     const slow = s.decryptStale ? `<p class="dec-slow"><strong>This is taking much longer than usual.</strong>${garlic ? ` <span>${esc(DEC_SLOW[decGarlic() || 'unknown'])}</span>` : ''}
       <span>Press Try again below to ask for it again from the start, or leave it waiting.</span></p>` : '';
     const others = !st.localEdit && (st.slots || []).some(x => x.file !== s.file && !pendingDec(x));
@@ -5255,19 +5382,25 @@
     // the Autosave, said plainly where it is chosen: edits to it were the ones players lost (1.52.0), a manual save keeps them
     const autoNote = isAuto(s) && !st.localEdit && home ? `<div class="callout autosave-head" role="note"><strong>This is the Autosave.</strong>
         <span>The game writes over the Autosave as soon as it saves again, so edits to it are easy to lose.</span>
-        <span>For edits that stick, save to a manual slot in the game, download again and edit that save.</span></div>` : '';
+        <span>${(st.slots || []).some(x => !isAuto(x)) ? 'For edits that stick, pick one of your manual saves under Choose a save below, then make your edits on that one.' : 'For edits that stick, save to a manual slot in the game (pause menu, then Game, then Save), download again and edit that save.'}</span></div>` : '';
     const otherWays = !st.localEdit && onThisComputer() ? `<details class="other-save" data-keep="otherSave" ${S.keep.otherSave ? 'open' : ''}><summary>${ic('chevron-down')}Open another save</summary>${openLocal()}</details>${downloadOut()}` : '';
     const multi = (st.slots || []).length > 1;     // a file opened on its own is the only save: no row to choose from
     const row = `<div class="saves" role="group" aria-label="Choose a save">${manualFirst(sortedSlots(st)).map(x => `
         <button class="save" data-act="slot" data-file="${esc(x.file)}" aria-pressed="${x.file === s.file}">
           <span class="k">${pickTag(x)}${slotIdTag(x)}</span>${decInfo(x) && !missionName(x) ? '<span class="t dec-name">name shows once decrypted</span>' : `<span class="t" data-no-i18n>${esc(missionName(x))}</span>`}${noteTag(x, true)}${x.xboxContainer && x.percent != null ? `<span>${nf2.format(x.percent)}%</span>` : ''}${saved(x.savedAt, newest)}${x.modified ? '<span class="m">Edited</span>' : ''}${decState(x)}</button>`).join('')}</div>`;
+    // 1.68.0 (data-loss surge): the page opens the Autosave by default, so people who do not see their named save first
+    // think their progress is gone. A one-line hint above the picker marks the real/latest save against the Autosave,
+    // shown only when the list has both so it is never noise. The per-save Autosave warning (autoNote) still stands.
+    const pickHint = !st.localEdit && (st.slots || []).some(isAuto) && (st.slots || []).some(x => !isAuto(x))
+      ? `<p class="note pick-hint" role="note">${esc('Your progress is in your manual saves, Newest being the one you played last. The Autosave is the one the game writes automatically and loads with Continue; editing it is easy to lose. Nothing here is gone: pick the save you want below.')}</p>` : '';
     // 1.56.0: a save not decrypted yet is decrypted when it is opened; until then its state takes the place of the tasks
-    if (pendingDec(s) && !st.localEdit) return `${home ? head : sectionNav(sel)}${multi ? row : ''}${home ? removedList(st) : ''}
+    if (pendingDec(s) && !st.localEdit) return `${home ? head : sectionNav(sel)}${multi ? pickHint + row : ''}${home ? removedList(st) : ''}
       ${returnFile ? returnPanel(s) : ''}
       <section id="panel" class="dec-panel" aria-live="polite">${decPanel(s)}</section>`;
     // in a section the slim bar names the save (its h1), and the other saves wait one click away under Change save
     return `
-      ${home ? head + stepGuide('edit') + autoNote + (multi ? row : '') + removedList(st) : sectionNav(sel) + (multi ? `<details class="other-save change-save" data-keep="changeSave" ${S.keep.changeSave ? 'open' : ''}><summary>${ic('chevron-down')}Change save</summary>${row}</details>` : '')}
+      ${st.webEdit ? webEditBar() : ''}
+      ${home ? head + stepGuide('edit') + autoNote + (multi ? pickHint + row : '') + removedList(st) : sectionNav(sel) + (multi ? `<details class="other-save change-save" data-keep="changeSave" ${S.keep.changeSave ? 'open' : ''}><summary>${ic('chevron-down')}Change save</summary>${row}</details>` : '')}
       ${st.reuseSummary?.localGroup ? `<div class="callout info reused">Save Garage used an earlier download again instead of copying the saves from the PS5.${st.reuseSummary.sourceDate ? ` Download date: ${when(st.reuseSummary.sourceDate)}` : ''}</div>` : ''}
       ${snapshotNote(st)}
       ${st.localEdit ? '' : `${WDC_HOST}
@@ -5291,7 +5424,7 @@
     const pct = overallOf(s);
     const status = {money: (() => { const bank = (s.items || []).find(x => x.kind === 'bank'); return bank ? `<span>Bank</span> <span class="cash fig">$${nf.format(bank.value)}</span>` : ''; })(),
       complete: pct != null ? `<span class="fig">${esc(`${nf2.format(pct)}% complete`)}</span>` : ''};
-    return `${supportNudge()}<section class="hub" aria-labelledby="hub-h"><h2 class="hub-h" id="hub-h">What do you want to change?</h2>
+    return `${supportNudge()}${vipNudge()}<section class="hub" aria-labelledby="hub-h"><h2 class="hub-h" id="hub-h">What do you want to change?</h2>
       ${paCard(s)}
       <ul class="hub-grid" role="list">${TASKS.map(([id, title, line, icon, tab, sub, counts]) => `
         <li><button type="button" class="task${id === 'fix' ? ' is-fix' : ''}" data-act="tab" data-tab="${tab}"${sub ? ` data-sub="${sub}"` : ''} id="task-${id}" aria-describedby="task-${id}-d">
@@ -5450,14 +5583,18 @@
     if (a.removeClothing) d.removeClothes = {all: [...(a.removeClothing.all || [])], pick: Object.fromEntries((a.removeClothing.remove || []).map(p => [`${p.owner}:${p.item}`, p])),
       ...(Array.isArray(a.removeClothing.wornFix) && a.removeClothing.wornFix.length ? {wornFix: [...a.removeClothing.wornFix]} : {})};
     if (a.fixVariants === true) d.fixVariants = true;              // saved with the weapon variants made equippable
+    if (Array.isArray(a.giveTools?.give) && a.giveTools.give.length) d.giveTools = [...a.giveTools.give];
     if (Array.isArray(a.fixInventory?.characters)) d.fixInventory = [...a.fixInventory.characters];   // saved with an inventory repaired
     if (a.storyHair && typeof a.storyHair === 'object') d.storyHair = JSON.parse(JSON.stringify(a.storyHair));   // saved with a story hairstyle
     for (const op of ['add', 'remove']) for (const p of a.tattoos?.[op] || []) (d.tattoos ||= {})[`${p.owner}:${p.item}`] = {owner: p.owner, item: p.item, op};   // saved with tattoos
     if (a.barber && typeof a.barber === 'object' && bbCount(a.barber)) d.barber = bbEdit(a.barber);   // saved with Barber picks
     if (a.nails && typeof a.nails === 'object' && nlCount(a.nails)) d.nails = nlEdit(a.nails);   // saved with nail salon picks
+    if (a.eyeColour && typeof a.eyeColour === 'object' && eyeCount(a.eyeColour)) d.eyeColour = eyeEdit(a.eyeColour);   // saved with an eye-colour pick (1.66.0)
+    if (a.fursuit && fsEdit(a.fursuit)) d.fursuit = fsEdit(a.fursuit);   // saved with a fursuit
     if (a.charLooks && typeof a.charLooks === 'object' && clCount(a.charLooks)) d.charLooks = clEdit(a.charLooks);   // saved with a Character looks pick
     if (a.lookPiercings && typeof a.lookPiercings === 'object' && lpCount(a.lookPiercings)) d.lookPiercings = lpEdit(a.lookPiercings);   // saved with the piercings taken out of the look records (1.62.0)
     if (a.npcDress && typeof a.npcDress === 'object' && ndCount(a.npcDress)) d.npcDress = ndEdit(a.npcDress);   // saved with clothes worn now over an NPC look (1.60.0)
+    if (a.npcWear && typeof a.npcWear === 'object' && nwCount(a.npcWear)) d.npcWear = nwEdit(a.npcWear);   // saved with merged NPC render-cache pieces (npcwearmerge-168)
     if (a.mmChar && typeof a.mmChar === 'object') { const m = mcFromApplied(a.mmChar); if (m) d.mmChar = m; }   // saved with Character glitches (expcodes' fork)
     if (a.garage) gaMerge(d, a.garage, true);
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
@@ -5516,10 +5653,17 @@
   const ccEdit = c => Object.fromEntries(['lucia', 'jason'].map(w => [w, consWho(c?.[w])]).filter(([, v]) => Object.keys(v).length));
   // Equip item by hash (equip.py) draft: d.equip[who] = {equip: [hash], unequip: [hash], addIfMissing, acknowledgeUnverified}
   const eqCount = e => Object.values(e || {}).reduce((n, v) => n + (v?.equip?.length || 0) + (v?.unequip?.length || 0), 0);
-  // Custom Outfit Editor (outfiteditor.py) draft: d.outfitEditor[who] = {slots: {slotHex: target | null}, acknowledgeUnverified, allowUntested}
+  // Custom Outfit Editor (outfiteditor.py) draft: d.outfitEditor[who] = {slots: {slotHex: target | null}, acknowledgeUnverified, allowUntested, allowSlotClash}
   const oeCount = e => Object.values(e || {}).reduce((n, v) => n + Object.keys(v?.slots || {}).length, 0);
-  const oeEdit = e => Object.fromEntries(Object.entries(e || {}).filter(([, v]) => Object.keys(v?.slots || {}).length)
-    .map(([w, v]) => [w, {slots: JSON.parse(JSON.stringify(v.slots)), ...(v.acknowledgeUnverified ? {acknowledgeUnverified: true} : {}), ...(v.allowUntested ? {allowUntested: true} : {})}]));
+  // allowSlotClash is the engine's top-level, experimental slot-clash relax (outfiteditor.py _slotclash, slotclash-164):
+  // kept per character in the draft like the other switches, it rides out as one top-level flag when any edited
+  // character has it on. Only with the master Experimental switch (wdExp) is it ever set.
+  const oeEdit = e => {
+    const chars = Object.entries(e || {}).filter(([, v]) => Object.keys(v?.slots || {}).length);
+    const out = Object.fromEntries(chars.map(([w, v]) => [w, {slots: JSON.parse(JSON.stringify(v.slots)), ...(v.acknowledgeUnverified ? {acknowledgeUnverified: true} : {}), ...(v.allowUntested ? {allowUntested: true} : {})}]));
+    if (chars.some(([, v]) => v.allowSlotClash)) out.allowSlotClash = true;
+    return out;
+  };
   const eqEdit = e => Object.fromEntries(Object.entries(e || {}).filter(([, v]) => (v?.equip?.length || 0) + (v?.unequip?.length || 0)));
   // write a character's outfit draft from an add list, a clear list and the places, in the engine shape (a plain array
   // when there are no clears or places); a place only for an outfit being added
@@ -5533,14 +5677,18 @@
                            ...(scCount(d.slotsCleanup) ? {slotsCleanup: {bankRows: [...d.slotsCleanup.bankRows]}} : {}),
                            ...(ggCount(d.gunGear) ? {gunGear: ggEdit(d.gunGear)} : {}),
                            ...(d.fixVariants ? {fixVariants: true} : {}),
+                           ...(gtCount(d.giveTools) ? {giveTools: {experimental: true, give: [...d.giveTools]}} : {}),
                            ...(fiCount(d.fixInventory) ? {fixInventory: {characters: [...d.fixInventory]}} : {}),
                            ...(shCount(d.storyHair) ? {storyHair: shEdit(d.storyHair)} : {}),
                            ...(ttCount(d.tattoos) ? {tattoos: ttEdit(d.tattoos)} : {}),
                            ...(bbCount(d.barber) ? {barber: bbEdit(d.barber)} : {}),
                            ...(nlCount(d.nails) ? {nails: nlEdit(d.nails)} : {}),
+                           ...(eyeCount(d.eyeColour) ? {eyeColour: {experimental: true, ...eyeEdit(d.eyeColour)}} : {}),
+                           ...(fsEdit(d.fursuit) ? {fursuit: {experimental: true, jason: fsEdit(d.fursuit)}} : {}),
                            ...(clCount(d.charLooks) ? {charLooks: {experimental: true, ...clEdit(d.charLooks)}} : {}),
                            ...(lpCount(d.lookPiercings) ? {lookPiercings: {experimental: true, ...lpEdit(d.lookPiercings)}} : {}),
                            ...(ndCount(d.npcDress) ? {npcDress: {experimental: true, ...(d.npcDress?.force ? {force: true} : {}), ...ndEdit(d.npcDress)}} : {}),
+                           ...(nwCount(d.npcWear) ? {npcWear: {experimental: true, ...nwEdit(d.npcWear)}} : {}),
                            ...(mcCount(d.mmChar) ? {mmChar: mcEdit(d.mmChar)} : {}),
                            ...(gaCount(d.garage) ? {garage: gaEdit(d.garage)} : {}),
                            ...(ccCount(d.consumables) ? {consumables: ccEdit(d.consumables)} : {}),
@@ -5616,8 +5764,8 @@
   const gunCount = g => ['lucia', 'jason'].reduce((n, w) => n + gunPicksOf(g, w).length, 0) + armoryCount(g) + legendaryCount(g)
     + (Array.isArray(g?.standout) ? g.standout.length : 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
-                         + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + scCount(d.slotsCleanup) + ggCount(d.gunGear) + (d.fixVariants ? 1 : 0) + gaCount(d.garage)
-                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + nlCount(d.nails) + clCount(d.charLooks) + ndCount(d.npcDress) + fiCount(d.fixInventory) + mcCount(d.mmChar) + lpCount(d.lookPiercings)
+                         + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns) + wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + scCount(d.slotsCleanup) + ggCount(d.gunGear) + (d.fixVariants ? 1 : 0) + gtCount(d.giveTools) + gaCount(d.garage)
+                         + shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + nlCount(d.nails) + eyeCount(d.eyeColour) + (fsEdit(d.fursuit) ? 1 : 0) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + fiCount(d.fixInventory) + mcCount(d.mmChar) + lpCount(d.lookPiercings)
                          + ccCount(d.consumables) + consCount(d.missingAmmo) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
@@ -5638,8 +5786,8 @@
   const scKey = c => scCount(c) ? '/sc:' + [...c.bankRows].sort().join(',') : '';   // the unused bank rows out (1.57.1)
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
     + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + '|' + itemsKey(e?.items) + '|' + rmKey(e?.removeItems) + '|' + rcKey(e?.removeClothing) + scKey(e?.slotsCleanup) + '|' + ggKey(e?.gunGear) + '|' + gaSig(e?.garage)
-    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(nlEdit(e?.nails)) + '|' + stable(clEdit(e?.charLooks)) + (lpCount(e?.lookPiercings) ? '|lp' + stable(lpEdit(e.lookPiercings)) : '') + (ndCount(e?.npcDress) ? '|nd' + (e.npcDress?.force ? 'F' : '') + stable(ndEdit(e.npcDress)) : '') + (e?.mmChar ? '|mc' + stable(e.mmChar) : '')
-    + '|' + stable(ccEdit(e?.consumables)) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',');          // missing ammo's picks have the guns' shape {who: [ids]}; consumables' {who: {id: count | 'max'}} (ccEdit); outfits add {who: {add, clear}}
+    + '|' + stable(shEdit(e?.storyHair)) + '|' + ttKey(e) + '|' + stable(bbEdit(e?.barber)) + '|' + stable(nlEdit(e?.nails)) + '|eye' + stable(eyeEdit(e?.eyeColour)) + (fsEdit(e?.fursuit) ? '|fs' + stable(fsEdit(e.fursuit)) : '') + '|' + stable(clEdit(e?.charLooks)) + (lpCount(e?.lookPiercings) ? '|lp' + stable(lpEdit(e.lookPiercings)) : '') + (ndCount(e?.npcDress) ? '|nd' + (e.npcDress?.force ? 'F' : '') + stable(ndEdit(e.npcDress)) : '') + (nwCount(e?.npcWear) ? '|nw' + stable(nwEdit(e.npcWear)) : '') + (e?.mmChar ? '|mc' + stable(e.mmChar) : '')
+    + '|' + stable(ccEdit(e?.consumables)) + '|' + gunsKey(e?.missingAmmo) + '|' + ofKey(e?.outfits) + '|' + stable(eqEdit(e?.equip)) + '|' + stable(oeEdit(e?.outfitEditor)) + '|' + (e?.fixVariants === true ? 'v' : '') + '|' + [...(e?.fixInventory?.characters || [])].sort().join(',') + '|' + [...(e?.giveTools?.give || [])].sort().join(',');          // missing ammo's picks have the guns' shape {who: [ids]}; consumables' {who: {id: count | 'max'}} (ccEdit); outfits add {who: {add, clear}}
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // ---- unsaved edits kept across a restart (1.53.0, sv3; engine/drafts.py). Each save's draft goes to Save Garage's
@@ -5656,7 +5804,7 @@
     const out = {...d};
     for (const k of DRAFT_PARTS) if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {};
     if (out.fixInventory != null && !Array.isArray(out.fixInventory)) delete out.fixInventory;
-    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'nails', 'charLooks', 'lookPiercings', 'npcDress', 'slotsCleanup', 'removeClothes', 'gunGear', 'mmChar']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
+    for (const k of ['garage', 'storyHair', 'tattoos', 'barber', 'nails', 'eyeColour', 'fursuit', 'charLooks', 'lookPiercings', 'npcDress', 'npcWear', 'slotsCleanup', 'removeClothes', 'gunGear', 'mmChar']) if (out[k] != null && (typeof out[k] !== 'object' || Array.isArray(out[k]))) delete out[k];
     if (out.garage?.add && typeof out.garage.add === 'object') gaPspecClean(out.garage);   // a 1.56.0 police spec pick also called (1.57.0)
     try { norm(draftList(out)); editCount(out, ''); } catch { return null; }
     return out;
@@ -5830,7 +5978,7 @@
     const extra = x => x.kind === 'bank' && x.foreignBoxes > 0;
     const help = x => ({savings: `Up to $${nf.format(x.max)}.`,
                         pending: `Queued BuckMe deposits (up to $${nf.format(x.max)}), stored in one inventory slot and split into $${nf.format(x.chunkSize || 0)} ledger chunks so each clears automatically as checking space opens up. Tested on a PS5 by NexusRisen: the money showed as pending in BuckMe, and the game paid it into the account.`,
-                        stash: `Cash hidden in your safehouse stash, up to $${nf.format(x.max)} across ${nf.format(x.boxes || 10)} stash spots. Not tested on a PS5 yet.`,
+                        stash: `Cash in your safehouse bed stash, up to $${nf.format(x.max)}. Mailbox and other property cash is left untouched. Not tested on a PS5 yet.`,
                         cash: `Up to $${nf.format(x.max)}, the size of the wallet.`})[x.kind] || '';
     // 1.53.0 (rd3): the switch past the bank's boxes or BuckMe's default cap sits in a fold under its card ("Need more
     // than $2,000,000?"), open while it is on; the switch, its data-stacks and its help are as before
@@ -5901,18 +6049,20 @@
           <div class="mg3-card-head"><h3 class="mg3-name">${who({kind: 'cash', inv})}${esc(name({kind: 'cash', inv}))}</h3></div>
           <p class="mg3-line is-caution">${sign('caution')}<span>This character has no cash in this save yet, so there is nothing to edit here. Cash of $0 isn’t stored in the save, so it only shows once you have some in the game.</span></p></section>`;
     // the limits, in plain words, so nobody wonders why money doesn't show up in the game
-    const limits = `<section class="mg3-limits" aria-labelledby="mg3-lim-h"><h3 id="mg3-lim-h">${ic('info')}Why money might not show in the game</h3><ul>
+    const limits = `<section class="mg3-limits"><ul>
         ${bank ? `<li>${sign('tested')}<span>Up to $${nf.format(bank.max)} in the bank is safe. Shops can spend all of it. This limit grows as the story goes on.</span></li>` : ''}
         ${bank && bank.maxStacks > bank.max ? `<li>${sign('caution')}<span>Above $${nf.format(bank.max)}, the rest goes into extra stacks. The game may not let you spend them.</span></li>` : ''}
         ${pend ? `<li>${ic('time')}<span>BuckMe pending is money on its way. BuckMe shows it as pending, and the game pays it into the bank bit by bit, when there is room under the limit.</span></li>` : ''}
         <li>${ic('info')}<span>Cash or Family Savings of $0 isn’t stored in the save, so it isn’t listed here. Get a little in the game, save, and download again to edit it.</span></li></ul></section>`;
+    const restCount = rest.length + missingCash.length;
     return `
-      <div class="group mg3 mg3-money"><div class="section-head"><h2>Money</h2>${testedBadge('money')}
-        <p class="mg3-lead">Change how much money is in your bank and the other places money is kept.</p></div>
-      ${!items.length ? empty('This save has no money balances to edit.', 'cash') + limits
-        : `<div class="mg3-money-top">${bank || sav ? `<div class="bank-stack" aria-hidden="true">${bankFace(bank, sav, shown)}</div>` : ''}${bank ? card(bank) : ''}</div>
-          ${limits}
-          ${rest.length || missingCash.length ? `<div class="mg3-cards">${rest.map(card).join('')}${missingCash.map(noCashNote).join('')}</div>` : ''}`}</div>`;
+      <div class="group mg3 mg3-money mx-page"><header class="mx-head"><p class="mx-eyebrow">Edit${testedBadge('money')}</p><h2 class="mx-title">Money</h2>
+        <p class="mx-lead">Change how much money is in your bank and the other places money is kept.</p></header>
+      ${!items.length ? empty('This save has no money balances to edit.', 'cash') + `<details class="mx-fold mx-learn"><summary>${ic('chevron-down')}<span>Why money might not show in the game</span></summary>${limits}</details>`
+        : `<section class="mx-primary">${bank ? card(bank) : ''}</section>
+          ${restCount ? `<details class="mx-fold mx-more" data-keep="mgMoreMoney" ${S.keep['mgMoreMoney'] ? 'open' : ''}><summary>${ic('chevron-down')}<span>More places money is kept</span><em class="mx-count">${restCount}</em></summary>
+            <div class="mg3-cards">${rest.map(card).join('')}${missingCash.map(noCashNote).join('')}</div></details>` : ''}
+          <details class="mx-fold mx-learn" data-keep="mgWhyMoney" ${S.keep['mgWhyMoney'] ? 'open' : ''}><summary>${ic('chevron-down')}<span>Why money might not show in the game</span></summary>${limits}</details>`}</div>`;
   }
   // a problem next to the thing it is about: what is wrong, how to fix it (left out when the text already says), and the
   // button that does it. what and fix are HTML (the page's own words, with game names in data-no-i18n); key names the
@@ -6821,7 +6971,7 @@
     }
     if (!again && S.models3d.assets?.gate?.state === 'ok' && m3dRefused(S.models3d)) return m3dLoad(true, true);
     M3X = null;
-    if (S.manualView === 'help' || (['wardrobe', 'garage', 'npcswap'].includes(S.tab) && viewFor(S.state) === 'edit')) { S.mainKey = ''; renderMain(); }
+    if (S.manualView === 'help' || (['wardrobe', 'garage', 'npcswap', 'body'].includes(S.tab) && viewFor(S.state) === 'edit')) { S.mainKey = ''; renderMain(); }
   }
   // 1.57.0: the grant the models are read under (/api/models3d assets.gate, engine/assetgrant.py) lasts one to two
   // days; once it is half way through (renewAt) the engine has the next one. A page left open that long takes it, and
@@ -7091,6 +7241,11 @@
   let m3dHqHigh = () => false;
   const m3dQuality = () => (Q3 ? (!Q3.picked() && m3dHqHigh() ? 'hd' : Q3.current()) : 'web');
   const m3dTier = t => (t ? (m3dQuality() === 'hd' && t.hd) || t.web : null);
+  // Start with the Wardrobe's HD+ setting. A local override applies only to the open preview.
+  const m3dHdPlus = () => {
+    if (m3dQuality() !== 'hd' || !S.models3d?.manifest?.hdplus) return false;
+    try { return JSON.parse(localStorage.getItem('sg-wdx-prefs') || '{}').hdplus === true; } catch { return false; }
+  };
   const M3D_QS = [['simple', 'Simple'], ['web', 'Normal'], ['hd', 'High']];
   // the 3D quality menu, the same beside every 3D view and in Help. Never disabled: a quality can be picked while a
   // view loads, which stops that load and starts the new one (#172: the Mod shop's menu was disabled while High loaded)
@@ -7162,6 +7317,10 @@
     lost: 'The 3D view ran out of memory, so Save Garage switched it to Simple. You can pick another 3D quality here.'};
   // the note beside a view while Simple is Save Garage's choice rather than the player's (gone with the next pick)
   const m3dWhyNote = () => { const w = Q3?.why(); return w ? `<p class="note m3d-why">${esc(T(M3D_WHY[w]))}</p>` : ''; };
+  // the showroom's Paint colour input recolours the 3D render only (viewer3d.js Showroom.setPaint): it never writes to
+  // the save. The real paint write is the experimental Paint finish in the car editor (geFinishUi, g.finish). Users
+  // kept thinking the preview colour would stick (GitHub #491, #365; Discord), so this note sits under that picker.
+  const M3D_PAINT_NOTE = 'This colour is a preview only and is not saved. To keep paint on the car, use the experimental Paint finish in the Car Editor Studio.';
   // before a 3D load (the model, the game room): the unsaved edits kept first (POST /api/drafts and this browser's
   // copy), so a page that ends during the load offers them back ("You have N unsaved changes"), then the load marked
   // (Q3.begin: a Normal or High load the page doesn't come back from means Simple next time). Answers done(), called
@@ -7189,6 +7348,8 @@
     }
     if (W3.viewer) { W3.ctl?.abort(); W3.ctl = null; W3.viewer.dispose(); W3.viewer = null; W3.who = ''; W3.base = ''; W3.redo = !!W3.run; }
     if (GN.viewer) { GN.ctl?.abort(); GN.viewer.dispose(); GN.viewer = null; GN.key = ''; GN.failed = ''; }   // the gun in 3D (gn3dMount loads it again)
+    if (B3.choice) delete B3.choice.plus;
+    if (B3.viewer) { B3.ctl?.abort(); B3.ctl = null; B3.viewer.dispose(); b3dIdleStop(); B3.viewer = null; B3.who = ''; B3.key = ''; B3.quality = ''; if (B3.failed === 'lost') B3.failed = ''; }   // the Body sliders' body (b3dSync loads it again on the new quality)
     if (W3.failed === 'lost') W3.failed = '';
     if (viewFor(S.state || {}) === 'edit') { S.mainKey = ''; renderMain(); }
     if (fk) { try { main.querySelector(fk)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
@@ -7291,7 +7452,8 @@
         ${kind === 'garment' ? `<button type="button" class="btn small quiet" data-m3d="spin" aria-pressed="false" disabled>Turntable</button>` : ''}
       </div>
       ${wearable ? `<div class="m3d-opts"><label class="toggle small"><input type="checkbox" role="switch" data-m3d-wear disabled${wear ? ' checked' : ''}><span class="track" aria-hidden="true"></span> ${esc(T(`On ${whoName(r.who)}`))}</label></div>` : ''}
-      ${veh && (r.paint?.length || gv) ? `<div class="m3d-opts"><label class="m3d-opt">Paint colour <input type="color" value="${esc(gv?.configs[gvFirst]?.paint || '#b01818')}" data-m3d-paint disabled></label>` : veh && configs.length ? '<div class="m3d-opts">' : ''}${veh && configs.length ? `<label class="m3d-opt">Configuration <select data-m3d-config disabled>${gv ? '' : '<option value="">Standard</option>'}${configs.map(c => `<option value="${esc(c)}" data-no-i18n${c === gvFirst ? ' selected' : ''}>${esc(c)}${gv?.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}${veh && (r.paint?.length || gv || configs.length) ? '</div>' : ''}
+      ${veh && (r.paint?.length || gv) ? `<div class="m3d-opts"><label class="m3d-opt">Paint colour <input type="color" value="${esc(gv?.configs[gvFirst]?.paint || '#b01818')}" data-m3d-paint aria-describedby="m3d-paint-note" disabled></label>` : veh && configs.length ? '<div class="m3d-opts">' : ''}${veh && configs.length ? `<label class="m3d-opt">Configuration <select data-m3d-config disabled>${gv ? '' : '<option value="">Standard</option>'}${configs.map(c => `<option value="${esc(c)}" data-no-i18n${c === gvFirst ? ' selected' : ''}>${esc(c)}${gv?.configs[c].emergency ? ' · ' + esc(T('Police or emergency')) : ''}</option>`).join('')}</select></label>` : ''}${veh && (r.paint?.length || gv || configs.length) ? '</div>' : ''}
+      ${veh && (r.paint?.length || gv) ? `<p class="note m3d-paint-note" id="m3d-paint-note">${esc(T(M3D_PAINT_NOTE))}</p>` : ''}
       ${r.from === 'assets' ? `<div class="m3d-opts">${m3dQualitySel('m3d-opt', 'data-m3d-q')}</div>${m3dWhyNote()}` : ''}
       ${r.from === 'assets' ? `<p class="note m3d-src">${esc(T('Model from Save Garage 3D assets'))} <span data-no-i18n>(${esc(host)})</span>.</p>` : ''}
       <div class="m3d-foot"></div>
@@ -7454,6 +7616,11 @@
     const file = () => slotOf(S.slot)?.file || '';
     return {contract: 1, version: PAGE_VERSION || '', demo: !!window.SG_DEMO, file, who: () => (S.wd.who === 'jason' ? 'jason' : 'lucia'),
       api, T, esc, lang: () => document.documentElement.lang || 'en', experimental: () => wdExp(),
+      // 1.64.0 (xboxwarn): the platform this save is for. 'xbox' when it was opened as an Xbox save (state.platform.source),
+      // or the Xbox cloud console was chosen on Windows (SGPlatformChoice); else the save's own source, 'ps5' by default.
+      // The new Wardrobe's Write sheet uses it to warn, only on Xbox, that the Xbox game may drop an outfit holding an
+      // experimental / non-wardrobe piece when it loads (a PS5 keeps the same pieces): GitHub #500, #492, #498, #491.
+      platform: () => { try { if (window.SGPlatformChoice?.getPlatform?.() === 'xbox') return 'xbox'; } catch { /* no choice made */ } return S.state?.platform?.source || 'ps5'; },
       models3d: () => { m3dRenew(); return S.models3d || null; }, loadModels3d: () => m3dLoad(), viewerModule: () => m3dModule(),
       quality: () => m3dQuality(), setQuality: q => m3dPick(q), guard: kind => m3dGuard(kind), toast: (msg, kind) => toast(msg, kind),
       // a view's WebGL context was lost at quality q: the page's rule (ui/quality3d.js, Simple from now on); whether to
@@ -7502,6 +7669,12 @@
       pickModel: (who, id) => ndPick(who, id || ''),
       wearNow: (who, kits) => { const f = file(); if (!f || !['lucia', 'jason'].includes(who)) return false; const ok = ndWear(f, who, kits); if (ok) wdRender(false); return ok; },
       wornNow: who => ndEdit(draftOf(file()).npcDress)[who]?.kits || null,
+      // npcwearmerge-168: the NPC render-cache merge. npcWearInfo() is the engine read (per character: on, worn, offer,
+      // free render-cache slots, cap); npcWearStage sets a character's merged pieces ([[hash, state]] or null to clear)
+      // in the draft, returns what was kept; npcWearGet reads the staged set back.
+      npcWearInfo: () => { const R = S.items[file()]; return R && typeof R.npcWear === 'object' ? R.npcWear : null; },
+      npcWearStage: (who, kits) => { const f = file(); if (!f) return []; const kept = nwStage(f, who, kits); dkSchedule(); wdRender(false); return kept; },
+      npcWearGet: who => nwGet(file(), who),
       close: () => { nw3Set(false); wdRender(true); }};
   }
   function nw3CharLooks(f) {
@@ -7555,6 +7728,100 @@
     try { NW3.inst?.unmount?.(); } catch (e) { console.error('New Wardrobe:', e); }
     NW3.root?.remove();
     NW3.root = null; NW3.inst = null;
+  }
+
+  // ---- The Fursuit part (engine/fursuit.py, ui/fursuit.js, experimental): Jason's fursuit in the player's own colours.
+  // d.fursuit = {parts: {part: {rows}}, slot} while one is picked, no key otherwise; it rides out as {experimental: true,
+  // jason: ...} (draftList). Its module and root element are made once and moved into each drawing, as nw3Mount's are.
+  const FS = {root: null, inst: null, run: null, mod: null};
+  function fsEdit(x) {                                  // the shape only; fursuit.js clean() has the values, the engine checks them
+    const p = x?.jason || x;
+    return p?.parts?.body ? {parts: JSON.parse(JSON.stringify(p.parts)), ...(p.slot ? {slot: String(p.slot)} : {})} : null;
+  }
+  const fsStaged = file => (fsEdit(draftOf(file).fursuit) ? 1 : 0);
+  const fsReview = x => (fsEdit(x) ? [{label: 'Fursuit (Jason)', value: '', newValue: 'On, in your colours'}] : []);
+  const fsStage = () => wd3Intro('palette', 'Colour a fursuit for Jason and wear it in the game. The 3D view shows every colour as you pick it.')
+    + `<div class="bb-head">${riskTag('experimental')}</div><div data-fursuit-host></div>
+      <p class="note">${esc('Not tested on a console yet, so the colours may not show in the game. The colours live only on the outfit he has on now: once he changes clothes in the game, the suit goes back to the game’s own colours, and a change of outfit indoors can take the head off too. Keep a backup of your save.')}</p>`;
+  function fsHost() {
+    const file = () => slotOf(S.slot)?.file || '', css = ocatCtx().css;
+    return {T, esc, css, ver: m3dVer(), models: nw3Host(), read: () => S.items[file()]?.fursuit || null, exp: () => wdExp() || !!fsStaged(file()), expText: WD_EXP_GO,
+      get: () => fsEdit(draftOf(file()).fursuit),
+      set: x => { const d = draftOf(file()), e = fsEdit(x); if (e) d.fursuit = e; else delete d.fursuit; wdRender(false); },
+      slots: () => (OE.data[file()] && !OE.data[file()].loading ? nw3Host().outfitSlots('jason') : null),
+      loadSlots: () => { const f = file(); return f ? oeLoad(f) : Promise.resolve(); }};
+  }
+  function fsMount() {
+    const ph = main.querySelector('[data-fursuit-host]');
+    if (!ph) { FS.inst?.close(); FS.root?.remove(); FS.root = FS.inst = null; return; }
+    if (!FS.root) { FS.root = document.createElement('div'); FS.root.className = 'fs-root'; }
+    if (FS.root.parentNode !== ph) ph.append(FS.root);
+    if (FS.inst) { FS.inst.update(); return; }
+    if (FS.run) return;
+    if (!document.querySelector('link[data-fs-css]')) document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="fursuit.css${m3dVer()}" data-fs-css>`);
+    const root = FS.root;
+    FS.run = import('./fursuit.js' + m3dVer()).then(m => { if (FS.root === root) FS.inst = m.create(root, fsHost()); })
+      .catch(e => { console.error('Fursuit:', e); root.textContent = T('The Fursuit part couldn’t load. Reload the page and try again.'); })
+      .finally(() => { FS.run = null; if (FS.root && FS.root !== root) fsMount(); });
+  }
+
+  // ---- NPC clothes in the classic Outfit editor (npcclothesoe-166): the new Wardrobe's "NPC clothes" catalogue
+  // (ui/wardrobe/browse-other.js) mounted inside the classic Outfit editor's clothes picker, so the editor you know
+  // offers the same worn-by-other-characters catalogue, with the same into-it category drill-down, Lucia/Jason/Both
+  // filter and search. It is the SAME module, not a copy: a small adapter gives it what it reads (the 3D manifest, the
+  // page's own garment thumbnails, a tiny event bus). Trying a piece on emits item:try, which goes through the editor's
+  // own oeAddHash (the Add any item force path, allowUnwritten); this file never writes to a save itself. The
+  // catalogue's root is made once and moved into each drawing (as the 3D view's is), so a re-render keeps the grid's
+  // filters, search and scroll.
+  const OCAT = {root: null, inst: null, run: null, again: false, bus: null};
+  function ocatBus() {
+    if (OCAT.bus) return OCAT.bus;
+    const map = new Map();
+    const bus = {
+      on(name, fn) { if (typeof fn !== 'function') return () => {}; (map.get(name) || map.set(name, new Set()).get(name)).add(fn); return () => map.get(name)?.delete(fn); },
+      emit(name, d) { for (const fn of [...(map.get(name) || [])]) { try { fn(d); } catch (e) { console.error('NPC clothes:', e); } } return 0; }};
+    bus.on('item:try', d => ocatWear(d?.id));
+    bus.on('error', d => console.error('NPC clothes:', d));
+    return (OCAT.bus = bus);
+  }
+  function ocatCtx() {
+    return {
+      bus: ocatBus(), esc, t: T,
+      // a stylesheet of ui/wardrobe/ by file name, added once (the same link the new Wardrobe uses, so neither doubles it)
+      css: name => { if (!/^[a-z0-9-]+\.css$/.test(name) || typeof document === 'undefined') return;
+        if (!document.querySelector(`link[data-wdx-css="${name}"]`)) document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="wardrobe/${name}${m3dVer()}" data-wdx-css="${name}">`); },
+      host: {who: () => (S.wd.who === 'jason' ? 'jason' : 'lucia'), models3d: () => { m3dRenew(); return S.models3d || null; }, loadModels3d: () => m3dLoad()},
+      // the page's own garment thumbnails (w3eThumb, the same the picker draws), as browse-other expects ({url})
+      data: {thumb: (id, who) => { const u = w3eThumb(who, id); return u ? {url: u} : null; }}};
+  }
+  // wear a catalogue piece: the editor's own force path (oeAddHash), onto the outfit slot being edited, for the
+  // character being dressed. The catalogue only shows while an outfit slot is picked, so sel is a real slot here.
+  async function ocatWear(id) {
+    if (!/^[0-9a-f]{8}$/.test(String(id || ''))) return;
+    const s = slotOf(S.slot); if (!s) return;
+    const who = S.wd.who, f = s.file, sel = OE.sel[f]?.[who];
+    if (!sel || sel === 'current') { toast(T('Pick one of your outfits above, then add an NPC piece to it.')); return; }
+    await oeAddHash(s, who, sel, id);
+  }
+  function ocatMount() {
+    const ph = main.querySelector('[data-oe-npc-host]');
+    if (!ph) { ocatClose(); return; }
+    if (!OCAT.root) { OCAT.root = document.createElement('div'); OCAT.root.className = 'w3e-npc-root'; }
+    if (OCAT.root.parentNode !== ph) ph.append(OCAT.root);
+    if (OCAT.inst) { OCAT.inst.refresh?.(); return; }
+    if (OCAT.run) { OCAT.again = true; return; }
+    const root = OCAT.root;
+    OCAT.again = false;
+    OCAT.run = import('./wardrobe/browse-other.js' + m3dVer())
+      .then(m => { if (OCAT.root !== root) return null; const inst = m.create(ocatCtx()); inst.mount(root); return Promise.resolve(inst.activate?.()).then(() => inst); })
+      .then(inst => { if (!inst) return; if (OCAT.root === root) { OCAT.inst = inst; if (OCAT.again) { OCAT.again = false; inst.refresh?.(); } } else inst.dispose?.(); })
+      .catch(e => { console.error('NPC clothes:', e); })
+      .finally(() => { OCAT.run = null; });
+  }
+  function ocatClose() {
+    try { OCAT.inst?.dispose?.(); } catch (e) { console.error('NPC clothes:', e); }
+    OCAT.root?.remove();
+    OCAT.root = null; OCAT.inst = null;
   }
 
   // ---- The Wardrobe's 3D outfit view (Outfit editor, Saved outfits): Lucia or Jason, from the Save Garage assets,
@@ -7859,7 +8126,7 @@
   // itself after each change, and its findings show on the pieces and above Save edits to this save. With no 3D models (or no
   // WebGL) the same layout shows the outfit's picture and the item catalogue's clothes.
   const W3E = {cat: 'all', sub: 'all', q: '', limit: 36, sheet: false, adv: false, open: new Set(), order: null, top: null, typed: false, layer: null, code: '',
-    fav: false, favBk: false, favText: ''};   // typed: a search was just typed (w3ePicker may go to Everything); fav: only the favourites
+    fav: false, favBk: false, favText: '', npc: false};   // typed: a search was just typed (w3ePicker may go to Everything); fav: only the favourites; npc: the NPC clothes catalogue is open in the picker
   // the picker remembers its category and search for the session (the page loads again after an update, say), and its
   // place in the list while the same list shows (W3E.top: {list, y}, kept as it scrolls)
   const W3E_KEY = 'sg-w3e-picker';
@@ -8206,13 +8473,80 @@
   const w3eThumb = (who, id) => tb3Src(S.models3d?.manifest?.thumbs?.[who]?.has(id) ? new URL(`thumbs/${who}/${id}.webp`, S.models3d.assets.base).href : '');
   const w3ePic = (who, id, cls) => { const u = w3eThumb(who, id), z = u && TB3.zoom.get(u);
     return u ? `<img class="${cls}${z ? ' tb3-zoom' : ''}"${z ? ` style="--tb3-z:${z}"` : ''} src="${esc(u)}" alt="" loading="lazy" decoding="async" crossorigin="anonymous">` : `<span class="${cls} is-ic" aria-hidden="true">${ic(wdGarmentIcon(id))}</span>`; };
+  // ---- "Add any item" (outfitfreedom-165): the Outfit editor's own version of the new Wardrobe's "NPC clothes"
+  // add box (ui/wardrobe/browse-other.js). A typed or pasted item code is previewed as the 3D thumbnail (the
+  // same thumbnail the picker renders) when the manifest holds a model for the character being dressed, else a clean
+  // placeholder showing the hash. Add then goes through the same path as any other piece (oe-add-hash -> oeAddHash ->
+  // oeSet), so a code the catalogue doesn't hold still saves when the outfit's "Allow pieces the game hasn't given"
+  // switch is on (outfiteditor.py allowUnwritten / unwritten_garment); the preview never blocks Add.
+  const oeAnyNorm = v => String(v || '').trim().replace(/^0x/i, '').toLowerCase();
+  const oeAnyModel = (who, id) => { const g = w3dItem(who, id); return !!(g && g.src && g.src.web); };
+  function oeAnyPreview(who, v) {
+    const id = OEV.r?.hash && OEV.text === String(v || '').trim() ? OEV.r.hash : oeAnyNorm(v);   // Boyley1996 (local change): a pasted line's item
+    if (!/^[0-9a-f]{8}$/.test(id)) return '';
+    const has = oeAnyModel(who, id);
+    const pic = has ? w3ePic(who, id, 'w3e-anyinfo-pic') : `<span class="w3e-anyinfo-pic is-ph" aria-hidden="true">${ic('eyeoff')}</span>`;
+    return `${pic}<span class="w3e-anyinfo-txt"><span data-no-i18n>0x${esc(id.toUpperCase())}</span><span class="w3e-fine">${esc(T(has ? 'Previewed on the model.' : 'No 3D model'))}</span></span>`;
+  }
+  // live update of the preview box while the code is typed, without re-rendering the whole editor (keeps focus/caret)
+  function oeAnyInfo() {
+    const box = $('[data-oe-addinfo]'); if (!box) return;
+    const html = oeAnyPreview(S.wd.who, $('[data-oe="hash"]')?.value || '');
+    box.innerHTML = html; box.hidden = !html;
+    oeVerLook();
+  }
+  // Boyley1996 (local change): Add any item reads a pasted line (a sheet row "Body piercing<TAB>name<TAB>800930D2
+  // <TAB>809A989F<TAB>4B2B0CC9", "809A989F 4B2B0CC9", "=KIT:STATE") as Custom hash does (GET /api/charlooks/hash: the
+  // item, the version the line names, the versions its drawing data lists), and shows a Version box like Custom hash's.
+  const OEV = {text: '', r: null, state: '', seq: 0, t: 0};
+  function oeVerHtml() {
+    const r = OEV.r, sts = Array.isArray(r?.states) ? r.states.filter(ahHex) : [];
+    if (!r?.hash) return '';
+    const line = r.how === 'line' ? `<p class="w3e-fine" data-no-i18n>${esc(`Read from the pasted line: item 0x${r.hash.toUpperCase()}${r.lineState ? `, version 0x${r.lineState.toUpperCase()}` : ''}.`)}</p>` : '';
+    if (sts.length < 2) return line;
+    const cur = sts.includes(OEV.state) ? OEV.state : AH_BASE;
+    return `${line}<label class="ga-sel w3e-ver"><span>${esc('Version (state)')}</span><select data-oe-ver>${sts.map(st => `<option value="${st}" ${st === cur ? 'selected' : ''}>${esc(ahStateName(r.hash, st))}</option>`).join('')}</select></label>
+      <p class="w3e-fine">${esc(`The game draws this piece in ${sts.length} versions. Pick the one to add; Base otherwise. Experimental.`)}</p>`;
+  }
+  function oeVerShow() { const box = $('[data-oe-verbox]'); if (box) { const h = oeVerHtml(); box.innerHTML = h; box.hidden = !h; } }
+  function oeVerLook() {
+    const v = String($('[data-oe="hash"]')?.value || '').trim(), who = S.wd.who;
+    clearTimeout(OEV.t);
+    if (!v || !['lucia', 'jason'].includes(who)) { OEV.text = ''; OEV.r = null; OEV.state = ''; oeVerShow(); return; }
+    if (v === OEV.text && OEV.r) { oeVerShow(); return; }
+    OEV.t = setTimeout(async () => {
+      const n = ++OEV.seq;
+      let r = null;
+      try { r = await api(`/api/charlooks/hash?who=${who}&part=piece&hash=${encodeURIComponent(v)}`); } catch { r = null; }
+      if (n !== OEV.seq) return;
+      OEV.text = v; OEV.r = r && r.hash ? r : null; OEV.state = OEV.r?.lineState || '';
+      oeVerShow();
+      const box = $('[data-oe-addinfo]'); if (box) { const html = oeAnyPreview(S.wd.who, v); box.innerHTML = html; box.hidden = !html; }
+    }, 250);
+  }
+  document.addEventListener('change', e => { if (e.target?.matches?.('[data-oe-ver]')) OEV.state = e.target.value; });
+  // Add any item's Add: the item code (from a pasted line) and the picked version, as [hash, state]
+  async function oeVerPick(who, v) {
+    let r = OEV.text === v ? OEV.r : null;
+    if (!r && /[0-9a-f]{8}[^0-9a-z]+(0x)?[0-9a-f]{8}/i.test(v)) {
+      try { const x = await api(`/api/charlooks/hash?who=${who}&part=piece&hash=${encodeURIComponent(v)}`); r = x?.hash ? x : null; } catch { r = null; }
+      if (r) OEV.state = r.lineState || '';
+    }
+    const st = r && Array.isArray(r.states) && r.states.includes(OEV.state) ? OEV.state : '';
+    OEV.text = ''; OEV.r = null; OEV.state = '';
+    return [r?.hash || v, st];
+  }
   // a piece's status in an outfit (outfiteditor.py: UNOWNED and the evidence rules): 'ok'; 'add' (a catalogue item the
   // character lacks: saving adds it to the wardrobe); 'no' (won't show in the game: nothing shows the game giving it
   // to this character ('x'), or it isn't owned and can't be, outside the game outfit it comes with ('own')); 'allowed'
   // (one of those, let through by the outfit's experimental switch); 'untested' (how the game wears it isn't known:
   // refused) or 'guess' (the same, let through by "Allow pieces with an untested way of wearing", outfiteditor UNTESTED)
+  // 1.64.0 (noshow-164, GitHub #297): the save's platform. A noshow='xbox' piece (c.noShow) is hard-refused only on an
+  // Xbox save; on a PS5 or unknown/PS5-default save it is treated like any other unverified try-on piece below, which
+  // the outfit's experimental switch (allowUnwritten) can let through. Matches app.js host.platform() and the engine.
+  const oeTargetXbox = () => { try { if (window.SGPlatformChoice?.getPlatform?.() === 'xbox') return true; } catch { /* no choice made */ } return S.state?.platform?.source === 'xbox'; };
   function w3eStatus(c, who, id, kitIds = [], allow = false) {
-    if (c?.noShow?.includes(id)) return {k: 'no', why: 'noshow'};    // 1.57.0 (GitHub #297): never written, allowed or not
+    if (c?.noShow?.includes(id) && oeTargetXbox()) return {k: 'no', why: 'noshow'};    // 1.57.0/1.64.0 (GitHub #297): hard-refused on Xbox; on PS5 it falls to the unverified path below
     const e = WDX?.byId?.get(id), mine = !!(e && e.l === 4 && e.c.includes(who === 'jason' ? 'J' : 'L'));
     // 1.60.0 (npccodes): another character's outfit piece says so (NPC_NOTE); npcword: its chip points to the switch
     if (!w3dWritable(c, who, id)) { const why = !e && npcOf(id) ? 'npc' : 'x'; return allow ? {k: 'allowed', why} : {k: 'no', why}; }
@@ -8482,9 +8816,17 @@
       <label class="w3e-favpaste"><span>Paste favourites here</span><textarea class="in" rows="2" spellcheck="false" data-w3e="favtext" data-no-i18n>${esc(W3E.favText)}</textarea></label>
       <div class="w3e-adv-row"><button type="button" class="btn small" data-act="w3e-fav-import">${ic('upload')}<span>Import favourites</span></button></div></details>` : '';
     const undo = !readOnly && (OE.hist[slotOf(S.slot)?.file] || []).length;
+    // NPC clothes (npcclothesoe-166): a source toggle like the new Wardrobe's (Your wardrobe | NPC clothes), only while
+    // an outfit slot is being edited; when NPC clothes is chosen, browse-other.js is mounted into the host below in
+    // place of the normal picker (ocatMount)
+    const showNpc = W3E.npc && !readOnly;
+    const srcToggle = !readOnly ? `<div class="w3e-src" role="group" aria-label="${esc(T('What to browse'))}">
+      <button type="button" class="w3e-srcb${showNpc ? '' : ' is-on'}" data-act="w3e-src" data-k="wardrobe" aria-pressed="${!showNpc}">${ic('hanger')}<span>Your wardrobe</span></button>
+      <button type="button" class="w3e-srcb${showNpc ? ' is-on' : ''}" data-act="w3e-src" data-k="other" aria-pressed="${showNpc}">${ic('bag')}<span>NPC clothes</span></button></div>` : '';
     return `<section class="w3e-picker${W3E.sheet ? ' is-open' : ''}" id="w3e-picker" aria-labelledby="w3e-pick-h" data-keep="${esc(who)}" data-list="${esc(listKey)}">
       <button type="button" class="w3e-sheetb" data-act="w3e-sheet" aria-expanded="${W3E.sheet}" aria-controls="w3e-picker-body">${ic(W3E.sheet ? 'chevron-down' : 'plus')}<span>${esc(T(W3E.sheet ? 'Close the clothes' : 'Add clothes'))}</span></button>
       <div class="w3e-picker-body" id="w3e-picker-body">
+      ${srcToggle}${showNpc ? `<div class="w3e-npc wdx" data-oe-npc-host></div>` : ''}${showNpc ? '' : `
       <div class="w3e-sec-h"><h4 class="w3e-h" id="w3e-pick-h">Add clothes</h4><span class="w3e-count" role="status">${esc(words.length ? (nItems === 1 ? '1 match' : `${nf.format(nItems)} matches`) : nItems === 1 ? '1 item' : `${nf.format(nItems)} items`)}</span>
         <button type="button" class="btn small quiet w3e-pick-undo" data-act="oe-undo" ${undo ? '' : 'disabled'} title="${esc(T('Undo the last change'))}">${ic('restore')}<span>Undo</span></button></div>
       <search class="finder w3e-search"><span class="search">${ic('search')}<input type="search" class="in" data-w3e="q" aria-label="${esc(T('Search clothes'))}" aria-describedby="w3e-search-help" placeholder="${esc(T('Search clothes, like “bunny” or “boots”'))}" value="${esc(W3E.q)}" autocomplete="off" spellcheck="false" enterkeyhint="search"></span>
@@ -8498,7 +8840,7 @@
       ${words.length ? wlHtml(slotOf(S.slot), who, W3E.q) : ''}
       ${skel || (shown.length ? `<ul class="w3e-tiles" aria-label="${esc(T('Clothes'))}">${shown.map((k, i) => (i === firstPart ? `<li class="gg3-part" role="presentation"><span>${esc(T(firstPart ? 'Close matches: not every word matches' : 'Nothing matches every word. Close matches:'))}</span></li>` : '') + tile(k)).join('')}</ul>` : empty)}
       ${tiles.length > shown.length ? `<div class="more"><button class="btn small" data-act="w3e-more">${esc(`Show more (${nf.format(nLeft)} left)`)}</button></div>` : ''}
-      ${favBk}
+      ${favBk}`}
       </div></section>`;
   }
   // the whole editor
@@ -8541,6 +8883,10 @@
     else if (a === 'w3e-sheet') {
       W3E.sheet = !W3E.sheet; wdRender(true);
       (W3E.sheet ? $('[data-w3e="q"]') : $('[data-act="w3e-sheet"]'))?.focus({preventScroll: true}); return;
+    }
+    else if (a === 'w3e-src') {                  // Your wardrobe | NPC clothes: show the normal picker or the NPC clothes catalogue
+      W3E.npc = k === 'other'; wdRender(true);
+      $(`.w3e-picker [data-act="w3e-src"][data-k="${CSS.escape(k || '')}"]`)?.focus({preventScroll: true}); return;
     }
     wdRender(true);
     if (a === 'w3e-cat' || a === 'w3e-sub') w3eToList();
@@ -8969,6 +9315,7 @@
     .concat((r?.wornFix || []).map(k => ({label: `Worn clothes taken out of the wardrobe list (${whoName(k)})`, value: '',
       newValue: S.items[file]?.removableClothing?.[k]?.wornUnmarked?.length || 'all'})));
   const fiCount = f => (Array.isArray(f) ? f.length : 0);           // characters whose inventory is staged for repair (fixInventory draft)
+  const gtCount = f => (Array.isArray(f) ? f.length : 0);
   // guns that will be there after the edit: owned, picked here as weapons, or picked on the Ammo tab
   function wdGuns(file, who) {
     const c = wdChar(file, who), out = new Set(Object.keys(c?.guns || {}));
@@ -9085,6 +9432,8 @@
     const v = R?.variantStates;
     if (v && !v.problem && (v.count || v.garments || v.stale)) avail++;
     if (d.fixVariants) staged++;
+    if (R?.giveTools?.tools?.some(x => x.canGive)) avail++;
+    staged += gtCount(d.giveTools);
     const inv = R?.invRepair?.characters?.find(x => x.key === who);
     if (inv && inv.state === 'repairable') avail++;
     if ((d.fixInventory || []).includes(who)) staged++;
@@ -9111,7 +9460,8 @@
       ['weapons', 'Weapons & gear', 'gun', 'Weapons and parts for your guns', nf.format(wepAvail), wepStaged],
       ['outfits', 'Saved outfits', 'hanger', 'Ready-made and story outfits', nf.format(outfitAvail), outfitStaged],
       ['editor', 'Outfit editor', 'sliders', 'Make your own outfit in 3D', edCount, edStaged],
-      ['barber', 'Barber & salon', 'scissors', 'Hairstyles, colours, beards and nails', '', bbStaged(s.file, who) + nlStaged(s.file, who) + clStaged(s.file, who)],
+      ['fursuit', 'Fursuit', 'palette', 'Jason’s fursuit in your own colours', '', fsStaged(s.file)],
+      ['barber', 'Barber & salon', 'scissors', 'Hairstyles, colours, beards and nails', '', bbStaged(s.file, who) + nlStaged(s.file, who) + eyeStaged(s.file, who) + clStaged(s.file, who)],
       ['tools', 'Tools & hair', 'wrench', 'Hair and repairs', tools.avail ? nf.format(tools.avail) : '', tools.staged],
     ];
     return `<nav class="ga-tabs wd-tabs wd3-tabs" role="tablist" aria-label="Wardrobe sections">${tabs.map(([id, label, icon, line, count, staged]) => `
@@ -9169,11 +9519,29 @@
       ${on.map(([, , warn]) => `<div class="callout danger">${warn()}</div>`).join('')}${sbNote(s.file)}</div>`);
   }
   // 1.58.0 (storyblock.py): what the bulk buttons leave out for the story, said before they are used
+  // 1.66.0 (Discord: keisari22, hhhgrd, y4m33n04, aviolest, gh05tt, _nayyysss, d4rkxcha0s, 7m95, 8+ reports): the Bird
+  // in the Hand soft lock (its wardrobe in Giorgio's penthouse shows empty, so Lucia can't change or leave the room) is
+  // the worst and most reported, so Unlock all clothing carries its own plain warning, named, shown until the save is
+  // known to be past that mission. The bulk adds already leave its clothes out while it's pending (storyblock.py); this
+  // also covers "Include story items" on, an edit made on an older version, and a save whose story progress can't be
+  // read (sb.known false), where the leave-out can't apply. The way out (Completion, Experiments, Stuck story missions)
+  // and the dynamic story list live below in sbNote's info callout.
+  function sbBirdWarn(file) {
+    const sb = sbOf(file);
+    const bird = ((sb && sb.missions) || []).find(m => m.id === 'bird');
+    if (sb && sb.known && bird && bird.done) return '';   // the save is past Bird in the Hand: nothing to warn about
+    return `<div class="callout warn sb-bird" role="note">
+        <p>${esc('Chapter 5 “Bird in the Hand” (the wardrobe in Giorgio’s penthouse) can get stuck if you already own its clothes: the wardrobe there shows empty, so you can’t change clothes or leave the room.')}</p>
+        <p>${esc('Unlocking all clothing before that mission is the usual cause, above all with “Include story items” on. It is best to unlock everything after the story; if you are on or near that mission, hold off, or play it first.')}</p>
+        <p class="note">${esc('Already stuck there? Completion, Experiments, Stuck story missions takes its clothes out again and resets them, as the game had before the mission. Then play Bird in the Hand again from its start.')}</p>
+        <p class="note">${esc('Stuck in the game with no way to edit and send a save back? Players have escaped it in game: inside the locked room, switch between Jason and Lucia about 10 to 20 times until one glitches and starts following the other, take that character, walk sideways into the glass door to clip into the hallway, then walk into the closed elevator door to clip into the shaft and fall to fail the mission. Repeat the fall 2 to 3 times until the game offers Skip Checkpoint, then pick Skip Checkpoint to load past the wardrobe step in the mission outfit.')}</p></div>`;
+  }
   function sbNote(file) {
     const sb = sbOf(file);
-    if (sb && sb.known && !sbLeft(file).length) return sbShopNote(file, true);
+    const bird = sbBirdWarn(file);
+    if (sb && sb.known && !sbLeft(file).length) return bird + sbShopNote(file, true);
     const left = sbLeft(file);
-    return sbShopNote(file, true) + `<div class="callout info sb-note" role="note">${left.length ? `<p><span>${esc('Story missions not finished yet in this save:')}</span> <span data-no-i18n>${esc(left.map(m => m.title).join(', '))}</span></p>
+    return bird + sbShopNote(file, true) + `<div class="callout info sb-note" role="note">${left.length ? `<p><span>${esc('Story missions not finished yet in this save:')}</span> <span data-no-i18n>${esc(left.map(m => m.title).join(', '))}</span></p>
         <p>${esc('The bulk buttons leave out the clothes and guns these missions still give or sell, so a mission doesn’t get stuck on an item you already own. Pick one on its own if you want it now.')}</p>` : ''}
         <p>${esc('Adding everything can block story missions. It is best done after finishing the story.')}</p>
         <p class="note">${esc('Already stuck in a mission? Completion, Experiments, Stuck story missions takes its items out again.')}</p></div>`;
@@ -9210,7 +9578,7 @@
       ${wdLegend()}`;
   }
   // what the labels on the items mean, folded (1.53.0: it was always open under the list)
-  const wdLegend = () => wd3Fold('wd3-legend', 'What the labels mean', `<dl class="wd-legend">${Object.keys(WD_TAG).map(t => `<div><dt>${wdTag(t)}</dt><dd>${WD_LEGEND[t]}</dd></div>`).join('')}</dl>`);
+  const wdLegend = () => wd3Fold('wd3-legend', 'What the labels mean', `<p class="note">${esc(T('These labels say how sure Save Garage is that a piece shows in the game. A piece seen in a game-written save is safe. A piece only seen in edited saves, or in the game’s data but never in a save, can still show, but the game may drop it, and whether it shows can depend on your console. They are offered so you can try them, not as a promise, so keep a backup of your save.'))}</p><dl class="wd-legend">${Object.keys(WD_TAG).map(t => `<div><dt>${wdTag(t)}</dt><dd>${WD_LEGEND[t]}</dd></div>`).join('')}</dl>`);
   function wdToolsStage(s, who) {
     const fixes = [wdWornFix(s, who), wdSlotsPanel(s, who), wdRemoveShops(s, who), wdRemoveClothes(s, who), wdFixVariants(s), wdFixInventory(s, who)].filter(Boolean).join('');
     return wd3Intro('wrench', 'Add an item by its code, change hairstyles, and fix the shops and the wardrobe.', '', `<button type="button" class="link" data-act="wd-tattoos">Tattoos are under Clothing &amp; style</button>`) + `<div class="wd-tools-grid">
@@ -9218,6 +9586,7 @@
       <section class="group wd-tool-sec">${shBlock(s, true)}</section>
       <section class="group wd-tool-sec">${eqMain(s, who)}</section>
       <section class="group wd-tool-sec mc-sec">${mcBlock(s, who)}</section>
+      ${gtBlock(s)}
       ${fixes ? `<div class="wd-fixes-wrap">${fixes}</div>` : ''}</div>`;
   }
   // 1.53.0 redesign: the title and one sentence (the rest under How it works), Who (two big toggles), the five parts as
@@ -9235,15 +9604,16 @@
     if (!c || c.problem) return head + wd3Who(s, who) + `<div class="callout danger">${esc(ERR['save_' + (c?.problem || 'items_layout')] || ERR.save_items_layout)}</div>` + wdFixInventory(s, who);
     const gunsHere = [...wdGuns(s.file, who)].filter(g => (X.fits[g] || []).length).sort((a, b) => (X.byId.get(a)?.name || a).localeCompare(X.byId.get(b)?.name || b));
     if (!gunsHere.includes(W.gun)) W.gun = gunsHere[0] || null;
-    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'tools'].includes(W.sub) ? W.sub : 'clothing';
+    const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'tools'].includes(W.sub) ? W.sub : 'clothing';
     const stage = sub === 'weapons' ? wdWeaponsStage(s, gunsHere)
       : sub === 'outfits' ? `<div class="group wd-stage-card">${ofMain(s, who)}</div>`
       : sub === 'editor' ? `<div class="group wd-stage-card">${nw3Switch()}${nw3On() ? nw3Html() : oeMain(s, who)}</div>`
+      : sub === 'fursuit' ? fsStage()
       : sub === 'tools' ? wdToolsStage(s, who)
-      : sub === 'barber' ? `${clPromo(s, who, 'barber')}<div class="wd-barber">${wdBarberStage(s, who)}</div><div class="cl-stage">${wdCharLooksStage(s, who)}</div>`
+      : sub === 'barber' ? `${clPromo(s, who, 'barber')}<div class="wd-barber">${wdBarberStage(s, who)}</div><div class="wd-eyes">${wdEyesStage(s, who)}</div><div class="cl-stage">${wdCharLooksStage(s, who)}</div>`
       : wdClothingStage(s, gunsHere);
     return head + wdExpPanel() + `<h3 class="wd3-step-h wd3-what-h">What do you want to do?</h3>` + wdSubTabs(s, gunsHere, sub)
-      + (sub === 'editor' ? '' : wd3Who(s, who))
+      + (sub === 'fursuit' ? '' : sub === 'editor' ? '' : wd3Who(s, who))
       + `<div class="wd3-sum-warn" id="wd3-sum-warn" aria-live="polite">${wdSummary(s, true)}</div>`
       + `<div class="wd-stage" id="wd-stage" role="tabpanel" aria-labelledby="wd-tab-${sub}">${stage}</div>`
       + `<section class="wd3-foot" aria-labelledby="wd3-foot-h"><h3 class="wd3-step-h" id="wd3-foot-h">Space in this save</h3>
@@ -9554,14 +9924,67 @@
     })();
   }
 
-  // ---- the APPROXIMATE 3D body preview for the Body sliders section (GitHub #465; ui/body3d.js). A deliberately
-  // stylized figure built from three.js primitives (no GTA VI body mesh, nothing downloaded), scaled from the slider
-  // amounts: an honest rough guide, never the exact in-game body (the banner over it says so). Lazy, like the other
-  // on-page 3D views: three.js and the module load only when the preview is opened, and it is let go when the section
-  // leaves the page (b3dMount/b3dClose, called from the render's after-pass). Inside the Body sliders section only.
-  let B3_MOD = null;
-  const b3dModule = () => (B3_MOD ||= import('./body3d.js' + m3dVer()).catch(e => { B3_MOD = null; throw Object.assign(e, {code: 'module'}); }));
-  const B3 = {host: null, viewer: null, who: '', tok: 0, failed: '', loading: false};
+  // Body sliders (#465). The preview is optional and display-only. Its model,
+  // clothes and saved-shape comparison never enter the character or outfit edits.
+  let B3_MOD = null, B3_POSE = null;
+  const b3dModule = () => (B3_MOD ||= import('./body-preview.js' + m3dVer()).catch(e => { B3_MOD = null; throw Object.assign(e, {code: 'module'}); }));
+  const B3 = {host: null, viewer: null, who: '', want: null, key: '', quality: '', ctl: null, failed: '', loading: false, spin: false,
+    idle: {rig: null, clock: 0, prev: 0, drawn: 0, amp: 0, active: false, bound: null}};
+  // the preview plays the SAME idle animation the new Wardrobe shows (ui/wardrobe/viewer-idle.js, createIdle), over the
+  // same viewer3d.js Viewer the Wardrobe drives: the character stands in the game's relaxed idle pose (viewer-stances.js)
+  // and breathes / shifts a little while the sliders reshape the body on top (body3d.js bodyPose, setPose scales the
+  // bones; the idle only turns them, so the two compose). Lazy and best effort: if the idle/stances modules can't load,
+  // the preview falls back to the still posed body. Off (still, in the standing pose) with prefers-reduced-motion or on a
+  // software graphics driver, as the Wardrobe's idle is.
+  let B3_IDLE = null, B3_I = null, B3_ST = null, B3_HEELS = null, B3_THREE = null;
+  const b3dIdleModule = () => (B3_IDLE ||= Promise.all([
+    import('./wardrobe/viewer-idle.js' + m3dVer()), import('./wardrobe/viewer-stances.js' + m3dVer()), import('three')])
+    .then(([I, St, THREE]) => { B3_I = I; B3_ST = St.STANCES; B3_HEELS = St.HEELS; B3_THREE = THREE; return true; })
+    .catch(() => { B3_IDLE = null; return false; }));
+  const b3dIdleOk = () => !!B3_I && !!B3.viewer?.base && !B3.viewer.software && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function b3dStance(who, heels) {                                     // the game's relaxed standing pose, as the Wardrobe shows it
+    if (!B3.viewer?.base) return;
+    if (heels && B3_ST?.[who]?.heels) B3.viewer.setStance(B3_ST[who].heels, false);
+    else B3.viewer.setStance(B3_ST?.[who]?.idle || null, false);
+  }
+  function b3dIdleBind() {                                      // the idle rig over the body as it stands now (after setStance)
+    const v = B3.viewer, I = B3_I;
+    if (!v?.base || !I) return;
+    B3.idle.rig ||= I.createIdle(B3_THREE);
+    B3.idle.rig.forget();
+    const grafted = [];
+    for (const sl of v.slots.values()) for (const b of sl.root.userData.sgGrafted || []) grafted.push(b);
+    B3.idle.rig.bind(v.base, {grafted});
+    B3.idle.bound = v.base;
+  }
+  function b3dIdleStop() {                                      // drop the rig and settle the amount (a dispose or a reload)
+    B3.idle.rig?.forget();
+    Object.assign(B3.idle, {rig: null, clock: 0, prev: 0, drawn: 0, amp: 0, active: false, bound: null});
+  }
+  // one animation frame (viewer3d onTick, onDemand): ease the idle in or out, advance its clock and turn the bones over the
+  // standing pose. Returns whether it wants the next frame, so the view keeps drawing only while the idle is moving.
+  function b3dTick(now) {
+    const idle = B3.idle, v = B3.viewer, I = B3_I;
+    if (!v?.renderer || !I) return false;
+    const dt = idle.prev ? Math.min(I.IDLE.maxStepMs, Math.max(0, now - idle.prev)) : 0;
+    idle.prev = now;
+    const want = b3dIdleOk() && !!B3.key && !B3.loading;
+    idle.amp = want ? Math.min(1, idle.amp + dt / I.IDLE.inMs) : Math.max(0, idle.amp - dt / I.IDLE.outMs);
+    if (!want && idle.amp <= 0) {                               // settled: put the standing pose back and stop
+      if (idle.rig?.posed) { idle.rig.neutral(); v.dirty = true; }
+      idle.active = false; idle.drawn = 0;
+      return false;
+    }
+    idle.clock += dt / 1000;
+    const fps = v.software ? I.IDLE.fps.slow : v.quality === 'simple' ? I.IDLE.fps.phone : I.IDLE.fps.desktop;
+    if (idle.drawn && now - idle.drawn < 1000 / fps - 2) return true;   // a gentle frame rate: not every frame
+    idle.drawn = now;
+    if (!idle.rig || idle.bound !== v.base) b3dIdleBind();
+    if (!idle.rig) { idle.active = false; return false; }
+    idle.rig.apply(idle.clock, I.ease(idle.amp));
+    v.dirty = true; idle.active = true;
+    return true;
+  }
   const B3D_KEYS = 'Arrow keys turn the figure, plus and minus zoom, and 0 resets the view.';
   // the amounts the sliders show now (the save's own and any staged pick), read straight from the rendered sliders so
   // the figure matches what the player sees, live while a slider is dragged. A slider the game doesn't name, or one left
@@ -9570,9 +9993,110 @@
     const s = slotOf(S.slot), R = s && S.items[s.file]?.charLooks, SL = R?.sliders || [], out = {};
     for (const el of $$(`input[data-cl-slider][data-who="${CSS.escape(who)}"]`, main)) {
       const x = SL.find(y => y.id === el.dataset.clSlider), o = x?.opts[+el.value];
+      // Some axes start above zero. Their first notch is not the untouched shape.
+      if (el.dataset.b3dUnset !== undefined) continue;
       if (x && o && typeof o[0] === 'number') out[x.name] = o[0];
     }
     return out;
+  }
+  // the model the Wardrobe 3D view loads for this character's current state (w3dApply's own choice): the game outfit
+  // the character is wearing now (outfits.py 'worn'), when the assets carry its whole baked look (w3dLook, HD only). So
+  // a character wearing a look / NPC swap the assets know gets that look's own body sculpted, matching the Wardrobe
+  // preview. Otherwise b3dChoices offers separate clothing pieces on the selected model.
+  function b3dLook(who) {
+    const f = slotOf(S.slot)?.file, oc = f ? ofChar(f, who) : null;
+    const id = oc && !oc.problem ? (oc.outfits || []).find(o => o.worn)?.gameOutfit || '' : '';
+    return w3dLook(who, id) ? id : '';
+  }
+  // Comparison choices live only in the open preview. A new slot, character or
+  // staged look follows the save again. Never write these choices into a draft.
+  const B3_REGIONS = ['All', 'Chest', 'Belly', 'Hips', 'Legs', 'Arms', 'Back', 'Neck'];
+  function b3dRegion(name) {
+    const [group, part] = name.split(': ');
+    if (['Breasts', 'Chest'].includes(group) || part === 'chest') return 'Chest';
+    if (['Hip', 'Butt'].includes(group) || ['hip', 'butt'].includes(part)) return 'Hips';
+    if (group === 'Thigh' || ['calf', 'thigh'].includes(part)) return 'Legs';
+    if (group === 'Belly' || ['belly', 'obliques'].includes(part)) return 'Belly';
+    return part === 'neck' ? 'Neck' : part === 'back' ? 'Back' : 'Arms';
+  }
+  function b3dChoices(who, ph) {
+    const s = slotOf(S.slot), file = s.file, R = S.items[file].charLooks, d = draftOf(file);
+    const pick = clEdit(d.charLooks)[who], now = clNowOf(s, R, who) || R.characters[who];
+    const active = pick?.restore ? 'own' : pick?.preset || (d.mmChar?.model?.id ? '#' + d.mmChar.model.id : now.now || 'own');
+    const source = JSON.stringify([file, who, active]);
+    if (B3.choice?.source !== source) B3.choice = {source, model: '', fit: '', region: 'All', before: false, dots: false};
+    const choice = B3.choice, model = choice.model || active;
+    const presets = (R.presets?.[who] || []).filter(p => p.id !== 'own');
+    const label = id => id === 'own' ? whoName(who) : presets.find(p => p.id === id)?.name || id;
+    const fits = who === 'lucia' ? [
+      ['fit', 'Slim Fit Tank + Training Leggings + Sneakers', ['62d2e13b', '7d8094c9', '0383bb78']],
+      ['dress', 'Scoop Neck Side Slit Dress (Black)', ['0e758813']],
+      ['sports', 'Sports Bodysuit', ['f6b9ab99']]
+    ] : [
+      ['fit', 'Fitted Tank + Sports Shorts', ['dea658c2', '711ebc42']],
+      ['casual', 'Muscle Tank + Classic Joggers', ['088192ed', '239be3cc']],
+      ['sport', 'Eris Sports Tank + Sports Shorts', ['b5eedcd7', '711ebc42']]
+    ];
+    const c = oeChar(file, who);
+    if (c && !c.problem) {
+      const current = d.npcDress?.[who]?.kits?.map(k => k[0]) || c.current?.kits?.map(k => k.id);
+      if (current?.length) fits.push(['current', T('Wearing now'), current]);
+      c.slots.forEach((slot, i) => {
+        const {t, name} = oeSlotLabel(c, slot, file, who);
+        if (t?.kits?.length) fits.push(['slot-' + slot.slot, T('Outfit') + ' ' + (i + 1) + (name && name !== 'Outfit' ? ' · ' + name : ''), t.kits.map(k => k[0])]);
+      });
+    }
+    const worn = model === 'own' && b3dLook(who);
+    if (worn) fits.unshift(['baked', T('Wearing now') + ' · HD', []]);
+    const fit = fits.find(x => x[0] === choice.fit) || fits[0];
+    if (choice.fit && choice.fit !== fit[0]) choice.fit = fit[0];
+    const menu = (key, list, value) => {
+      const el = ph.querySelector('[data-b3d-' + key + ']');
+      el.replaceChildren(...list.map(([id, text]) => new Option(text, id)));
+      el.value = value;
+      el.onchange = () => { choice[key] = el.value; b3dChoices(who, ph); b3dSync(who); };
+    };
+    menu('model', [['', T('NPC swap') + ' · ' + label(active)], ['own', whoName(who)], ...presets.map(p => [p.id, p.name])], choice.model);
+    menu('fit', fits, fit[0]);
+    B3.selection = {model, label: label(model), ids: fit[2], look: fit[0] === 'baked' ? worn : ''};
+    B3.saved = {};
+    for (const x of R.sliders) {
+      const opt = x.opts.find(o => o[1] === now.shape?.[x.id]);
+      if (opt) B3.saved[x.name] = opt[0];
+    }
+    b3dFilter(ph, R);
+    if (!OE.data[file]) oeLoad(file);
+  }
+  function b3dFilter(ph, R) {
+    const grid = ph.closest('.bs-grid'), {region, before, dots} = B3.choice;
+    const list = grid && grid.querySelector('.cl-sl-list');   // null when the sliders section is collapsed (Experimental off, no staged edit)
+    if (list) {
+      const parts = new Map(R.sliders.map(x => [x.id, b3dRegion(x.name)]));
+      let heading;
+      for (const row of list.children) {
+        if (row.classList.contains('cl-sl-g')) { heading = row; heading.hidden = true; continue; }
+        row.hidden = region !== 'All' && parts.get(row.querySelector('input').dataset.clSlider) !== region;
+        if (!row.hidden && heading) heading.hidden = false;
+      }
+    }
+    for (const b of grid.querySelectorAll('[data-b3d-region]')) b.setAttribute('aria-pressed', String(b.dataset.b3dRegion === region));
+    for (const [key, on] of Object.entries({before, dots})) ph.querySelector('[data-act="bs-' + key + '"]').setAttribute('aria-pressed', String(on));
+    ph.querySelector('.b3d-dots').hidden = !dots || !B3.key;
+    B3.viewer?.render();
+  }
+  function b3dMarkers() {
+    if (!B3.choice?.dots || !B3.viewer?.base || !B3_THREE) return;
+    const v = B3.viewer, p = new B3_THREE.Vector3();
+    for (const b of B3.host.closest('[data-b3d-host]')?.querySelectorAll('[data-bone]') || []) {
+      const bone = v.base.bones.get('SKEL_' + b.dataset.bone);
+      if (!bone) { b.hidden = true; continue; }
+      bone.getWorldPosition(p);
+      if (b.dataset.b3dRegion === 'Chest') p.y += .105;
+      p.project(v.camera);
+      b.hidden = Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1;
+      b.style.left = (1 + p.x) * 50 + '%';
+      b.style.top = (1 - p.y) * 50 + '%';
+    }
   }
   function b3dMount() {
     const ph = main.querySelector('[data-b3d-host]');
@@ -9599,68 +10123,151 @@
     const slot = ph.querySelector('.b3d-slot');
     if (B3.host.parentNode !== slot) slot.append(B3.host);
     B3.host.setAttribute('aria-label', `${T('Approximate preview')}: ${whoName(who)}`);
+    b3dChoices(who, ph);
     b3dSync(who);
   }
   function b3dClose() {
+    B3.choice = B3.selection = B3.saved = B3_POSE = null;
+    B3.ctl?.abort();
     B3.viewer?.dispose();
+    b3dIdleStop();
     B3.host?.remove();
-    Object.assign(B3, {host: null, viewer: null, who: '', failed: '', loading: false});
+    Object.assign(B3, {host: null, viewer: null, who: '', want: null, key: '', quality: '', ctl: null, failed: '', loading: false, spin: false});
   }
-  // the view's WebGL context lost (out of graphics memory): Simple from now on, and the figure again on it (once)
+  // the view's WebGL context lost (out of graphics memory): Simple from now on, and the body again on it (once); on
+  // Simple already it says so and waits for the open button or a quality pick (m3dLost, as the other 3D views do)
   function b3dLost(q) {
     const L = m3dLost(q || B3.viewer?.quality);
+    if (B3.choice) B3.choice.plus = false;
+    B3.ctl?.abort(); B3.ctl = null;
     B3.viewer?.dispose();
-    Object.assign(B3, {viewer: null, who: '', failed: L.again ? '' : 'lost'});
+    b3dIdleStop();
+    Object.assign(B3, {viewer: null, who: '', key: '', quality: '', loading: false, failed: L.again ? '' : 'lost'});
     if (L.again) { S.mainKey = ''; renderMain(); } else b3dMarks();
   }
   function b3dMarks() {
-    const msg = main.querySelector('.b3d-msg');
-    B3.host?.closest('[data-b3d-host]')?.querySelectorAll('[data-act="bs-3d-do"], [data-act="bs-3d-spin"]').forEach(btn => { btn.disabled = !B3.viewer; });
+    const host = B3.host?.closest('[data-b3d-host]'), msg = main.querySelector('.b3d-msg');
+    host?.querySelectorAll('[data-act="bs-3d-do"], [data-act="bs-3d-spin"], [data-act="bs-dots"], [data-act="bs-before"]').forEach(btn => { btn.disabled = !B3.key || !B3.viewer?.renderer; });
+    const dots = host?.querySelector('.b3d-dots');
+    if (dots) dots.hidden = !B3.key || !B3.choice?.dots;
+    const spinBtn = host?.querySelector('[data-act="bs-3d-spin"]');
+    if (spinBtn) spinBtn.setAttribute('aria-pressed', String(!!B3.spin));
     if (!msg) return;
-    msg.classList.toggle('is-err', !!B3.failed);
+    msg.classList.toggle('is-err', !!(B3.failed && B3.failed !== 'none'));
     msg.textContent = B3.failed ? T(M3D_ERR[B3.failed] || M3D_ERR.offline) : B3.loading ? T('Loading the 3D model…') : '';
   }
-  // the module and the viewer made on first open, then the figure set and morphed; a later change swaps the figure
-  // (Lucia/Jason) or re-reads the amounts. No network, no abort chain: the morph is synchronous once the viewer exists
-  async function b3dSync(who) {
+  // the viewer made on first open (viewer3d, the Wardrobe's engine), the character's real base body loaded, then the
+  // sliders shaped onto it with setPose. A later change re-shapes it live, or swaps the body (Lucia/Jason) or the
+  // quality with one load at a time (m3dGuard keeps the unsaved edits and marks the load, as the other 3D views do).
+  function b3dSync(who) {
     if (!B3.host) return;
-    if (B3.viewer) {
-      if (B3.who !== who) { B3.viewer.setFigure(who); B3.who = who; }
-      B3.viewer.setQuality(m3dQuality());
-      B3.viewer.setRegions(b3dRegions(who));
+    if (B3.failed === 'lost') { b3dMarks(); return; }        // out of memory on Simple: waits for the open button or a pick
+    if (!S.models3d) m3dLoad();
+    const q = B3.choice.plus ? 'hd' : m3dQuality(), C = w3dChar(who);
+    if (!C) {                                                // the real body isn't here: models still coming, offline, or none
+      const M = S.models3d;
+      B3.loading = !!(M?.loading || !M);
+      B3.failed = B3.loading ? '' : M?.failed ? 'offline' : 'none';
+      b3dMarks();
       return;
     }
-    if (B3.loading || B3.failed) return;
-    B3.loading = true; b3dMarks();
-    const tok = ++B3.tok;
-    try {
-      const mod = await b3dModule();
-      if (tok !== B3.tok || !B3.host) return;
-      const canvas = B3.host.querySelector('.b3d-canvas');
-      B3.viewer = new mod.BodyPreview(canvas, {quality: m3dQuality()});
-      B3.who = who;
-      B3.viewer.setFigure(who);
-      B3.viewer.setRegions(b3dRegions(who));
-      B3.failed = '';
-    } catch (e) {
-      B3.failed = e?.code === 'module' ? 'module' : 'webgl';   // the module couldn't load, or WebGL isn't available
-    } finally {
-      B3.loading = false; b3dMarks();
-    }
+    const {model, ids, look, label} = B3.selection;
+    const plus = q === 'hd' && !!S.models3d?.manifest?.hdplus && (B3.choice.plus ?? m3dHdPlus());
+    const detail = B3.host.closest('[data-b3d-host]').querySelector('[data-act="bs-detail"]');
+    detail.hidden = !S.models3d?.manifest?.hdplus;
+    detail.setAttribute('aria-pressed', String(plus));
+    const key = JSON.stringify([who, q, look, model, ids, plus]);
+    B3.host.setAttribute('aria-label', T('Approximate preview') + ' · ' + label);
+    if (B3.key === key && B3.viewer?.renderer) { b3dLive(who); b3dMarks(); return; }
+    if (B3.loading && B3.ctl && B3.want === key) return;
+    B3.ctl?.abort();
+    const ctl = B3.ctl = new AbortController(), {signal} = ctl;
+    B3.want = key; B3.key = ''; B3.loading = true; B3.failed = '';
+    B3.host.style.visibility = 'hidden';
+    b3dIdleStop();
+    b3dMarks();
+    (async () => {
+      const done = await m3dGuard('body', q);
+      try {
+        const [mod, preview] = await Promise.all([m3dModule(), b3dModule(), b3dIdleModule()]);
+        signal.throwIfAborted();
+        if (!B3.viewer?.renderer || B3.quality !== q) {
+          B3.viewer?.dispose();
+          class BodyViewer extends mod.Viewer {
+            mmRatio() {
+              // Supersample small HD panels on standard-density displays.
+              return this.quality === 'hd' && !this.software ? Math.max(1.5, super.mmRatio()) : super.mmRatio();
+            }
+          }
+          B3.viewer = new BodyViewer(B3.host.querySelector('.b3d-canvas'), {quality: q, backdrop: null, view: [0.22, 0.04, 1],
+            hair: () => false, onChange: b3dMarkers, onDemand: true, onTick: b3dTick});
+          B3.quality = q;
+          B3.viewer.setSpin(B3.spin);
+        }
+        const v = B3.viewer;
+        const pieces = ids.map(id => w3dItem(who, id)).filter(g => g && !g.body && !g.hair &&
+          ['top', 'bottom', 'full', 'outer', 'feet', 'gloves', 'neck', 'bracelet', 'watch', 'accessory'].includes(g.slot));
+        const fitted = await preview.dress(v, C, {who, model, pieces, assets: S.models3d.assets, baked: w3dLook(who, look),
+          tier: t => (plus && (t?.hdp || t?.hd)) || m3dTier(t), signal, disposeTree: mod.disposeTree});
+        signal.throwIfAborted();
+        B3.who = who; B3.key = key;
+        B3_POSE = preview.bindControls(v, C, signal, () => b3dLive(who), mod.disposeTree);
+        const heels = [...(B3_HEELS?.mid || []), ...(B3_HEELS?.high || [])];
+        b3dStance(who, fitted || pieces.some(g => g.slot === 'feet' && heels.includes(g.drawable)));
+        b3dLive(who);
+        preview.frameBody(v);
+        v.preset(B3.choice.camera || 'front');
+        B3.host.style.visibility = '';
+        m3dDrawn(done);
+      } catch (e) {
+        done();
+        if (!signal.aborted && !B3.viewer?.lost) B3.failed = M3D_ERR[e?.code] ? e.code : 'offline';
+      } finally {
+        if (B3.ctl === ctl) { B3.loading = false; b3dMarks(); }
+      }
+    })();
   }
-  // the figure follows a slider while it is dragged (the input handler), without a full redraw
-  function b3dLive(who) { if (B3.viewer && ['lucia', 'jason'].includes(who)) B3.viewer.setRegions(b3dRegions(who)); }
+  function b3dInput(el) {
+    delete el.dataset.b3dUnset;
+    if (B3.choice?.before) {
+      B3.choice.before = false;
+      main.querySelector('[data-act="bs-before"]')?.setAttribute('aria-pressed', 'false');
+    }
+    b3dLive(el.dataset.who);
+  }
+  function b3dLive(who) {
+    if (!B3.key || !B3.viewer?.base || B3.who !== who) return;
+    B3.viewer.setPose(B3_POSE(B3.choice.before ? B3.saved : b3dRegions(who)));
+    b3dIdleBind();
+  }
   // the preview's buttons: open or close it, the view controls (turn, zoom, reset) and the turntable
   function onBody3d(a, b) {
     const who = ['lucia', 'jason'].includes(b.dataset.who) ? b.dataset.who : S.wd.who === 'jason' ? 'jason' : 'lucia';
     if (a === 'bs-3d') { S.wd.body3d = !S.wd.body3d; if (!S.wd.body3d) b3dClose(); wdRender(true); $('[data-act="bs-3d"]')?.focus({preventScroll: true}); return; }
+    if (!B3.choice) return;
+    if (a === 'bs-detail') {
+      B3.choice.plus = b.getAttribute('aria-pressed') !== 'true';
+      b3dSync(who);
+      return;
+    }
+    if (a === 'bs-region' || a === 'bs-before' || a === 'bs-dots') {
+      if (a === 'bs-region') B3.choice.region = b.dataset.b3dRegion;
+      else if (a === 'bs-before') B3.choice.before = !B3.choice.before;
+      else B3.choice.dots = !B3.choice.dots;
+      b3dFilter(main.querySelector('[data-b3d-host]'), S.items[slotOf(S.slot).file].charLooks);
+      if (a === 'bs-before') b3dLive(who);
+      return;
+    }
     const v = B3.viewer;
-    if (!v) return;
-    if (a === 'bs-3d-spin') { v.setSpin(!v.spin); b.setAttribute('aria-pressed', String(!!v.spin)); return; }
+    if (!v?.renderer) return;
+    if (a === 'bs-3d-spin') { B3.spin = !B3.spin; v.setSpin(B3.spin); b.setAttribute('aria-pressed', String(B3.spin)); return; }
     if (a === 'bs-3d-do') {
       const d = b.dataset.do;
       if (d === 'left') v.rotate(-0.3); else if (d === 'right') v.rotate(0.3);
-      else if (d === 'in') v.zoom(0.85); else if (d === 'out') v.zoom(1 / 0.85); else if (d === 'reset') v.reset();
+      else if (d === 'in') v.zoom(0.85); else if (d === 'out') v.zoom(1 / 0.85); else if (['front', 'leftSide', 'back', 'torso', 'legs', 'feet', 'face', 'reset'].includes(d)) {
+        B3.choice.camera = d === 'leftSide' ? 'left' : d;
+        v.preset(B3.choice.camera);
+      }
     }
   }
 
@@ -9791,6 +10398,20 @@
           ? (v.count || st ? 'Leave the weapon variants as they are' : 'Leave the garments as they are')
           : v.count ? `Make added weapon variants equippable (${nf.format(v.count)})` : st ? `Fix weapon variants taken out of guns (${nf.format(st)})` : `Show owned garments in the wardrobe (${nf.format(g)})`}</button></div>
         ${vNote ? `<p class="note">${vNote}</p>` : ''}${sNote ? `<p class="note">${sNote}</p>` : ''}${gNote ? `<p class="note">${gNote}</p>` : ''}</div>`;
+  }
+  const GT_NAMES = {snapgun: 'Snap Gun', keycloner: 'Key Cloner'};
+  function gtBlock(s) {
+    const g = S.items[s.file]?.giveTools, picked = draftOf(s.file).giveTools || [];
+    if (!g || g.problem || !g.tools?.length || (!wdExp() && !picked.length)) return '';
+    const who = t => t.lucia && t.jason ? 'Lucia and Jason have it' : t.lucia ? 'Only Lucia has it' : t.jason ? 'Only Jason has it' : 'Not given yet';
+    const rows = g.tools.map(t => {
+      const on = picked.includes(t.id);
+      return `<div class="row"><button class="btn${on ? ' quiet' : ''}" data-act="wd-give-tool" data-tool="${esc(t.id)}" aria-pressed="${on}"${!t.canGive && !on ? ' disabled' : ''}>${ic(on ? 'restore' : 'check')}${esc(on ? `Don’t give the ${GT_NAMES[t.id] || t.name}` : `Give the ${GT_NAMES[t.id] || t.name}`)}</button>
+        <span class="note">${esc(who(t))}</span></div>`;
+    }).join('');
+    return `<section class="group wd-tool-sec wd-givetools"><h3>${ic('wrench')}${esc('Give tools early')} ${riskTag('experimental')}</h3>
+      <p class="note">${esc('Gives a tool to Lucia and Jason before the story hands it over, the way the game records it: the item, its award, its unlock and the “acquired” stat. On an Xbox Series X both worked straight away. The story still plays where it hands them over, without the Snap Gun’s hand-over cutscene or the Key Cloner’s phone install, and nothing is given twice. Keep a backup of this save.')}</p>
+      ${rows}</section>`;
   }
   // ---- Story hairstyles (Lucia) (engine/storyhair.py): one of Lucia's hairstyles from the story, which no barber sells,
   // given by swapping the hair kit in each of her looks in the save (her inventory and saved outfits stay as they are).
@@ -10366,6 +10987,57 @@
     $(`[data-bb="${CSS.escape(kind)}"][data-bb-who="${CSS.escape(who)}"][data-bb-id="${CSS.escape(id || '')}"]`)?.focus({preventScroll: true});
   }
 
+  // ---- Eye colour (engine/eyecolour.py, 1.66.0, experimental): each character's worn eye kit swapped to one of a short
+  // curated list of eye-colour kits the engine can build the render cache for offline (eyecolour.EYE_COLOURS). What each
+  // character wears now and the colours on offer come with GET /api/items (eyeColour); the pick is d.eyeColour =
+  // {who: {kit: hash}}, no key while none is picked, and it rides out as {experimental: true, who: {kit}} (draftList).
+  // Not console tested in Save Garage yet, so picking needs the Wardrobe's Experimental options on (wdExp), like the Barber.
+  function eyeEdit(x) {
+    return Object.fromEntries(Object.entries(x || {}).filter(([w, v]) => (w === 'lucia' || w === 'jason')
+      && v && typeof v === 'object' && typeof v.kit === 'string' && /^[0-9a-f]{8}$/.test(v.kit)).map(([w, v]) => [w, {kit: v.kit}]));
+  }
+  function eyeCount(x) { return Object.keys(eyeEdit(x)).length; }
+  function eyeStaged(file, who) { return eyeEdit(draftOf(file).eyeColour)[who] ? 1 : 0; }
+  function eyeReview(x, file) {
+    const R = S.items[file]?.eyeColour;
+    return Object.entries(eyeEdit(x)).map(([w, v]) => {
+      const c = R?.[w], cur = (c?.offer || []).find(o => o.hash === c?.current), pick = (c?.offer || []).find(o => o.hash === v.kit);
+      return {label: w === 'lucia' ? 'Eye colour (Lucia)' : 'Eye colour (Jason)', value: cur?.label || '', newValue: pick?.label || v.kit};
+    });
+  }
+  function eyeSection(s, who, R, c, on) {
+    const d = draftOf(s.file), pick = d.eyeColour?.[who]?.kit || '';
+    const radio = (kit, checked, label, noI18n) => `<label class="bb-col${checked ? ' on' : ''}"><input type="radio" class="sg-radio" name="eye-${who}" data-eye-who="${who}" data-eye-kit="${esc(kit)}" ${checked ? 'checked' : ''} ${on ? '' : 'disabled'}><span class="bb-col-nm"${noI18n ? ' data-no-i18n' : ''}>${esc(label)}</span></label>`;
+    const now = c.currentLabel ? `<p class="bb-now"><span>Now:</span> <b data-no-i18n>${esc(c.currentLabel)}</b></p>` : `<p class="bb-now note">${esc('None in the looks now.')}</p>`;
+    const keep = `<li>${radio('', !pick, T('Keep as it is'))}</li>`;
+    const opts = (c.offer || []).map(o => `<li>${radio(o.hash, pick === o.hash, o.label, true)}${o.hash === c.current ? `<span class="sub">${esc('Has it now')}</span>` : ''}</li>`).join('');
+    return `<section class="group bb-sec" aria-labelledby="eye-h-${who}"><div class="section-head"><h3 id="eye-h-${who}">${esc('Eye colour')}</h3></div>${now}
+      <ul class="bb-cols eye-cols">${keep}${opts}</ul></section>`;
+  }
+  function wdEyesStage(s, who) {
+    const R = S.items[s.file]?.eyeColour, c = R?.[who];
+    const intro = wd3Intro('user', 'Change the eye colour each character wears. A short list is offered: each character’s own eyes, so a colour can always be put back, and the blue the community confirmed on a PS5 for Lucia.');
+    if (!R || !c) return intro + `<div class="callout">${esc('The eye colour can’t be read in this save.')}</div>`;
+    const d = draftOf(s.file), on = wdExp() || !!eyeCount(d.eyeColour);
+    const head = `<div class="bb-head">${riskTag('experimental')}${on ? '' : `<p class="note">${esc(WD_EXP_GO)}</p>`}</div>`;
+    if (!c.on) return intro + head + `<p class="note">${esc('No eye colour to change on this character in this save.')}</p>`;
+    return intro + head + eyeSection(s, who, R, c, on)
+      + `<p class="note">${esc('Eye colour is experimental and not tested on a console in Save Garage yet, so it may not show in the game. Keep a backup of your save.')}</p>`;
+  }
+  function onEyes(el) {
+    const s = slotOf(S.slot);
+    if (!s) return;
+    const d = draftOf(s.file), who = el.dataset.eyeWho, kit = el.dataset.eyeKit;
+    if (who !== 'lucia' && who !== 'jason') return;
+    if (kit) (d.eyeColour ||= {})[who] = {kit};
+    else if (d.eyeColour?.[who]) {
+      delete d.eyeColour[who];
+      if (!eyeCount(d.eyeColour)) delete d.eyeColour;
+    }
+    wdRender(true);
+    $(`[data-eye-who="${CSS.escape(who)}"][data-eye-kit="${CSS.escape(kit || '')}"]`)?.focus({preventScroll: true});
+  }
+
   // ---- EXPCODES' FORK: CHARACTER GLITCHES (engine/mmchar.py), ported in 1.57.0 from expcodes' fork (github.com/expcodes/save-garage, GPL-3.0) with permission of the licence; credited in CREDITS.md and in
   // MC_MINE. Any look kit on Lucia or Jason (the other one's tattoos and clothes, other characters' hair, NPC-only hair,
   // colours and tattoos the story doesn't sell; 1.61.0, GitHub #408: a hairstyle added replaces the one worn, mmchar.py ONE
@@ -10657,7 +11329,20 @@
         for (const w of ['lucia', 'jason']) if (Array.isArray(g?.[w])) R.presets[w] = [...(R.presets[w] || []).filter(p => !p.gen), ...g[w]];
       } catch { CL_MORE = null; }
     }
+    clMergeCustom(R);
     return r;
+  }
+  // 1.65.0 (kerosene-165): "Add a character (Kerosene)" (engine charlooksadd.py). Characters the player pastes this
+  // editing session, mirrored from the server's session store (POST /api/charlooks/custom returns the whole list).
+  // Kept in this browser for the session only; never saved. clMergeCustom puts them at the FRONT of each character's
+  // looks (above the catalogue), replacing any stale copy, so the existing list, search and apply paths pick them up.
+  const CL_ADDED = {lucia: [], jason: []};
+  function clMergeCustom(R) {
+    if (!R || !R.presets) return;
+    for (const w of ['lucia', 'jason']) {
+      const base = (R.presets[w] || []).filter(p => !p.custom);
+      R.presets[w] = [...(CL_ADDED[w] || []).map(p => ({...p, custom: true})), ...base];
+    }
   }
   // 'outfit' (1.57.0, mandysave/wardrobeux): a look confirmed by working saves (Mandy, Vicki; charlooks.py CW) can also
   // put her clothes into the outfit she wears; the engine takes that part for those looks only (clPartsFor)
@@ -10716,6 +11401,10 @@
   const CL_STEP_AGAIN = 'Still look like Jason or Lucia, or have the old hair? Load that same save once more. The game sometimes builds the old look on the first load. Nothing in the save changes between loads.';
   const CL_STEP_KEEP = 'Then make a manual save in the game as the new look, and load that save from now on.';
   const CL_STEP_WRONG = 'If anything still looks wrong, put the own look back.';
+  // the honest expectation for a face or NPC swap on console: the look is written to the save, but the game may show it
+  // only after a reload, and it can go back to the default after a story mission or the next game launch. The console
+  // rewrites the character on its own save and load, which a save edit cannot force.
+  const CL_REVERT_NOTE = 'The look is saved, but on console the game may only show it after you reload the save, and it can go back to the default after a story mission or the next time you start the game. That is the game rewriting the character on its own, which a save edit can’t force. Keep a backup of your save.';
   // 1.61.0 (GitHub #400: Lucia's piercings on Vicki, back after every restart): another character's face takes the
   // shop's face piercings out of the look records, as the working saves hold none (charlooks.py THE PLAYER'S SHOP PIERCINGS)
   const CL_PIERCE_OFF = 'Face piercings bought at the shop come off with another character’s face, as in the saves that work on PS5 and Xbox. Putting the own look back returns them.';
@@ -10779,6 +11468,7 @@
   // look or custom hash ('hashes'): the engine then takes them out, and an exact "Put back" checks the copy without
   // them. Kept from when one is picked; one picked and taken off again before it was saved leaves its entry
   const ahHex = v => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v) && v !== '00000000';
+  const AH_BASE = '44e21c90';                  // Boyley1996 (local change): a kit's base state
   const AH_PARTS = ['head', 'hair', 'haircolour', 'brows', 'beard', 'overlay', 'skin', 'tattoo', 'piece'];
   const ahHashOk = x => (Array.isArray(x) ? x : []).filter(h => Array.isArray(h) && (h.length === 2 || (h.length === 3 && h[1] === 'piece' && ahHex(h[2])))
     && ahHex(h[0]) && AH_PARTS.includes(h[1])).slice(0, 64).map(h => [...h]);
@@ -10808,6 +11498,10 @@
   const clRowOk = r => !!r && typeof r === 'object' && ['pos', 'at', 'n', 'items'].every(k => Number.isInteger(r[k]) && r[k] >= 0)
     && Array.isArray(r.row) && r.row.length > 0 && r.row.length < 64 && r.row.every(clTok) && clTok(r.entry) && clHex(r.item)
     && typeof r.guid === 'string' && /^-?\d{1,20}$/.test(r.guid);
+  function clMandyOption(who, pick, parts) {
+    return who === 'lucia' && pick?.preset === 'mandy' && parts.includes('face')
+      && pick.omitMandyDecals === true ? {omitMandyDecals: true} : {};
+  }
   function clEdit(x) {
     const out = {};
     for (const who of ['lucia', 'jason']) {
@@ -10826,12 +11520,14 @@
         if (Object.keys(recs).length) out[who] = {restore: {records: recs, ...size, ...worn, ...barber, ...whole, ...anyway, ...hashes}};
       } else if (typeof v.preset === 'string' && v.preset) {
         const parts = CL_PARTS.filter(p => (Array.isArray(v.parts) ? v.parts : CL_PARTS).includes(p));
-        if (parts.length) out[who] = {preset: v.preset, parts, ...(v.ownSkin === true ? {ownSkin: true} : {}), ...(v.addPieces === true ? {addPieces: true} : {})};   // 1.60.0 (npcskin)
+        if (parts.length) out[who] = {preset: v.preset, parts, ...clMandyOption(who, v, parts), ...(v.ownSkin === true ? {ownSkin: true} : {}), ...(v.addPieces === true ? {addPieces: true} : {}), ...(v.redraw === true ? {redraw: true} : {})};   // 1.60.0 (npcskin); vickiredraw2-164: redraw
       }
       // BODY SLIDERS (from expcodes' fork, PR #332): {layer: kit, or '' to take that control's kit out}, with a look or
       // alone; alone, with the kept copy's file length (size) when it only takes kits out: the file comes back byte for byte
       const shape = v.shape && typeof v.shape === 'object' && !v.restore ? Object.fromEntries(Object.entries(v.shape).filter(([k, x]) => clHex(k) && (x === '' || clHex(x)))) : null;
       if (shape && Object.keys(shape).length) out[who] = {...(out[who] || {}), shape, ...(!out[who] && Number.isInteger(v.size) && v.size > 0 ? {size: v.size} : {})};
+      // BODY SLIDERS reset (resetsliders-164): the body back to the character's default, alone (no look, no pick)
+      if (v.resetShape === true && !out[who]) out[who] = {resetShape: true};
       // 1.62.0 (anyhash-162): custom hashes (engine charlookshash.py), with a look or sliders or alone, never with a
       // put-back; 'hashes': the ones written before, with a look or custom hashes
       const cu = ahList(v.custom);
@@ -10843,7 +11539,7 @@
   }
   // a pick's custom hashes, checked as the engine takes them: {part, hash: 8 hex digits, slot (a piece), anyway}
   const ahList = x => (Array.isArray(x) ? x : []).filter(e => e && typeof e === 'object' && AH_PARTS.includes(e.part) && ahHex(e.hash))
-    .slice(0, 32).map(e => ({part: e.part, hash: e.hash, ...(e.part === 'piece' && ahHex(e.slot) ? {slot: e.slot} : {}), ...(e.anyway === true ? {anyway: true} : {})}));
+    .slice(0, 32).map(e => ({part: e.part, hash: e.hash, ...(e.part === 'piece' && ahHex(e.slot) ? {slot: e.slot} : {}), ...(e.anyway === true ? {anyway: true} : {}), ...(ahHex(e.state) && e.state !== AH_BASE ? {state: e.state} : {})}));
   const clCount = x => Object.keys(clEdit(x)).length;
   const clStaged = (file, who) => clEdit(draftOf(file).charLooks)[who] ? 1 : 0;
   const CL_NOW = {
@@ -10875,7 +11571,11 @@
     if (!c || c.problem || !k) return c;
     if (CLN.key[s.file] !== k) { if (CLN.busy[s.file] !== k) setTimeout(() => clNowLoad(s)); return null; }
     const w = CLN.data[s.file]?.characters?.[who];
-    return w && !w.problem ? {...c, now: w.now, cacheMissing: !!w.cacheMissing} : c;   // not readable: the download's, as before
+    // shapesync-164 (GitHub #506): carry the body-slider shape the save holds as last written, so the Body sliders
+    // panel and its actions work on the effective state after a saved body/look swap (not the download's). An older
+    // engine or the web demo has no 'shape': the download's, as before.
+    return w && !w.problem ? {...c, now: w.now, cacheMissing: !!w.cacheMissing,
+      shape: 'shape' in w ? (w.shape || {}) : c.shape, shapeAny: 'shapeAny' in w ? !!w.shapeAny : c.shapeAny} : c;
   }
   // a pick (or put-back, or body sliders) staged but not saved yet: the draft's differs from what the save has
   const clPending = (s, who) => clSig(clEdit(draftOf(s.file).charLooks)[who] || null) !== clSig(clEdit(s?.applied?.charLooks)[who] || null);
@@ -10930,9 +11630,16 @@
   const clSort = list => [...list].sort((a, b) => (!!b.confirmed - !!a.confirmed) || (clGroup(a) === clGroup(b) ? 0 : clGroup(a) === 'story' ? -1 : 1)
     || String(a.name).localeCompare(String(b.name), 'en', {sensitivity: 'base'}));
   const clFold = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  // 1.67.0 (safeitems): a look's internal model id is searchable (here, nsShown and the Wardrobe sheet). The model
+  // field is the game's model name (g_m_m_...) where it is known, or only the model's hash (0x...) for a "ped_<hash>"
+  // look. So typing the game's internal model name finds a look even when Save Garage holds only its hash: the typed
+  // word is hashed (joaat) the same way and matched against that hash. Nothing is invented, an unknown name simply
+  // doesn't match, and the model name and the hash still match as plain text too.
+  const clModelKey = v => (globalThis.SGNpcFaces ? globalThis.SGNpcFaces.key(v) : '');
+  const clModelHit = (model, w) => { const k = model && clModelKey(w); return !!k && k === clModelKey(model); };
   function clShown(list, src, q, pick) {
     const words = clFold(q).split(/\s+/).filter(Boolean);
-    let shown = clSort(list).filter(p => (src === 'all' || clGroup(p) === src) && words.every(w => clFold(`${p.name} ${clAka(p)} ${p.model || ''}`).includes(w)));
+    let shown = clSort(list).filter(p => (src === 'all' || clGroup(p) === src) && words.every(w => clFold(`${p.name} ${clAka(p)} ${p.model || ''}`).includes(w) || clModelHit(p.model, w)));
     const p = pick && list.find(x => x.id === pick);
     if (p && !shown.includes(p)) shown = [p, ...shown];
     return shown;
@@ -10967,12 +11674,23 @@
         ${clSteps(false)}
         <p>${esc('While another character’s look is on, the Barber and Story hairstyles can’t change the hair: put the own look back first.')}</p>
         <p>${esc('Before the first look is saved, Save Garage keeps a copy of the character’s own look in this browser, and “Put back” writes it back exactly. Without that copy (another browser or computer), it puts back the look the game gives the character at the start.')}</p>`);
+  // 1.65.0 (parttoggle): pairing the per-part toggles with the cache-coverage line (nsCov). Once a look is picked, a
+  // part the look's coverage marks as not fully built (it would load the game's default on a spawned ped) gets a small
+  // caution marker on its toggle, so it is the obvious one to untick. Nothing is auto-unticked: the parts still default
+  // to all on, and the player chooses. Only face, hair and body have coverage; the clothes part never gets a marker.
+  const CL_PART_COV_NONE = 'Loads the game’s default';
+  const CL_PART_COV_PART = 'May load the game’s default';
   // which parts a pick changes (face, hair, body, and her clothes where a confirmed look is offered), in Character looks
   // and NPC swap: the boxes onCharLooksPart reads (data-cl-part)
   function clPartsHtml(who, list, pick, on, c) {
     const parts = S.wd.clParts?.[who] || pick?.parts || CL_PARTS;
     const offered = list.some(p => clCw(p) || clPieces(p)) ? CL_PARTS : CL_LOOK;   // the clothes: only where a confirmed look (or a community save's, 1.59.1, or one with pieces, 1.60.0) is offered
     const picked = pick?.preset ? list.find(p => p.id === pick.preset) : null;
+    const cov = picked?.coverage?.parts;             // {face, hair, body: 'full' | 'partial' | 'none'}; outfit has none
+    const covMark = g => {
+      const st = cov && g !== 'outfit' ? cov[g] : null;
+      return !st || st === 'full' ? '' : `<span class="cl-part-cov is-miss">${sign('caution')}<span>${esc(st === 'none' ? CL_PART_COV_NONE : CL_PART_COV_PART)}</span></span>`;
+    };
     const plain = pick?.preset && !clCw(picked) && !clPieces(picked);   // a pick that isn't one: no clothes part
     const whole = clWhole(picked);                // 1.60.0 (nikolook): a look written whole, every part with it
     // 1.60.0 (kodakchain): for a look with pieces of its own outfit, the part is those pieces (the engine's label)
@@ -10988,7 +11706,13 @@
     const whyId = `cl-outfit-why-${who}`, whyOff = !!why && !!plain;
     const whyNote = why ? `<p class="note cl-outfit-why" id="${whyId}">${esc(why)}${picked?.outfit || clPieces(picked) ? ` <button type="button" class="link" data-act="ns-dress" data-who="${who}">${esc('Open the Outfit editor')}</button>` : ''}</p>` : '';
     const box = p => `<input type="checkbox" data-cl-part="${p}" data-who="${who}" ${parts.includes(p) || whole ? 'checked' : ''} ${on && !(p === 'outfit' && plain) && !whole ? '' : 'disabled'}${p === 'outfit' && why ? ` aria-describedby="${whyId}"${whyOff ? ` title="${esc(T(why))}"` : ''}` : ''}>`;
-    return `<fieldset class="cl-parts"><legend>${esc('What to change')}</legend>${offered.map(p => `<label class="check">${box(p)}<span>${esc(partName(p))}</span></label>`).join('')}${whyNote}${hairNote}${wholeNote}${clAddPiecesHtml(who, picked, pick, on)}${clOwnSkinHtml(who, list, pick, on)}</fieldset>`;
+    const mandy = who === 'lucia' && pick?.preset === 'mandy';
+    const canOmit = mandy && pick.parts.includes('face');
+    const marks = mandy ? `<label class="check"><input type="checkbox" data-cl-mandy-decals
+      ${pick.omitMandyDecals ? 'checked' : ''} ${on && canOmit ? '' : 'disabled'} aria-describedby="cl-mandy-note">
+      <span>${esc('Remove the mark on Mandy’s right hand (experimental)')}</span></label>
+      <p id="cl-mandy-note" class="note cl-ownskin-note">${esc('This mark isn’t a tattoo Lucia owns, so the tattoo parlour can’t take it off. It comes from two make-up decals in the community Mandy save this look is built on. Tick this to leave both out. Her make-up may look slightly different. Needs Face and make-up.')}</p>` : '';
+    return `<fieldset class="cl-parts"><legend>${esc('What to change')}</legend>${offered.map(p => `<label class="check">${box(p)}<span>${esc(partName(p))}</span>${covMark(p)}</label>`).join('')}${marks}${whyNote}${hairNote}${wholeNote}${clAddPiecesHtml(who, picked, pick, on)}${clOwnSkinHtml(who, list, pick, on)}${clRedrawHtml(who, list, pick, on)}</fieldset>`;
   }
   // why a picked look's clothes part is off (kodakoutfit): every generated look's outfit holds pieces only NPCs wear
   // (charlooks.npc_only, 'npcOnly' > 0 for all of them), and the part is only offered where a working save shows how
@@ -11033,6 +11757,23 @@
     const note = off ? CL_OWNSKIN_NONE[who] : picked && !clSkinU(picked) ? CL_OWNSKIN_SAVE : CL_OWNSKIN_NOTE[who];
     return `<label class="check cl-ownskin"><input type="checkbox" data-cl-ownskin data-who="${who}" ${clOwnSkinOn(who, pick) && !off ? 'checked' : ''} ${on && !off ? '' : 'disabled'} aria-describedby="cl-ownskin-n-${who}"><span>${esc(CL_OWNSKIN[who])}</span></label>
       <p class="note cl-ownskin-note${off ? ' cl-ownskin-why' : ''}" id="cl-ownskin-n-${who}">${esc(note)}</p>`;
+  }
+  // EXPERIMENTAL first-zone redraw (vickiredraw2-164; engine charlooks.REDRAW_ZONE1): off by default. For a look the
+  // engine marks (its 'redraw': the confirmed Vicki look), copy the look's own hair colour and body render-cache
+  // entries into the first cache zone's empty slots, where the game reads the colour and shape. Holes only: it never
+  // overwrites what the game wrote, and taking the look off removes exactly what it placed. Not tested on a console, so
+  // it may change nothing in game; the note says to keep a backup.
+  const CL_REDRAW = 'Redraw the hair colour and body (experimental)';
+  const CL_REDRAW_NOTE = 'Experimental and not tested on a console. It copies this look’s own hair colour and body into empty render slots the game may read, so the colour can come out right instead of black. It only fills empty slots and never changes anything the game already wrote, so it is safe to try. It may do nothing in game, so keep a backup of your save.';
+  const CL_REDRAW_OFF = 'Only for a look confirmed by a working save, which carries the drawing data for this.';
+  const clRedrawOn = (who, pick) => !!(S.wd.clRedraw?.[who] ?? pick?.redraw);
+  const clRedrawAvail = p => p?.redraw === true;   // the engine offers the box for this look (charlooks.REDRAW_ZONE1)
+  function clRedrawHtml(who, list, pick, on) {
+    if (!list.some(clRedrawAvail)) return '';
+    const picked = pick?.preset ? list.find(p => p.id === pick.preset) : null, off = !!picked && !clRedrawAvail(picked);
+    const note = off ? CL_REDRAW_OFF : CL_REDRAW_NOTE;
+    return `<label class="check cl-redraw"><input type="checkbox" data-cl-redraw data-who="${who}" ${clRedrawOn(who, pick) && !off ? 'checked' : ''} ${on && !off ? '' : 'disabled'} aria-describedby="cl-redraw-n-${who}"><span>${esc(CL_REDRAW)}</span></label>
+      <p class="note cl-redraw-note${off ? ' cl-redraw-why' : ''}" id="cl-redraw-n-${who}">${esc(note)}</p>`;
   }
   // 1.60.0 (piercings; vitherenegade, Discord: full face piercings and a ponytail after NPC swaps and hairstyle changes):
   // more of the shop's face piercings than a player buys (the engine's 'piercingRows', past charlooks.PIERCINGS_MAX: an
@@ -11121,10 +11862,32 @@
       <button type="button" class="btn small primary" data-act="ns-open" data-who="${who}">${ic('user')}<span>${esc('Open NPC swap')}</span>${ic('chevron-right', 1)}</button></div>`;
   // 1.62.0 (sliders-162): where the body sliders were (here and in NPC swap), a link to their own section (panelBodySliders);
   // with sliders in the save, "Take every slider out of the save" stays here too (1.61.0, lookback: easy to find)
-  const bsCount = d => Object.values(clEdit(d.charLooks)).reduce((n, p) => n + Object.keys(p?.shape || {}).length, 0);
+  const bsCount = d => Object.values(clEdit(d.charLooks)).reduce((n, p) => n + (p?.resetShape ? 1 : Object.keys(p?.shape || {}).length), 0);   // resetsliders-164: a reset counts as one body change
   const bsLink = (who, c, on) => `<div class="callout info bs-link"><span>${esc('The body sliders and body codes have their own section now.')}</span>
       <button type="button" class="btn small primary" data-act="ns-body" data-who="${who}">${ic('sliders')}<span>${esc('Body sliders')}</span>${ic('chevron-right', 1)}</button>${Object.keys(c?.shape || {}).length
         ? `<button type="button" class="btn small quiet" data-act="cl-sl-clear" data-all="save" data-who="${who}" ${on ? '' : 'disabled'}>${esc('Take every slider out of the save')}</button>` : ''}</div>`;
+  // 1.67.0 (nolook-167; Discord, invisible post-swap autosaves): when a character or NPC swap looks invisible in the
+  // game, the game rewrites the character's look record on its next autosave and strips the head, so charlooks reads no
+  // face and c.problem === 'no_look'. The old guidance ("play past the prologue") is false for that case and was driving
+  // people to downgrade, and the three looks panels dead-ended on it. So the no_look card now tells the truth and points
+  // to the one guaranteed recovery: an earlier download or backup from before the swap (Earlier downloads on the
+  // Download step). No auto-rebuild, the game-stripped record can't be rebuilt safely; the invisible render itself is
+  // console/render-cache bound and still needs a console A/B.
+  const CL_NO_LOOK_TITLE = {lucia: 'Lucia’s face isn’t stored in this save', jason: 'Jason’s face isn’t stored in this save'};
+  const CL_NO_LOOK_FIX = 'The reliable fix is to restore one of your earlier downloads or backups from before the swap. Open Earlier downloads on the Download step, pick a save from before it happened and send that one back: it still has the character’s face. If this is instead a new save from before you get past the prologue, play past the prologue, save in the game and download again. Save Garage can’t rebuild a face the game has already removed, and restoring an older save won’t make an invisible swap show in the game, which is the console’s own display.';
+  const CL_PROBLEM_FIX = 'Load a save the game wrote after the prologue, then try again.';
+  // the problem card for the three looks panels (Character looks, NPC swap, Body sliders): the save's own message under
+  // "What is wrong", and under "How to fix it" either the honest no_look recovery with an Earlier downloads button (when
+  // the Download step is open), or the plain prologue line for every other looks problem.
+  function clProblemCard(who, c) {
+    const noLook = c?.problem === 'no_look', dl = noLook && available('download', S.state || {});
+    return wd3Problem({
+      title: noLook ? CL_NO_LOOK_TITLE[who] : (who === 'jason' ? 'Jason’s look can’t be changed in this save' : 'Lucia’s look can’t be changed in this save'),
+      what: esc(ERR['save_' + (c?.problem || 'looks_layout')] || ERR.save_looks_layout),
+      fix: esc(noLook ? CL_NO_LOOK_FIX : CL_PROBLEM_FIX),
+      acts: dl ? `<button type="button" class="btn small primary" data-act="pb-go" data-go="${esc(JSON.stringify({view: 'download', open: 'dlEarlier'}))}">${ic('restore')}<span>${esc('Earlier downloads')}</span></button>` : ''})
+      + (c?.detail ? `<p class="note" data-no-i18n>${esc(c.problem + ': ' + c.detail)}</p>` : '');
+  }
   function wdCharLooksStage(s, who) {
     const R = S.items[s.file]?.charLooks, c = R?.characters?.[who];
     const head = `<div class="section-head"><h3 id="cl-h-${who}">${esc('Character looks')}</h3></div>`;
@@ -11133,9 +11896,7 @@
     const how = clHowFold(R, who);
     const body = `<section class="group bb-sec cl-sec" aria-labelledby="cl-h-${who}">${head}`;
     if (!R || !c) return body + intro + `<div class="callout">${esc('Character looks can’t read this save.')}</div></section>`;
-    if (c.problem) return body + intro + how + wd3Problem({title: who === 'jason' ? 'Jason’s look can’t be changed in this save' : 'Lucia’s look can’t be changed in this save',
-      what: esc(ERR['save_' + c.problem] || ERR.save_looks_layout), fix: esc('Load a save the game wrote after the prologue, then try again.')})
-      + (c.detail ? `<p class="note" data-no-i18n>${esc(c.problem + ': ' + c.detail)}</p>` : '') + '</section>';
+    if (c.problem) return body + intro + how + clProblemCard(who, c) + '</section>';
     const d = draftOf(s.file), pick = clEdit(d.charLooks)[who], on = wdExp() || !!pick;
     const gate = `<div class="bb-head">${riskTag('experimental')}${on ? '' : `<p class="note">${esc(WD_EXP_GO)}</p>`}</div>`;
     const list = (R.presets?.[who] || []).filter(p => p.id !== 'own');
@@ -11148,7 +11909,7 @@
     const room = !!mdFreeSlot(s.file, who) && ofLeft(s.file, who) > 0;
     return body + intro + nsLink(who) + warn + how + gate + now + partsHtml + back + bsLink(who, c, on)
       + (list.length ? clList(s, who, list, pick, on, room) : `<p class="note">${esc('No character looks for this body yet.')}</p>`)
-      + `<div class="note cl-after">${clSteps(clAuto(s))}<p>${esc(CL_STEP_WRONG)}</p></div></section>`;
+      + `<div class="note cl-after">${clSteps(clAuto(s))}<p>${esc(CL_STEP_WRONG)}</p><p class="cl-revert">${esc(CL_REVERT_NOTE)}</p></div></section>`;
   }
   // BODY SLIDERS (from expcodes' fork, PR #332, experimental, tested on PS5 by players; charlooks.py BODY SLIDERS): the game's own body controls as sliders.
   // 1.60.0 (slidertested): confirmed working on a PS5 by Hasta187 (GitHub #312) and MartinXJason (GitHub #202, Jason's
@@ -11160,10 +11921,16 @@
   const clAmt = a => (a > 0 ? '+' : '') + a.toFixed(1);
   // 1.60.0 (slidehelp, Discord aevyre_ "explain what each slider affects"): what each named slider changes in the game
   // and what its ends mean, from its name and its amounts in bodysliders.json (Weight −1.0 to +1.0, Muscle 0 to 1.0,
-  // Butt: shape 0.1 to 1.0, Thigh: upper width 0 to 1.0). The game doesn't name the "Other: control ..." ones, so they
-  // get CL_SL_CONTROL, no guessed effect. Shown under each row (wider screens), and as the label's and the slider's
-  // title and the slider's aria-describedby everywhere.
+  // Butt: shape 0.1 to 1.0, Thigh: upper width 0 to 1.0). The three sliders the game showed only as a hash ("Other:
+  // control ...") are named now from their control names in SixNG (holdmysocks/SixNG, GPLv3, crates/sixng-core/src/
+  // bodyshape.rs CONTROLS at eac4748: gcbreastspacing, gcbellyround, gcplasticbreasts; joaat of each name is exactly
+  // the hash the old name carried). A slider still shown as a control hash gets CL_SL_CONTROL, no guessed effect.
+  // Shown under each row (wider screens), and as the label's and the slider's title and the slider's
+  // aria-describedby everywhere.
   const CL_SL_HELP = {
+    'Belly: roundness': 'Rounds the belly, from a light change (0.2) to the strongest (1.0).',
+    'Breasts: plastic': 'Makes the breasts larger, rounder and higher, from the base look (0) to the strongest (1.0).',
+    'Breasts: spacing': 'Sets how far apart the breasts sit, from −1.0 at one end to +1.0 at the other.',
     'Butt: shape': 'Changes the shape of the butt, from a light change (0.1) to the strongest (1.0).',
     'Chest: height': 'Sets the chest lower (−1.0) or higher (+1.0) on the body.',
     'Chest: lift': 'Makes the chest sag more (−1.0) or sit more lifted (+1.0).',
@@ -11233,10 +12000,19 @@
   function clSliders(s, who, R, c, pick, on, full) {
     const SL = (Array.isArray(R.sliders) ? R.sliders : []).filter(x => clHex(x?.id) && typeof x.name === 'string' && Array.isArray(x.opts) && x.opts.length);
     if (!SL.length) return '';
-    const sh = pick?.shape || {}, has = c.shape || {}, n = Object.keys(sh).length, open = !!full || !!S.wd.clSl?.[who] || n > 0;
+    // shapesync-164 (GitHub #506): the shape the save holds now is the save as last written (clNowOf), not the
+    // download, so after a saved body/look swap the sliders, Copy code and the per-row / clear-all controls reflect
+    // the body the save actually has. Putting the own look back wipes the shape, so its rows read neutral, not stuck.
+    const cw = clNowOf(s, R, who), restoring = !!pick?.restore;
+    const has = restoring ? {} : ((cw ? cw.shape : c.shape) || {}), shapeAnyNow = restoring ? false : (cw ? cw.shapeAny : c.shapeAny);
+    const sh = pick?.shape || {}, n = Object.keys(sh).length, open = !!full || !!S.wd.clSl?.[who] || n > 0;
+    // resetpreview-160: a staged shape reset (Reset to default) renders every slider at its neutral base, not at the
+    // body the save holds now, so the sliders and the 3D preview (b3dRegions reads these live DOM values) show the
+    // plain build the reset will produce. Picking a shape still stages over the save as before; no reset, no change.
+    const resetting = pick?.resetShape === true;
     let grp = '';
     const rows = !open ? '' : SL.map(x => {
-      const staged = x.id in sh, kit = staged ? sh[x.id] : has[x.id] || '', i = x.opts.findIndex(o => o[1] === kit), zero = Math.max(0, x.opts.findIndex(o => o[0] === 0));
+      const staged = x.id in sh, kit = staged ? sh[x.id] : resetting ? '' : has[x.id] || '', i = x.opts.findIndex(o => o[1] === kit), zero = Math.max(0, x.opts.findIndex(o => o[0] === 0));
       // the name in the language as one key ("Muscle: back"; a lone "back" would be another text's), split for the row
       const [g, part] = x.name.split(': '), tn = T(x.name), [tg, tp] = tn !== x.name && tn.split(': ').length === 2 ? tn.split(': ').map(y => y.trim()) : [T(g), part];
       const head = g !== grp ? `<div class="cl-sl-g" data-no-i18n>${esc(tg)}</div>` : '';
@@ -11245,7 +12021,7 @@
       const nm = /^control [0-9a-f]{8}$/.test(part || '') ? `${esc(T('Control'))} ${esc(part.slice(8))}` : esc(tp || tg);   // a control the game doesn't name: its code
       const en = clSlHelp(x), help = en ? esc(T(en)) : '', hid = `cl-sl-d-${who}-${x.id}`;   // what it changes (slidehelp)
       return `${head}<div class="cl-sl${staged ? ' is-on' : ''}"><label for="cl-sl-${who}-${x.id}" data-no-i18n${help ? ` title="${help}"` : ''}>${nm}</label>
-        <input type="range" id="cl-sl-${who}-${x.id}" min="0" max="${x.opts.length - 1}" step="1" value="${i >= 0 ? i : zero}" data-cl-slider="${x.id}" data-who="${who}"${help ? ` aria-describedby="${hid}" title="${help}" data-no-i18n` : ''} ${on ? '' : 'disabled'}>
+        <input type="range" id="cl-sl-${who}-${x.id}" min="0" max="${x.opts.length - 1}" step="1" value="${i >= 0 ? i : zero}" data-cl-slider="${x.id}" data-who="${who}"${full && i < 0 ? ' data-b3d-unset' : ''}${help ? ` aria-describedby="${hid}" title="${help}" data-no-i18n` : ''} ${on ? '' : 'disabled'}>
         <output class="cl-sl-v" data-no-i18n>${esc(val)}</output><span class="cl-sl-n">${esc(note)}</span>
         <button type="button" class="btn small quiet cl-sl-x" data-act="cl-sl-x" data-who="${who}" data-layer="${x.id}" ${on && (staged || i >= 0) ? '' : 'disabled'} aria-label="${esc(T(staged ? 'Undo this slider' : 'Take this out of the save'))}" title="${esc(T(staged ? 'Undo this slider' : 'Take this out of the save'))}">${ic('x')}</button>${help ? `
         <p class="cl-sl-d" id="${hid}" data-no-i18n>${help}</p>` : ''}</div>`;
@@ -11253,14 +12029,19 @@
     const state = n ? `<span class="of-srow-state is-on">${esc(T(`${nf.format(n)} ${n === 1 ? 'slider' : 'sliders'} set. Written when you save.`))}</span><button type="button" class="btn small quiet" data-act="cl-sl-clear" data-who="${who}">${esc('Undo all sliders')}</button>` : '';
     // 1.61.0 (lookback; luniipaws: "How do I revert the body scaling back to normal?"): shown with the sliders closed too
     const wipe = Object.keys(has).length ? `<button type="button" class="btn small quiet" data-act="cl-sl-clear" data-all="save" data-who="${who}" ${on ? '' : 'disabled'}>${esc('Take every slider out of the save')}</button>` : '';
+    // resetsliders-164 (Discord svelchris999 "can i make lucia from bodybuilder back to normal", s1lentvv, v1.ant): one
+    // clear control that puts every body-slider control back to the character's default (the build, skin, hands and feet
+    // stay). shapeAny covers the body-shape kits a slider layer holds that the sliders can't show, so it is offered even
+    // then; it falls back to the sliders the save holds for a reading from before the field.
+    const reset = (shapeAnyNow ?? Object.keys(has).length > 0) ? `<button type="button" class="btn small primary" data-act="cl-sl-reset" data-who="${who}" ${on ? '' : 'disabled'}>${ic('refresh')}<span>${esc('Reset to default')}</span></button>` : '';
     return `<section class="cl-sliders" aria-labelledby="cl-sl-h-${who}"><div class="cl-sl-head"><h4 id="cl-sl-h-${who}">${esc('Body sliders')}</h4><span class="risk caution">${sign('caution')}${esc('Experimental')}</span>${testedBadge('bodySliders')}</div>
       <p class="note cl-sl-tested">${esc(CL_SL_TESTED)}</p>
       <p class="note">${esc(who === 'jason' ? 'The game’s own body controls for Jason: weight from −1.0 to +1.0 and muscle from 0 to 1.0 for each part of the body. They add to the body he has, his own or a look’s. A slider you don’t touch leaves that part as it is.'
         : 'The game’s own body controls for Lucia: chest, butt, hips, and weight from −1.0 to +1.0 and muscle from 0 to 1.0 for each part of the body. They add to the body she has, her own or a look’s. A slider you don’t touch leaves that part as it is.')}</p>
-      <div class="row cl-back">${open ? '' : `<button type="button" class="btn small" data-act="cl-sl-open" data-who="${who}" ${on ? '' : 'disabled'}>${ic('sliders')}<span>${esc('Show the sliders')}</span></button>`}${state}${wipe}</div>
+      <div class="row cl-back">${open ? '' : `<button type="button" class="btn small" data-act="cl-sl-open" data-who="${who}" ${on ? '' : 'disabled'}>${ic('sliders')}<span>${esc('Show the sliders')}</span></button>`}${state}${reset}${wipe}</div>
       ${open && !full ? `<div class="row cl-sl-share"><label for="cl-sl-code-${who}">${esc('Body code')}</label><input type="text" class="cl-sl-code" id="cl-sl-code-${who}" data-no-i18n spellcheck="false" autocomplete="off" placeholder="SGBODY1-…" maxlength="${CL_CODE_MAX}" ${on ? '' : 'disabled'}>
         <button type="button" class="btn small" data-act="cl-sl-paste" data-who="${who}" ${on ? '' : 'disabled'}>${esc('Use this code')}</button><button type="button" class="btn small quiet" data-act="cl-sl-copy" data-who="${who}">${ic('copy')}<span>${esc('Copy my body code')}</span></button></div>` : ''}
-      ${open ? `<p class="note cl-sl-scale">${esc(CL_SL_SCALE)}</p><div class="cl-sl-list">${rows}</div><p class="note">${esc('Extreme values look extreme in the game, and clothes stretch with the body. To go back, take the sliders out of the save or put the own look back.')}</p>` : ''}</section>`;
+      ${open ? `<p class="note cl-sl-scale">${esc(CL_SL_SCALE)}</p>${full && S.wd.body3d ? `<div class="b3d-filters">${B3_REGIONS.map(r => `<button type="button" class="btn small quiet" data-act="bs-region" data-b3d-region="${r}">${esc(T(r))}</button>`).join('')}</div>` : ''}<div class="cl-sl-list">${rows}</div><p class="note">${esc('Extreme values look extreme in the game, and clothes stretch with the body. To go back, take the sliders out of the save or put the own look back.')}</p>` : ''}</section>`;
   }
   function onCharLooksSlider(el, done) {
     const s = slotOf(S.slot), who = el.dataset.who, R = s && S.items[s.file]?.charLooks, x = (R?.sliders || []).find(y => y.id === el.dataset.clSlider), o = x?.opts[+el.value];
@@ -11308,8 +12089,9 @@
     const send = pick?.preset ? clPartsFor(preset, parts) : (parts.length ? parts : null);
     if (!send) { toast('Pick at least one part to change.'); el.checked = !el.checked; return; }
     (S.wd.clParts ||= {})[who] = parts;
-    if (pick?.preset) d.charLooks[who] = {preset: pick.preset, parts: send, ...(pick.ownSkin ? {ownSkin: true} : {}), ...(pick.addPieces ? {addPieces: true} : {}),
-      ...(pick.custom ? {custom: pick.custom} : {}), ...(pick.hashes ? {hashes: pick.hashes} : {})};   // 1.62.0 (anyhash-162): custom hashes stay
+    if (pick?.preset) d.charLooks[who] = {preset: pick.preset, parts: send, ...clMandyOption(who, pick, send), ...(pick.ownSkin ? {ownSkin: true} : {}), ...(pick.addPieces ? {addPieces: true} : {}), ...(pick.redraw ? {redraw: true} : {}),
+      ...(pick.custom ? {custom: pick.custom} : {}), ...(pick.hashes ? {hashes: pick.hashes} : {}),
+      ...(pick.shape ? {shape: pick.shape} : {})};   // 1.62.0 (anyhash-162): custom hashes stay; shapesync-164 (#506): a staged body-slider edit stays too
     wdRender(true);
     $(`[data-cl-part="${CSS.escape(p)}"][data-who="${CSS.escape(who)}"]`)?.focus({preventScroll: true});
   }
@@ -11348,6 +12130,23 @@
     wdRender(true);
     $(`[data-cl-addpieces][data-who="${CSS.escape(who)}"]`)?.focus({preventScroll: true});
   }
+  // EXPERIMENTAL first-zone redraw (vickiredraw2-164): the toggle for an eligible look, kept for the next pick of one
+  function onCharLooksRedraw(el) {
+    const s = slotOf(S.slot), who = el.dataset.who;
+    if (!s || !['lucia', 'jason'].includes(who)) return;
+    const d = draftOf(s.file), pick = clEdit(d.charLooks)[who];
+    (S.wd.clRedraw ||= {})[who] = el.checked;
+    const p = pick?.preset ? (S.items[s.file]?.charLooks?.presets?.[who] || []).find(x => x.id === pick.preset) : null;
+    if (pick?.preset && clRedrawAvail(p)) {       // the pick as it is (its parts and body sliders), with or without it
+      const next = {...pick};
+      delete next.redraw;
+      if (el.checked) next.redraw = true;
+      d.charLooks = clEdit(d.charLooks);
+      d.charLooks[who] = next;
+    }
+    wdRender(true);
+    $(`[data-cl-redraw][data-who="${CSS.escape(who)}"]`)?.focus({preventScroll: true});
+  }
   async function onCharLooks(a, b) {
     const s = slotOf(S.slot), who = b.dataset.who;
     if (!s || !['lucia', 'jason'].includes(who)) return;
@@ -11359,9 +12158,18 @@
       return;
     }
     if (a === 'cl-sl-open') { (S.wd.clSl ||= {})[who] = true; wdRender(true); $(`.cl-sl-list input[data-who="${CSS.escape(who)}"]`)?.focus({preventScroll: true}); return; }
+    // 1.65.0 (kerosene-165): remove one, or all, of this session's added characters (Add a character). Works whether or
+    // not Experimental options are on, so a mistaken paste can always be taken off the list.
+    if (a === 'cl-addc-x') { await addcRemove(who, b.dataset.id, false); return; }
+    if (a === 'cl-addc-clear') { await addcRemove(who, null, true); return; }
     const R = S.items[s.file]?.charLooks, c = R?.characters?.[who], d = draftOf(s.file);
     if (!c || c.problem) return;
     const shapeNow = clEdit(d.charLooks)[who]?.shape;        // BODY SLIDERS stay staged when a look is picked or its pick removed
+    // shapesync-164 (GitHub #506): the body-slider kits the save holds now, from the save as last written (clNowOf),
+    // not the download, so Copy code, per-row remove, clear-all and apply act on the effective state after a saved
+    // body/look swap. clNowOf is null while that is read: the download's, as before. The kept own-look copy and the
+    // "own look now" guards below stay on the download (c), as the edits themselves are applied to the download.
+    const cwNow = clNowOf(s, R, who), eff = (cwNow ? cwNow.shape : c.shape) || {};
     // 1.62.0 (anyhash-162): custom hashes stay staged with a look picked or its pick removed (not with a way back), and
     // every look and custom pick carries the ones written before ('hashes', ahHashes)
     const customNow = clEdit(d.charLooks)[who]?.custom;
@@ -11378,19 +12186,26 @@
     else if (a === 'cl-unpick') set(shapeNow ? {shape: shapeNow} : null);
     else if (a === 'cl-sl-x' || a === 'cl-sl-clear') {       // one slider, or all of them, back to what the save holds / taken out of the save
       const sh = {...(shapeNow || {})}, pk = clEdit(d.charLooks)[who] || {};
-      const l = b.dataset.layer, out = a === 'cl-sl-x' ? !(l in sh) && !!c.shape?.[l] : b.dataset.all === 'save';
+      const l = b.dataset.layer, out = a === 'cl-sl-x' ? !(l in sh) && !!eff?.[l] : b.dataset.all === 'save';
       if (out && !wdExp()) return;                           // taking a kit out of the save is a write: Experimental options on
-      if (a === 'cl-sl-x') { if (l in sh) delete sh[l]; else if (c.shape?.[l]) sh[l] = ''; }
-      else { for (const k of Object.keys(sh)) delete sh[k]; if (b.dataset.all === 'save') for (const k of Object.keys(c.shape || {})) sh[k] = ''; }
-      const rest0 = pk.preset ? {preset: pk.preset, parts: pk.parts, ...(pk.ownSkin ? {ownSkin: true} : {}), ...(pk.addPieces ? {addPieces: true} : {})} : pk.restore ? {restore: pk.restore} : null;
+      if (a === 'cl-sl-x') { if (l in sh) delete sh[l]; else if (eff?.[l]) sh[l] = ''; }
+      else { for (const k of Object.keys(sh)) delete sh[k]; if (b.dataset.all === 'save') for (const k of Object.keys(eff)) sh[k] = ''; }
+      const rest0 = pk.preset ? {preset: pk.preset, parts: pk.parts, ...clMandyOption(who, pk, pk.parts), ...(pk.ownSkin ? {ownSkin: true} : {}), ...(pk.addPieces ? {addPieces: true} : {})} : pk.restore ? {restore: pk.restore} : null;
       const rest = pk.custom ? {...(rest0 || {}), custom: pk.custom, ...(pk.hashes ? {hashes: pk.hashes} : {})} : rest0;   // 1.62.0 (anyhash-162): custom hashes stay
       d.charLooks = clEdit(d.charLooks);
       const size = !rest && Object.values(sh).every(k => k === '') ? clKept(s.file, who)?.size : null;   // all out: the file as it was
       if (Object.keys(sh).length && !pk.restore) d.charLooks[who] = {...(rest || {}), shape: sh, ...(Number.isInteger(size) ? {size} : {})}; else if (rest) d.charLooks[who] = rest; else delete d.charLooks[who];
       if (!clCount(d.charLooks)) delete d.charLooks;
     }
+    else if (a === 'cl-sl-reset') {                          // resetsliders-164: every body-slider control back to the character's default
+      if (!wdExp()) return;                                  // a write: Experimental options on
+      if (c.now === 'own' && c.own && !Object.keys(c.shape || {}).length) clKeep(s.file, who, c.own);   // the own look, kept before the first write
+      d.charLooks = clEdit(d.charLooks);
+      d.charLooks[who] = {resetShape: true};                 // sliders only, alone: it drops any staged pick for this character
+      if (!clCount(d.charLooks)) delete d.charLooks;
+    }
     else if (a === 'cl-sl-copy') {                           // the body as it would be saved, as a code to share
-      const code = clShapeCode(R, {...(c.shape || {}), ...(shapeNow || {})}), box = $(`#cl-sl-code-${CSS.escape(who)}`);
+      const code = clShapeCode(R, {...eff, ...(shapeNow || {})}), box = $(`#cl-sl-code-${CSS.escape(who)}`);
       if (!code) { toast(T('No sliders are set, so there is no code to copy.')); return; }
       if (box) { box.value = code; box.select(); }
       const ok = () => toast(T('Body code copied. Anyone can paste it under Body sliders.'), 'ok'), no = () => toast(T('The code is in the box: copy it from there.'));
@@ -11402,10 +12217,20 @@
       const got = clShapeRead(R, $(`#cl-sl-code-${CSS.escape(who)}`)?.value), pk = clEdit(d.charLooks)[who] || {};
       if (!got) { toast(T('That isn’t a body code. A code starts with SGBODY1.'), 'error'); return; }
       if (pk.restore) { toast(T('Sliders can’t go with putting the own look back. Undo that first.')); return; }
-      const sh = {};
-      for (const x of R.sliders || []) { const k = got[x.id] || '', has = c.shape?.[x.id] || ''; if (k !== has) sh[x.id] = k; }
+      // shapesync-164 (GitHub #506): make the save hold exactly the code. With no look staged, only the controls that
+      // differ from the body the engine writes onto are staged. With a look staged, its own body is the baseline the
+      // engine writes under the sliders and the page doesn't hold that look's shape, so pin every slider layer (the
+      // code's kit, or '' to take it out): the write is the code's body, never the look's values for controls the code
+      // did not set.
+      // bodyslider-165 (GitHub #541): the baseline is the download's own shape (c.shape), the save the engine overlays
+      // the pick onto (patch_prepare always patches the original, not the edited copy), NOT the last-written shape
+      // (eff). shapesync-164 used eff here; once the session had a saved slider or look edit, eff differed from the
+      // original, so a code's control whose value matched the last-written state was skipped and never written onto the
+      // original, dropping those sliders and, when the whole code matched, serializing the body change to zero.
+      const sh = {}, pinAll = !!pk.preset, base = c.shape || {};
+      for (const x of R.sliders || []) { const k = got[x.id] || '', has = base[x.id] || ''; if (pinAll || k !== has) sh[x.id] = k; }
       if (c.now === 'own' && c.own && !Object.keys(c.shape || {}).length && Object.keys(sh).length) clKeep(s.file, who, c.own);
-      const rest0 = pk.preset ? {preset: pk.preset, parts: pk.parts, ...(pk.ownSkin ? {ownSkin: true} : {}), ...(pk.addPieces ? {addPieces: true} : {})} : null;
+      const rest0 = pk.preset ? {preset: pk.preset, parts: pk.parts, ...clMandyOption(who, pk, pk.parts), ...(pk.ownSkin ? {ownSkin: true} : {}), ...(pk.addPieces ? {addPieces: true} : {})} : null;
       const rest = pk.custom ? {...(rest0 || {}), custom: pk.custom, ...(pk.hashes ? {hashes: pk.hashes} : {})} : rest0;   // 1.62.0 (anyhash-162): custom hashes stay
       d.charLooks = clEdit(d.charLooks);
       const size = !rest && Object.values(sh).every(k => k === '') ? clKept(s.file, who)?.size : null;
@@ -11419,7 +12244,7 @@
     else if (a === 'cl-use') {
       if (c.now === 'own' && c.own && !Object.keys(c.shape || {}).length) clKeep(s.file, who, c.own);          // the own look (with the worn record and its pointers), kept before the first look is written
       const p = (R.presets?.[who] || []).find(x => x.id === b.dataset.id);
-      set({preset: b.dataset.id, parts: clPartsFor(p, S.wd.clParts?.[who] || CL_PARTS) || [...CL_LOOK], ...(clOwnSkinAvail(p) && S.wd.clOwnSkin?.[who] ? {ownSkin: true} : {}), ...(clAddP(p) && S.wd.clAddPieces?.[who] ? {addPieces: true} : {})});
+      set({preset: b.dataset.id, parts: clPartsFor(p, S.wd.clParts?.[who] || CL_PARTS) || [...CL_LOOK], ...(clOwnSkinAvail(p) && S.wd.clOwnSkin?.[who] ? {ownSkin: true} : {}), ...(clAddP(p) && S.wd.clAddPieces?.[who] ? {addPieces: true} : {}), ...(clRedrawAvail(p) && S.wd.clRedraw?.[who] ? {redraw: true} : {})});
       toast('Look picked. It is written when you save.', 'ok');
     } else if (a === 'cl-restore') {
       const kept = clKept(s.file, who);
@@ -11479,7 +12304,7 @@
   // 'cl-ah-x'), sent with experimental: true. The own look's copy is kept before the first one (as for a look), and the
   // hashes written are kept with it (ahRemember), so Put back takes them out again.
   const AH_PART_NAME = {head: 'Face (the head)', hair: 'Hairstyle', haircolour: 'Hair colour', brows: 'Brows', beard: 'Beard',
-    overlay: 'Make-up or a skin overlay', skin: 'Skin tone', tattoo: 'Tattoo', piece: 'A piece of the outfit worn'};
+    overlay: 'Make-up, skin overlays & NPC tattoos', skin: 'Skin tone', tattoo: 'Tattoo', piece: 'A piece of the outfit worn'};   // Boyley1996 (local change): NPC tattoos go here
   const ahParts = who => AH_PARTS.filter(p => p !== 'beard' || who === 'jason');
   // the outfit slots a piece can take (engine charlookshash.SLOTS)
   const AH_SLOTS = [['025dd593', 'Top'], ['f3c4b861', 'Shirt'], ['022bd537', 'Jacket'], ['106d71ba', 'Sweater or hoodie'],
@@ -11497,6 +12322,17 @@
   const AH_AFTER = {lucia: 'Custom hashes are in Lucia’s look. If the game doesn’t show them, shows them wrongly or loads her oddly, put her own look back in NPC swap and send the save again, or use your backup.',
     jason: 'Custom hashes are in Jason’s look. If the game doesn’t show them, shows them wrongly or loads him oddly, put his own look back in NPC swap and send the save again, or use your backup.'};
   const AH_BAD = 'That isn’t a hash. Type 0x and up to 8 hex digits, 8 hex digits, a whole number, or a name.';
+  // Boyley1996 (local change): a kit's versions (states, from its drawing data: GET /api/charlooks/hash 'states'),
+  // picked in a State box; base is what Save Garage wrote before. Names for the body piercings' versions as Kerosene
+  // Plus names them (read off NPCs in game); any other state shows by its hash.
+  const AH_STATE_NAMES = {'809a989f': {'44e21c90': 'Nipple Rings + Belly Bar #1', '77f86663': 'Very Small Nipple Rings + Belly Bar #1',
+    'a35a3d2a': 'Nipple Rings + Dangly Belly Bar #1', '5ca0afb4': 'Nipple Studs + Belly Ring #1', '4b2b0cc9': 'Nipple Studs + Nipple Rings + Dangly Belly Bar #1',
+    'acf15058': 'Nipple Bars + Belly Bar #1', 'ab378d89': 'Nipple Studs Only #1', 'f3fd1eff': 'Nipple Rings Only #1', 'd5ffe319': 'Nipple Rings Only #2',
+    'aeffa9b4': 'Belly Bar Only #1'}};
+  const ahStateName = (kit, st) => {
+    const n = AH_STATE_NAMES[kit]?.[st], h = '0x' + st.toUpperCase();
+    return st === AH_BASE ? `Base${n ? ' · ' + n : ''} (${h})` : n ? `${n} (${h})` : `Unnamed version (${h})`;
+  };
   const AHN = {};                                // hash -> what GET /api/charlooks/hash said ({name, cache, ...}), for the list
   const ahName = h => (AHN[h] && typeof AHN[h].name === 'string' && AHN[h].name) || '';
   function ahLookup(who, list) {                 // the names of picked hashes not looked up yet (a draft kept from before)
@@ -11514,7 +12350,7 @@
     return `<li class="ah-row"><span class="ah-row-part"><span>${esc(AH_PART_NAME[e.part])}</span>${slot ? ` <span aria-hidden="true">·</span> <span>${esc(slot)}</span>` : ''}</span>
         <code class="ah-row-hash" data-no-i18n>0x${esc(e.hash.toUpperCase())}</code>
         ${n ? `<span class="ah-row-name" data-no-i18n>${esc(n)}</span>` : `<span class="ah-row-name is-unknown">${esc('Unknown hash')}</span>`}
-        ${e.anyway ? `<span class="tag ah-anyway">${esc('Written anyway')}</span>` : ''}${draw ? `<span class="note ah-draw">${esc(draw)}</span>` : ''}
+        ${e.state ? `<span class="tag ah-state" data-no-i18n>${esc('Version: ' + ahStateName(e.hash, e.state))}</span>` : ''}${e.anyway ? `<span class="tag ah-anyway">${esc('Written anyway')}</span>` : ''}${draw ? `<span class="note ah-draw">${esc(draw)}</span>` : ''}
         ${x ? `<button type="button" class="btn small quiet" data-act="ns-ah-x" data-who="${who}" data-i="${i}" aria-label="${esc(T('Remove'))}: 0x${esc(e.hash.toUpperCase())}">${esc('Remove')}</button>` : ''}</li>`;
   }
   // what the typed hash is, from GET /api/charlooks/hash, and the Add button
@@ -11524,7 +12360,7 @@
     if (r.verdict === 'bad') return `<p class="note warn ah-res" role="status">${esc(AH_BAD)}</p>`;
     if (!r.hash) return `<p class="note warn ah-res" role="status">${esc('Save Garage couldn’t check this hash. Try again.')}</p>`;   // no answer (the web demo has none)
     const head = `<p class="ah-res-h"><code data-no-i18n>0x${esc(r.hash.toUpperCase())}</code> ${r.name ? `<b data-no-i18n>${esc(r.name)}</b>` : `<b class="is-unknown">${esc('Unknown hash')}</b>`}
-        ${r.how === 'decimal' ? `<span class="note">${esc('Read as a whole number.')}</span>` : r.how === 'name' ? `<span class="note">${esc('Read as a name the game hashes.')}</span>` : ''}</p>`;
+        ${r.how === 'line' ? `<span class="note" data-no-i18n>${esc(`Read from the pasted line${r.lineState ? ': version 0x' + r.lineState.toUpperCase() + ' picked below' : ''}.`)}</span>` : r.how === 'decimal' ? `<span class="note">${esc('Read as a whole number.')}</span>` : r.how === 'name' ? `<span class="note">${esc('Read as a name the game hashes.')}</span>` : ''}</p>`;
     let say = '', can = false;
     if (r.verdict === 'ok') {
       can = true;
@@ -11538,6 +12374,25 @@
       say = `<p class="note warn"><span>${esc('Save Garage knows this hash as another part, so it isn’t written on this one:')}</span> <b>${esc(AH_WHAT[r.what] || AH_WHAT.item)}</b></p>`;
     } else if (r.verdict === 'other_body') {
       say = `<p class="note warn">${esc(who === 'jason' ? 'This hash is made for Lucia’s body, so it isn’t written on Jason.' : 'This hash is made for Jason’s body, so it isn’t written on Lucia.')}</p>`;
+    }
+    // Boyley1996 (local change): where the game's drawing data puts this hash (GET /api/charlooks/hash 'where'),
+    // and a button that sets Part and Slot to that and checks it again
+    const w = r.where && typeof r.where === 'object' ? r.where : null;
+    if (w) {
+      const lbl = typeof w.label === 'string' && w.label ? w.label.charAt(0).toUpperCase() + w.label.slice(1) : 'a category not named yet';
+      const wp = AH_PARTS.includes(w.part) && ahParts(who).includes(w.part) ? w.part : '';
+      const ws = wp === 'piece' && ahHex(w.slot) ? w.slot : '';
+      const goes = wp ? AH_PART_NAME[wp] + (wp === 'piece' ? ' · ' + (ws ? AH_SLOTS.find(([k]) => k === ws)?.[1] || ws : 'No slot: beside the clothes') : '') : '';
+      const same = wp && wp === A.rPart && (wp !== 'piece' || (A.slot || '') === ws);
+      say = `<div class="note ah-where" data-no-i18n><p><b>${esc('Where the game puts it:')}</b> ${esc(lbl)} <code>0x${esc(String(w.category || '').toUpperCase())}</code></p>`
+        + (wp ? `<p>${esc(same ? '✓ Part and Slot already match: ' + goes : 'Pick: ' + goes)}</p>` + (same ? '' : `<div class="row"><button type="button" class="btn small" data-act="ns-ah-where" data-who="${who}" data-part="${wp}" data-slot="${ws}" ${on ? '' : 'disabled'}>${esc('Use this Part and Slot')}</button></div>`)
+          : `<p>${esc('No part of Custom hash takes this (a body shape, eyes, teeth or nails).')}</p>`) + `</div>` + say;
+    }
+    const sts = Array.isArray(r.states) ? r.states.filter(ahHex) : [];
+    if (can && sts.length > 1) {
+      const cur = sts.includes(A.state) ? A.state : AH_BASE;
+      say += `<label class="ah-f ah-f-state"><span>${esc('Version (state)')}</span><select data-ah-state data-who="${who}" ${on ? '' : 'disabled'}>${sts.map(st => `<option value="${st}" ${st === cur ? 'selected' : ''}>${esc(ahStateName(r.hash, st))}</option>`).join('')}</select></label>
+        <p class="note">${esc(`The game draws this hash in ${sts.length} versions. Pick the one to write; Base is what Save Garage writes otherwise. Experimental.`)}</p>`;
     }
     const add = can ? `<div class="row"><button type="button" class="btn small primary" data-act="ns-ah-add" data-who="${who}" ${on ? '' : 'disabled'}>${ic('plus')}<span>${esc('Add this hash')}</span></button></div>` : '';
     return `<div class="ah-res" role="status">${head}${say}${add}</div>`;
@@ -11556,11 +12411,52 @@
     const picked = list.length ? `<h4 class="ah-sub">${esc('Picked, written when you save')}</h4><ul class="ah-list">${list.map((e, i) => ahRow(who, e, i, on)).join('')}</ul>` : '';
     const inSave = !list.length && saved.length ? `<h4 class="ah-sub">${esc('In the save')}</h4><ul class="ah-list">${saved.map((e, i) => ahRow(who, e, i, false)).join('')}</ul>` : '';
     const after = saved.length || ahOn(s.file, who, c?.own) ? `<div class="callout warn ah-after" role="note">${sign('caution')}<span>${esc(AH_AFTER[who])}</span></div>` : '';
-    return `<section class="group ns-hash" id="ns-hash" aria-labelledby="ns-hash-h"><div class="ns-adv-head"><h3 id="ns-hash-h">${esc('Custom hash')}</h3>${riskTag('experimental')}</div>
-        <p class="note">${esc(who === 'jason' ? 'Put any hash on a part of Jason’s look: his face, hair, brows, beard, make-up, skin tone, a tattoo, or a piece of the outfit he wears.' : 'Put any hash on a part of Lucia’s look: her face, hair, brows, make-up, skin tone, a tattoo, or a piece of the outfit she wears.')}</p>
+    // 1.67.0 (rd167b): a quiet fold like Money's disclosure rows; opens when a hash is picked or already in the save
+    const open = !!(list.length || saved.length);
+    return `<details class="group ns-hash ns-fold" id="ns-hash" data-keep="nsHashFold" ${open || S.keep.nsHashFold ? 'open' : ''}><summary class="ns-fold-h"><span class="icon" aria-hidden="true">${ic('chevron-down')}</span><h3 id="ns-hash-h">${esc('Custom hash')}</h3>${riskTag('experimental')}</summary>
+        <div class="ns-fold-body"><p class="note">${esc(who === 'jason' ? 'Put any hash on a part of Jason’s look: his face, hair, brows, beard, make-up, skin tone, a tattoo, or a piece of the outfit he wears.' : 'Put any hash on a part of Lucia’s look: her face, hair, brows, make-up, skin tone, a tattoo, or a piece of the outfit she wears.')}</p>
         <div class="callout danger ah-warn" role="note"><p><strong>${esc(AH_WARN_H)}</strong></p><p>${esc(AH_WARN)}</p><p>${esc(AH_BACKUP[who])}</p></div>
         ${on ? '' : `<p class="note">${esc('Turn on Experimental options at the top of this page to add a custom hash.')}</p>`}
-        ${form}${ahResult(who, A, on)}${picked}${inSave}${after}</section>`;
+        ${form}${ahResult(who, A, on)}${picked}${inSave}${after}</div></details>`;
+  }
+  // ---- Add a character (Kerosene) (1.65.0, kerosene-165; engine charlooksadd.py). The player pastes a ped-appearance
+  // JSON dump (a SixNG / mod-menu character export) and it joins the Character looks list above, for this editing
+  // session only (never saved to the catalogue or to disk). The paste goes to POST /api/charlooks/custom, which parses
+  // it with OUR role data (dropping any kit whose role we don't know, counting clothes and make-up it won't write) and
+  // stores it in the session; the look then applies like any other. EXPERIMENTAL, not tested on a PS5 yet.
+  const ADDC_NOTE = 'Paste the line Kerosene saves under Model Changer, Saved NPCs (npc.1=cs_vicki|look:2,=...). A SixNG or Vice Outfit JSON dump works too. Save Garage reads only the face, hair and body kits it knows.';
+  const ADDC_CLOTHES = 'Clothing and outfit pieces from the paste are not applied, only the face, hair and body: a look’s clothes are written only for looks confirmed on a console. Make-up and kits Save Garage doesn’t know are also left out and listed.';
+  const ADDC_SESSION = 'Added characters stay only while you have this save open, in this browser. They are not saved to Save Garage, only written into your save if you pick one and save your edits.';
+  const ADDC_DROP = {unknown: 'not a kit Save Garage knows', outfit: 'clothing (not applied: a look’s clothes are for confirmed looks only)', skin: 'make-up or a skin overlay (your own is kept)'};
+  function addcDropHtml(dropped) {
+    if (!Array.isArray(dropped) || !dropped.length) return '';
+    const by = {};
+    for (const d of dropped) (by[d.reason] ||= []).push(d.kit);
+    const rows = Object.entries(by).map(([r, ks]) => `<li><span>${esc(T(ADDC_DROP[r] || r))}:</span> <code data-no-i18n>${ks.map(k => '0x' + esc(k.toUpperCase())).join(', ')}</code></li>`).join('');
+    return `<div class="note addc-drop"><p>${esc(T(`${dropped.length} ${dropped.length === 1 ? 'kit was' : 'kits were'} left out:`))}</p><ul class="addc-drop-list">${rows}</ul></div>`;
+  }
+  const ADDC_PH = 'npc.1=cs_vicki|look:2,=25F7F467:E42FA6F7,=D0145B07:D7C6BADD,...\nor a { ... } JSON character dump';
+  function nsAddCharHtml(s, who, on) {
+    const A = S.wd.addc ||= {}, r = A.r && A.rWho === who ? A.r : null;
+    const added = CL_ADDED[who] || [];
+    const list = added.length ? `<h4 class="ah-sub">${esc('Added this session')}</h4><ul class="addc-list">${added.map(p => `<li class="addc-row"><span class="addc-row-name" data-no-i18n>${esc(p.name || p.id)}</span>${p.model ? `<code class="addc-row-model" data-no-i18n>${esc(p.model)}</code>` : ''}<button type="button" class="btn small quiet" data-act="cl-addc-x" data-who="${who}" data-id="${esc(p.id)}" ${on ? '' : 'disabled'} aria-label="${esc(T('Remove'))}: ${esc(p.name || p.id)}">${esc('Remove')}</button></li>`).join('')}</ul>
+        <div class="row"><button type="button" class="btn small quiet" data-act="cl-addc-clear" data-who="${who}" ${on ? '' : 'disabled'}>${esc('Remove all added characters')}</button></div>` : '';
+    const ok = r && r.ok && Array.isArray(r.added) ? r.added : null;
+    const result = r ? (r.refused
+      ? `<p class="note warn addc-res" role="status">${esc(r.refused === 'no_kits' ? 'None of the kits in that paste are ones Save Garage can place in a look. Nothing was added.' : r.refused === 'too_many' ? T(`You can add up to ${r.detail || 16} characters at once. Remove one first.`) : 'That isn’t a character Save Garage can read. Paste a Kerosene Saved NPCs line, or a character JSON dump.')}</p>`
+      : ok ? `<div class="callout addc-res" role="status">${sign('tested')}<div><p>${esc(T(`${ok.length} ${ok.length === 1 ? 'character' : 'characters'} added to the list above.`))} ${esc(T('Each is written when you pick it and save.'))}</p>${ok.map(x => `<p class="note"><b data-no-i18n>${esc(x.look?.name || '')}</b>${x.model ? ` <span data-no-i18n>(${esc(x.model)})</span>` : ''}</p>${addcDropHtml(x.dropped)}`).join('')}</div></div>` : '') : '';
+    // 1.67.0 (rd167b): a quiet fold like Money's disclosure rows; opens when characters were added this session
+    const open = !!added.length;
+    return `<details class="group ns-addc ns-fold" id="ns-addc" data-keep="nsAddcFold" ${open || S.keep.nsAddcFold ? 'open' : ''}><summary class="ns-fold-h"><span class="icon" aria-hidden="true">${ic('chevron-down')}</span><h3 id="ns-addc-h">${esc('Add a character (Kerosene)')}</h3>${riskTag('experimental')}</summary>
+        <div class="ns-fold-body"><div class="callout warn" role="note"><strong>${esc('Experimental, not tested on a PS5 yet.')}</strong> <span>${esc(ADDC_NOTE)}</span></div>
+        <p class="note">${esc(ADDC_CLOTHES)}</p>
+        <p class="note">${esc(ADDC_SESSION)}</p>
+        ${on ? '' : `<p class="note">${esc('Turn on Experimental options at the top of this page to add a character.')}</p>`}
+        <form class="addc-form" data-addc-form data-who="${who}">
+          <label class="addc-f"><span>${esc('Paste the line Kerosene saves')}</span><textarea class="ip addc-text" data-addc-text data-who="${who}" rows="5" spellcheck="false" autocomplete="off" placeholder="${esc(ADDC_PH)}" ${on ? '' : 'disabled'}>${esc(A.text || '')}</textarea></label>
+          <label class="addc-f"><span>${esc('Name (optional)')}</span><input type="text" class="ip" data-addc-name data-who="${who}" value="${esc(A.name || '')}" maxlength="80" spellcheck="false" autocomplete="off" placeholder="${esc(T('A name for the list'))}" ${on ? '' : 'disabled'}></label>
+          <button type="submit" class="btn small primary" ${on && !A.busy ? '' : 'disabled'}>${ic('plus')}<span>${esc('Add this character')}</span></button></form>
+        ${result}${list}</div></details>`;
   }
   // Check this hash: GET /api/charlooks/hash (nothing read or written); Add this hash: into the pick (onCharLooks)
   async function ahCheck(who) {
@@ -11573,7 +12469,7 @@
     try { r = await api(`/api/charlooks/hash?who=${who}&part=${part}&hash=${encodeURIComponent(t)}${part === 'piece' && A.slot ? '&slot=' + A.slot : ''}`); } catch { r = null; }
     if (!r || typeof r !== 'object') r = {refused: 'request_failed'};
     A.busy = false;
-    A.r = r; A.rWho = who; A.rPart = part; A.anyway = false;
+    A.r = r; A.rWho = who; A.rPart = part; A.anyway = false; A.state = typeof r?.lineState === 'string' && ahHex(r.lineState) ? r.lineState : '';
     if (r?.hash) AHN[r.hash] = r;
     wdRender(true);
     $('.ns-hash .ah-res button, .ns-hash .ah-res input')?.focus({preventScroll: true});
@@ -11658,7 +12554,8 @@
   // A look not proven on a console says so there too (clProven).
   function clReview(x, file) {
     // BODY SLIDERS: a slider pick is a line of its own, with or without a look; tested on PS5 by players (1.60.0)
-    return Object.entries(clEdit(x)).flatMap(([who, v]) => [...(v.preset || v.restore ? [v] : []), ...(v.shape ? [{sliders: Object.keys(v.shape).length}] : []), ...(v.custom ? [{hashes: v.custom.length}] : [])].map(v => {
+    return Object.entries(clEdit(x)).flatMap(([who, v]) => [...(v.preset || v.restore ? [v] : []), ...(v.shape ? [{sliders: Object.keys(v.shape).length}] : []), ...(v.resetShape ? [{reset: true}] : []), ...(v.custom ? [{hashes: v.custom.length}] : [])].map(v => {
+      if (v.reset) return {label: `${whoName(who)}: ${T('Reset to default')}`, plain: T(CL_SL_STATUS)};   // resetsliders-164: body sliders back to default
       if (v.sliders) return {label: T(`${whoName(who)}: ${nf.format(v.sliders)} body ${v.sliders === 1 ? 'slider' : 'sliders'}`), plain: T(CL_SL_STATUS)};
       if (v.hashes) return {label: T(`${whoName(who)}: ${nf.format(v.hashes)} custom ${v.hashes === 1 ? 'hash' : 'hashes'}`), plain: T('Experimental, not tested yet')};   // 1.62.0 (anyhash-162)
       const own = v.restore || v.preset === 'own';
@@ -11669,6 +12566,7 @@
   const clSentSl = (who, n) => ({label: T(`${whoName(who)}: ${nf.format(n)} body ${n === 1 ? 'slider' : 'sliders'}`), value: T(CL_SL_STATUS)});
   function clSent(c) {
     if (c?.feature !== 'charlooks' || !['lucia', 'jason'].includes(c.character)) return null;
+    if (c.look === 'sliders' && c.reset) return {label: `${whoName(c.character)}: ${T('Reset to default')}`, value: T(CL_SL_STATUS)};   // resetsliders-164: body sliders reset
     if (c.look === 'sliders') return clSentSl(c.character, c.sliders || 0);
     if (c.look === 'custom') { const n = (c.custom || []).length; return {label: T(`${whoName(c.character)}: ${nf.format(n)} custom ${n === 1 ? 'hash' : 'hashes'}`), value: T('Experimental, not tested yet')}; }   // 1.62.0 (anyhash-162)
     const m = /^(.+) look \((?:Lucia|Jason)\)$/.exec(String(c.label || ''));
@@ -11703,6 +12601,40 @@
     return out;
   }
   const ndCount = x => Object.keys(ndEdit(x)).length;
+  // npcwearmerge-168: wear MULTIPLE NPC render-cache pieces at once (engine npcwear.py, savedit 'npcWear'). Each worn
+  // NPC piece that has a buildable render-cache entry (the read's `offer`) is placed into its own empty second-zone
+  // render-cache slot of the outfit the character HAS ON, so the game draws it; the engine keeps every guard (holes-only
+  // placement, read-back and round-trip verify, and 'no_cache_room' when the per-character slot budget is full). The new
+  // Wardrobe's NPC clothes picker mirrors its worn render-cache pieces into d.npcWear = {who: {kits: [[hash, state]]}},
+  // sent with experimental: true. Experimental and NOT tested on a console yet: placement may not draw in game.
+  const NW_MAX = 64;
+  function nwEdit(x) {
+    const out = {};
+    for (const who of ['lucia', 'jason']) {
+      const v = x?.[who], seen = new Set();
+      if (!v || !Array.isArray(v.kits)) continue;
+      const kits = v.kits.filter(k => Array.isArray(k) && k.length === 2 && clHex(k[0]) && clHex(k[1]) && !seen.has(k[0]) && seen.add(k[0])).slice(0, NW_MAX);
+      if (kits.length) out[who] = {kits: kits.map(k => [k[0], k[1]])};
+    }
+    return out;
+  }
+  const nwCount = x => Object.keys(nwEdit(x)).length;
+  // stage (or clear) a character's merged NPC render-cache pieces in the draft. kits: [[hash, state]] (null/empty clears).
+  // Returns the pieces kept (after the budget cap the caller passes), so the picker can reflect what was actually staged.
+  function nwStage(file, who, kits) {
+    if (!file || !['lucia', 'jason'].includes(who)) return [];
+    const d = draftOf(file);
+    const keep = Array.isArray(kits) ? kits.filter(k => Array.isArray(k) && k.length === 2 && clHex(k[0]) && clHex(k[1])) : [];
+    if (!keep.length) { if (d.npcWear?.[who]) { delete d.npcWear[who]; if (!nwCount(d.npcWear)) delete d.npcWear; } return []; }
+    d.npcWear = {...nwEdit(d.npcWear), [who]: {kits: keep.map(k => [k[0].toLowerCase(), k[1].toLowerCase()])}};
+    return nwEdit(d.npcWear)[who]?.kits || [];
+  }
+  const nwGet = (file, who) => nwEdit(draftOf(file).npcWear)[who]?.kits || [];
+  // the review rows (Save edits' list): one per character with the piece count (English; the page translates as it shows)
+  function nwReview(x) {
+    return Object.entries(nwEdit(x)).map(([who, v]) => ({label: T(`${whoName(who)}: NPC pieces worn with their render data`),
+      plain: T('Experimental, placement not tested on a console yet'), value: '', newValue: v.kits.length}));
+  }
   // 1.63.1 (npcforce): an opt-in, kept in this browser, to force NPC-only clothes onto the character (experimental, the
   // piece may not render). Off by default; when on it is mirrored into the draft (d.npcDress.force) so Save edits sends
   // force: true. The engine still refuses every other way a piece can be bad (npcdress.py plan()).
@@ -11712,6 +12644,18 @@
     return S.wd.ndForce;
   }
   const ND_FORCE_LABEL = 'Try NPC-only clothes (experimental, may not show in game)';
+  // 1.64.0 (forcewear, GitHub #500; dari.anis): a second opt-in, under "Try NPC-only clothes", kept in this browser. On
+  // its own the forced clothes only sit in the outfit the character has on; with this on, a forced piece the character
+  // already owns is also marked worn, so the game loads it on. Off by default; mirrored into the draft (d.npcDress.wear)
+  // only when "Try NPC-only clothes" is also on. A piece only NPCs wear (one the character doesn't own) can't be marked
+  // worn safely offline, so that is left to the console; the engine (npcdress.py) decides per piece.
+  const ND_WEAR_ON = 'sg-npcdress-wear';
+  function ndWearOn() {
+    if (S.wd.ndWearOn == null) { try { S.wd.ndWearOn = localStorage.getItem(ND_WEAR_ON) === '1'; } catch { S.wd.ndWearOn = false; } }
+    return S.wd.ndWearOn;
+  }
+  const ND_WEAR_ON_LABEL = 'Also try to load it on when the save opens (experimental)';
+  const ND_WEAR_ON_NOTE = 'This only works for a piece the character already owns; clothes only NPCs wear are left for you to put on in the game. A console may still not show it, so keep a backup.';
   // the model a character is dressed as: {id: preset id, name} of an NPC look, {mixed: true}, or {own: true}; staged:
   // picked and not in the save yet. null while the save's looks aren't read
   function ndLook(f, who) {
@@ -11775,6 +12719,7 @@
     if (!k.length) return false;
     const next = {...ndEdit(d.npcDress), [who]: {kits: k}};
     if (ndForce()) next.force = true;                  // 1.63.1 (npcforce): carry the opt-in into the sent edit
+    if (ndForce() && ndWearOn()) next.wear = true;     // 1.64.0 (forcewear, #500): also ask the game to load it on
     d.npcDress = next;
     return true;
   }
@@ -11788,8 +12733,10 @@
     const wear = !npc ? '' : staged ? `<p class="nd-staged" role="status">${ic('check')}<span>${esc(T(`Worn now when you save: ${nf.format(staged.kits.length)} pieces, with the NPC look kept.`))}</span>
         <button type="button" class="btn small quiet" data-act="nd-unwear" data-who="${who}">${esc('Don’t wear it now')}</button></p>`
       : `<div class="nd-wear"><label class="check nd-force"><input type="checkbox" data-act="nd-force" data-who="${who}" ${ndForce() ? 'checked' : ''}><span>${esc(T(ND_FORCE_LABEL))}</span></label>
+        ${ndForce() ? `<label class="check nd-wear-on"><input type="checkbox" data-act="nd-wear-on" data-who="${who}" ${ndWearOn() ? 'checked' : ''}><span>${esc(T(ND_WEAR_ON_LABEL))}</span></label>
+        <p class="w3e-fine">${esc(ND_WEAR_ON_NOTE)}</p>` : ''}
         <button type="button" class="btn small" data-act="nd-wear" data-who="${who}" ${kits.length && wdExp() ? '' : 'disabled aria-describedby="nd-wear-why"'}>${ic('hanger')}<span>${esc('Wear it now with this look')}</span></button>
-        ${kits.length ? '' : `<span class="w3e-fine" id="nd-wear-why">${esc('Pick or make an outfit first, then wear it now.')}</span>`}</div>`;
+        ${!wdExp() ? `<span class="w3e-fine" id="nd-wear-why">${esc(WD_EXP_GO)}</span>` : kits.length ? '' : `<span class="w3e-fine" id="nd-wear-why">${esc('Pick or make an outfit first, then wear it now.')}</span>`}</div>`;
     return `<section class="nd-card${npc ? ' is-npc' : ''}" aria-labelledby="nd-h-${who}">
       <div class="nd-top"><h4 id="nd-h-${who}" class="nd-label">${ic('user')}<span>${esc(npc ? T(ndLabel(who, x)) : T(`Dressing ${whoName(who)}`))}</span></h4>
         <span class="wd-tag of-tag-exp">${esc('Experimental, not tested on a PS5 yet')}</span></div>
@@ -11807,7 +12754,16 @@
       S.wd.ndForce = !ndForce();
       try { localStorage.setItem(ND_FORCE, S.wd.ndForce ? '1' : '0'); } catch {}
       const d = draftOf(s.file);
-      if (d.npcDress && ndCount(d.npcDress)) { if (S.wd.ndForce) d.npcDress.force = true; else delete d.npcDress.force; }
+      if (d.npcDress && ndCount(d.npcDress)) {
+        if (S.wd.ndForce) d.npcDress.force = true; else { delete d.npcDress.force; delete d.npcDress.wear; }
+        if (!(S.wd.ndForce && ndWearOn())) delete d.npcDress.wear;   // 1.64.0 (forcewear, #500): wear needs force on
+      }
+    }
+    else if (a === 'nd-wear-on') {                     // 1.64.0 (forcewear, #500): the load-it-on opt-in, kept in this browser
+      S.wd.ndWearOn = !ndWearOn();
+      try { localStorage.setItem(ND_WEAR_ON, S.wd.ndWearOn ? '1' : '0'); } catch {}
+      const d = draftOf(s.file);
+      if (d.npcDress && ndCount(d.npcDress)) { if (S.wd.ndWearOn && ndForce()) d.npcDress.wear = true; else delete d.npcDress.wear; }
     }
     else if (a === 'nd-unwear') { ndWear(s.file, who, null); toast('It won’t be worn now. The outfit stays in your edits.', 'ok'); }
     else if (a === 'nd-wear') {
@@ -11853,6 +12809,43 @@
     </div>`;
   }
 
+  // 1.65.0 (kerosene-165): Add a character (Kerosene). POST /api/charlooks/custom parses a pasted Kerosene line or
+  // JSON dump into a session-only look (no save read or write); the panel (nsAddCharHtml) and its listeners live with
+  // NPC swap, but the request itself is made here, next to the other Character looks requests, so the NPC swap section
+  // asks no /api route of its own (test_npcswap_159).
+  async function addcAdd(who) {
+    const A = S.wd.addc ||= {}, box = $(`[data-addc-text][data-who="${CSS.escape(who)}"]`);
+    if (box) A.text = box.value;
+    if (!String(A.text || '').trim()) { toast(T('Paste a Kerosene line or a character dump first.')); box?.focus(); return; }
+    A.busy = true; wdRender(true);
+    try {
+      const r = await api('/api/charlooks/custom', {who, dump: String(A.text || ''), name: String(A.name || '')});
+      A.busy = false; A.r = r; A.rWho = who;
+      if (r && r.ok) {
+        CL_ADDED.lucia = (r.looks?.lucia || []); CL_ADDED.jason = (r.looks?.jason || []);
+        A.text = '';
+        for (const f in S.items) if (S.items[f]?.charLooks) clMergeCustom(S.items[f].charLooks);
+        const n = (r.added || []).length;
+        toast(T(`${n} ${n === 1 ? 'character' : 'characters'} added to the list above. Written when you pick and save.`), 'ok');
+      } else if (r && r.refused) {
+        toast(r.refused === 'no_kits' ? T('None of those kits can be placed in a look.') : r.refused === 'too_many' ? T('That is as many added characters as you can keep at once.') : T('That isn’t a character Save Garage can read.'), 'error');
+      }
+    } catch { A.busy = false; toast(T('Save Garage couldn’t add that character. Try again.'), 'error'); }
+    wdRender(true);
+    $(`[data-addc-text][data-who="${CSS.escape(who)}"]`)?.focus({preventScroll: true});
+  }
+  async function addcRemove(who, id, all) {
+    try {
+      const r = await api('/api/charlooks/custom', all ? {who, clear: true} : {who, remove: id});
+      if (r && r.ok) {
+        CL_ADDED.lucia = (r.looks?.lucia || []); CL_ADDED.jason = (r.looks?.jason || []);
+        (S.wd.addc ||= {}).r = null;
+        for (const f in S.items) if (S.items[f]?.charLooks) clMergeCustom(S.items[f].charLooks);
+      }
+    } catch { toast(T('Save Garage couldn’t update the added characters. Try again.'), 'error'); }
+    wdRender(true);
+  }
+
   // ---- NPC swap (1.59.0, npcswap; owner: "a section called npc swap and have all the npc swap stuff in there so its easy
   // to navigate etc and select who you want to swap too"). One Edit section (SECTIONS 'npcswap', the hub's Play as card
   // its task card) for every look swap: who is changing (Lucia or Jason, with the look each has now), a search, the
@@ -11869,16 +12862,19 @@
   // Wardrobe's sheet, Find a feature, Help, the Experimental options list) lead here (nsOpen).
   const NS_PAGE = 48;
   const NS_FILTERS = [['all', 'All'], ['proven', 'Proven on console'], ['players', 'Confirmed by players'], ['story', 'Story characters'], ['people', 'Other people']];
-  const nsMatch = (p, f) => f === 'all' || (f === 'proven' ? clProven(p) : f === 'players' ? clPlayers(p) : clGroup(p) === f);
-  // the groups in the list: proven looks first, then the ones players confirmed, then story characters, other people
-  const nsGroup = p => (clProven(p) ? 'proven' : clPlayers(p) ? 'players' : clGroup(p));
-  const NS_RANK = {proven: 0, players: 1, story: 2, people: 3};
+  // 1.65.0 (kerosene-165): a character the player added this session ("Add a character (Kerosene)", p.custom) is shown
+  // first, in its own group, above the catalogue; it matches the All filter and a search like any other look
+  const nsMatch = (p, f) => p.custom ? f === 'all' : f === 'all' || (f === 'proven' ? clProven(p) : f === 'players' ? clPlayers(p) : clGroup(p) === f);
+  // the groups in the list: the session's added characters first, then proven looks, the ones players confirmed, story
+  // characters, other people
+  const nsGroup = p => (p.custom ? 'added' : clProven(p) ? 'proven' : clPlayers(p) ? 'players' : clGroup(p));
+  const NS_RANK = {added: -1, proven: 0, players: 1, story: 2, people: 3};
   const nsSort = list => [...list].sort((a, b) => NS_RANK[nsGroup(a)] - NS_RANK[nsGroup(b)]
     || String(a.name).localeCompare(String(b.name), 'en', {sensitivity: 'base'}));
   // what a filter and a search show (a search on the name and the game's model name, accents ignored)
   function nsShown(list, f, q) {
     const words = clFold(q).split(/\s+/).filter(Boolean);
-    return nsSort(list).filter(p => nsMatch(p, f) && words.every(w => clFold(`${p.name} ${clAka(p)} ${p.model || ''}`).includes(w)));
+    return nsSort(list).filter(p => nsMatch(p, f) && words.every(w => clFold(`${p.name} ${clAka(p)} ${p.model || ''}`).includes(w) || clModelHit(p.model, w)));
   }
   const nsCount = d => clCount(d.charLooks) + ['lucia', 'jason'].filter(w => lpOn(d.lookPiercings, w)).length + (d.mmChar?.model?.id ? 1 : 0);
   // where a look comes from, in a few words
@@ -11923,6 +12919,25 @@
     return `<section class="ns-step" aria-labelledby="ns-who-h"><h3 class="wd3-step-h" id="ns-who-h">Who are you changing?</h3>
       <div class="ns-who" role="group" aria-labelledby="ns-who-h">${card('lucia')}${card('jason')}</div></section>`;
   }
+  // 1.65.0 (cachecover): the cache-coverage preview. The engine's 'coverage' of a look (charlooks.cache_coverage):
+  // {full, parts: {face, hair, body: 'full' | 'partial' | 'none'}}. A spawned ped draws each part from the render
+  // cache; a part with no built cache entry loads the game's own default for that part (wrong hair colour, Lucia's or
+  // Jason's own body), which players used to find only by transferring the save to a PS5 and loading it. The card now
+  // says, before any transfer, which parts will show and which load the default. Honest and unobtrusive: one small
+  // row. The own look never reaches here (filtered out of the list).
+  const CL_COV_MISS = {
+    face: {none: 'The face loads the game’s default.', partial: 'Part of the face loads the game’s default.'},
+    hair: {none: 'The hair loads the game’s default.', partial: 'The hair colour may load the game’s default.'},
+    body: {none: 'The body loads the game’s default.', partial: 'Part of the body loads the game’s default.'}};
+  const CL_COV_FULL = 'The whole look will show in the game.';
+  function nsCov(p) {
+    const c = p.coverage;
+    if (!c || !c.parts) return '';
+    if (c.full) return `<span class="ns-card-cov is-ok">${sign('tested')}<span>${esc(CL_COV_FULL)}</span></span>`;
+    const miss = ['face', 'hair', 'body'].filter(g => c.parts[g] !== 'full')
+      .map(g => `<span class="ns-card-cov is-miss">${sign('caution')}<span>${esc(CL_COV_MISS[g][c.parts[g]] || CL_COV_MISS[g].none)}</span></span>`);
+    return miss.join('');
+  }
   // one look as a card: its initial, name, where it comes from, its status and Select (or Picked and Remove pick)
   function nsCard(p, who, pick, nowId, on) {
     const picked = pick?.preset === p.id, st = clStatus(p);
@@ -11933,7 +12948,7 @@
       : `<button type="button" class="btn small${st === 'untested' ? '' : ' primary'}" data-act="ns-use" data-who="${who}" data-id="${esc(p.id)}" aria-label="${esc(T('Select'))}: ${esc(p.name)}" ${on ? '' : 'disabled'}>${esc('Select')}</button>`;
     return `<li class="ns-card is-${st}${picked ? ' is-picked' : ''}" data-nsid="${esc(p.id)}">${npcfFace(p, paAv(p.id, p.name))}
         <span class="ns-card-txt"><b class="ns-card-n" data-no-i18n>${esc(p.name)}</b>${nowId === p.id ? ` <span class="ns-card-now">${esc('Look now')}</span>` : ''}
-          <span class="ns-card-from">${nsFrom(p, who)}</span><span class="ns-card-tag">${CL_TAG[st](p)}</span>${pc}${clSkinU(p) ? `<span class="ns-card-skin">${esc(CL_SKIN)}</span>` : ''}${clNote(p) ? `<span class="ns-card-note">${esc(clNote(p))}</span>` : ''}</span>
+          <span class="ns-card-from">${nsFrom(p, who)}</span><span class="ns-card-tag">${CL_TAG[st](p)}</span>${pc}${clSkinU(p) ? `<span class="ns-card-skin">${esc(CL_SKIN)}</span>` : ''}${clNote(p) ? `<span class="ns-card-note">${esc(clNote(p))}</span>` : ''}${nsCov(p)}</span>
         <span class="ns-card-act">${act}</span></li>`;
   }
   // the search, the filters (with their counts) and the cards, a page at a time; a picked look always shows, at the top
@@ -11945,7 +12960,7 @@
     const chip = ([k, label]) => `<button type="button" class="ga-pill${f === k ? ' is-on' : ''}" data-act="ns-f" data-f="${k}" data-who="${who}" aria-pressed="${f === k}"><span>${esc(label)}</span><span class="n" data-no-i18n>${nf.format(list.filter(p => nsMatch(p, k)).length)}</span></button>`;
     const tools = `<div class="ns-tools"><div class="finder wd-tools"><span class="search">${ic('search')}<input type="search" placeholder="${esc(T('Search characters, like “Nicole” or “police”'))}" aria-label="${esc(T('Search characters'))}" value="${esc(q)}" data-ns-q data-who="${who}" autocomplete="off" spellcheck="false"></span></div>
         <div class="wd-mode-bar ns-filters" role="group" aria-label="${esc(T('Which characters'))}">${NS_FILTERS.map(chip).join('')}</div></div>`;
-    const heads = {proven: 'Proven on console', players: 'Confirmed by players', story: 'Story characters', people: 'Other people'};
+    const heads = {added: 'Added this session', proven: 'Proven on console', players: 'Confirmed by players', story: 'Story characters', people: 'Other people'};
     let html = '', open = '';
     for (const p of page) {
       const g = p === extra ? 'picked' : nsGroup(p);
@@ -11964,7 +12979,10 @@
   // Advanced: the player model swap, Character glitches' own controls, behind the same Experimental gate
   function nsAdvanced(s, who) {
     const f = s.file, d = draftOf(f), R = MC.data[f], st = mcStaged(s, who);
-    const head = `<div class="ns-adv-head"><h3 id="ns-adv-h">Advanced: Player model swap</h3>${riskTag('experimental')}</div>`;
+    // 1.67.0 (rd167b): advanced, long and experimental, so it folds away like Money's quiet disclosure rows; opens on its
+    // own when a model swap is already staged, otherwise its open state is kept
+    const on = !!d.mmChar?.model;
+    const head = `<summary class="ns-fold-h"><span class="icon" aria-hidden="true">${ic('chevron-down')}</span><h3 id="ns-adv-h">Advanced: Player model swap</h3>${riskTag('experimental')}</summary>`;
     const warn = `<p class="callout warn mc-warn">${esc(T(MC_WARN))}</p>`;   // Character glitches' own warning
     const lead = `<p class="note">${esc('Changes the model the save loads the player in as, in place of the looks above. It is not a look: the game may not show it at all.')}</p>`;
     let body;
@@ -11974,15 +12992,16 @@
       body = !R ? loading('Reading this save…') : R.error && !R.characters ? `<p class="note">Can’t read the characters in this save. <span data-no-i18n>(${esc(R.error)})</span></p>` : mcModelSwap(s, R, st);
     }
     const more = `<p class="note"><span>${esc('More character glitches, any look piece, NPC hair and tattoos, are in Wardrobe and gear, Tools & hair.')}</span> <button type="button" class="link" data-act="ns-tools" data-who="${who}">${esc('Open Tools & hair')}</button></p>`;
-    return `<section class="group ns-adv${d.mmChar?.model ? ' is-on' : ''}" id="ns-adv" aria-labelledby="ns-adv-h">${head}${warn}${lead}${body}${more}</section>`;
+    return `<details class="group ns-adv ns-fold${on ? ' is-on' : ''}" id="ns-adv" data-keep="nsAdvFold" ${on || S.keep.nsAdvFold ? 'open' : ''}>${head}<div class="ns-fold-body">${warn}${lead}${body}${more}</div></details>`;
   }
   // Custom hash's part and slot pickers, its box and its form (the rest is with Character looks, nsHashHtml)
   document.addEventListener('change', e => {
     const el = e.target;
-    if (!el.matches?.('[data-ah-part], [data-ah-slot], [data-ah-anyway]')) return;
+    if (!el.matches?.('[data-ah-part], [data-ah-slot], [data-ah-anyway], [data-ah-state]')) return;
     const A = S.wd.ah ||= {}, box = $(`#ah-hash-${CSS.escape(el.dataset.who || '')}`);
     if (box) A.text = box.value;
     if (el.dataset.ahAnyway !== undefined) { A.anyway = el.checked; return; }
+    if (el.dataset.ahState !== undefined) { A.state = el.value; return; }
     if (el.dataset.ahPart !== undefined) A.part = el.value; else A.slot = el.value;
     A.r = null;                                  // a check is for one part (and slot)
     wdRender(true);
@@ -11994,8 +13013,20 @@
     e.preventDefault();
     if (wdExp()) ahCheck(e.target.dataset.who === 'jason' ? 'jason' : 'lucia');
   });
+  // 1.65.0 (kerosene-165): Add a character (Kerosene)'s textarea, name and Add button (nsAddCharHtml)
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.matches?.('[data-addc-text]')) (S.wd.addc ||= {}).text = el.value;
+    else if (el.matches?.('[data-addc-name]')) (S.wd.addc ||= {}).name = el.value;
+  });
+  document.addEventListener('submit', e => {
+    if (!e.target.matches?.('[data-addc-form]')) return;
+    e.preventDefault();
+    if (wdExp()) addcAdd(e.target.dataset.who === 'jason' ? 'jason' : 'lucia');
+  });
   function panelNpcSwap(s) {
     const R = S.items[s.file]?.charLooks, W = S.wd, who = W.who === 'jason' ? 'jason' : 'lucia';
+    clMergeCustom(R);                          // 1.65.0 (kerosene-165): this session's added characters, at the front
     npcfLoad();                                // the looks' face pictures (npcfaces), when the assets have them
     const on = wdExp(), c = R?.characters?.[who];
     const head = `<div class="section-head ns-head"><h2>NPC swap</h2>${riskTag('experimental')}
@@ -12005,22 +13036,22 @@
         <p class="note${on ? ' warn' : ''}" id="ns-exp-help">${esc(on ? 'Experimental options are on: you can select a character.' : 'Turn on Experimental options to pick a character. The same switch is at the top of Wardrobe and gear.')}</p></div>`;
     const warn = `<div class="callout danger"><strong>${esc('Experimental, not tested on a PS5.')}</strong> <span>${esc('The game may not show the new look, or may show it broken (no face, or the wrong skin). Keep a backup of your save.')}</span></div>`;
     const top = head + gate + warn + clHowFold(R, who);
-    if (!R?.characters) return top + `<div class="callout">${esc('Character looks can’t read this save.')}</div>`;
+    // 1.67.0 (rd167b): the whole page in one centred column, like the approved Money page (.mx-page)
+    const wrap = h => `<div class="ns-page">${h}</div>`;
+    if (!R?.characters) return wrap(top + `<div class="callout">${esc('Character looks can’t read this save.')}</div>`);
     const cw = clNowOf(s, R, who);           // 1.60.0 (npcnow): the warning, as the now line, from the save as last written
     const whoHtml = nsWho(s, R, who) + (cw?.cacheMissing && CL_SKIP[who] ? `<div class="callout warn cl-skip" role="note">${sign('caution')}<span>${esc(CL_SKIP[who])}</span></div>` : '');
-    if (!c || c.problem) return top + whoHtml + wd3Problem({title: who === 'jason' ? 'Jason’s look can’t be changed in this save' : 'Lucia’s look can’t be changed in this save',
-      what: esc(ERR['save_' + (c?.problem || 'looks_layout')] || ERR.save_looks_layout), fix: esc('Load a save the game wrote after the prologue, then try again.')})
-      + (c?.detail ? `<p class="note" data-no-i18n>${esc(c.problem + ': ' + c.detail)}</p>` : '') + nsAdvanced(s, who);
+    if (!c || c.problem) return wrap(top + whoHtml + clProblemCard(who, c) + nsAdvanced(s, who));
     const pick = clEdit(draftOf(s.file).charLooks)[who], list = (R.presets?.[who] || []).filter(p => p.id !== 'own');
     const back = clBackHtml(s, who, c, pick, on || !!pick, 'ns');
     const pierce = clPierceFixHtml(s, who, c, 'ns');   // 1.62.0 (piercebuy, GitHub #400)
     const pickHtml = `<section class="group ns-pick" aria-labelledby="ns-pick-h"><div class="ns-pick-head"><h3 id="ns-pick-h">${esc(who === 'jason' ? 'Who should Jason look like?' : 'Who should Lucia look like?')}</h3></div>
         ${back}${pierce}${clPartsHtml(who, list, pick, on || !!pick, c)}
         ${list.length ? nsList(s, who, list, pick, cw?.now, on) : `<p class="note">${esc('No character looks for this body yet.')}</p>`}
-        <div class="note cl-after">${clSteps(clAuto(s))}<p>${esc(CL_STEP_WRONG)}</p></div></section>${nsHashHtml(s, who, c, pick, on)}`;
+        <div class="note cl-after">${clSteps(clAuto(s))}<p>${esc(CL_STEP_WRONG)}</p></div></section>${nsHashHtml(s, who, c, pick, on)}${nsAddCharHtml(s, who, on)}`;
     // 1.59.1: the body sliders (Character looks' own block and actions) in the play-as hub too; 1.62.0: in Body sliders,
     // their own section, with a link here where they were (bsLink)
-    return top + whoHtml + pickHtml + bsLink(who, c, on || !!pick) + nsAdvanced(s, who);
+    return wrap(top + whoHtml + pickHtml + bsLink(who, c, on || !!pick) + nsAdvanced(s, who));
   }
   // open NPC swap (for a character, or at its Advanced part); on another step it opens the Edit step first
   function nsOpen(who, adv) {
@@ -12042,24 +13073,40 @@
         <input type="text" class="cl-sl-code" id="cl-sl-code-${who}" data-no-i18n spellcheck="false" autocomplete="off" placeholder="SGBODY1-…" maxlength="${CL_CODE_MAX}" value="${esc(S.wd.bsTyped || '')}" aria-describedby="bs-code-d" ${on ? '' : 'disabled'}>
         <button type="button" class="btn small" data-act="cl-sl-paste" data-who="${who}" ${on ? '' : 'disabled'}>${esc('Use this code')}</button><button type="button" class="btn small quiet" data-act="cl-sl-copy" data-who="${who}">${ic('copy')}<span>${esc('Copy my body code')}</span></button></div>
       <p class="note" id="bs-code-d">${esc('A body code starts with SGBODY1. It sets the sliders to the code’s amounts, for Lucia or Jason. Nothing changes in your save until you save your edits.')}</p></div>`;
-  // the approximate 3D preview's entry and host (GitHub #465; the viewer lives in ui/body3d.js, mounted by b3dMount).
-  // Kept next to panelBodySliders so the section's own render path has them. The button opens or closes the preview;
-  // the host is only drawn once opened (S.wd.body3d), so nothing of the viewer loads until a player asks for it
+  // the approximate 3D preview's entry and host (GitHub #465; the real body is loaded and shaped by b3dSync through
+  // viewer3d.js and ui/body3d.js, mounted by b3dMount). Kept next to panelBodySliders so the section's own render path
+  // has them. The button opens or closes the preview; the host is only drawn once opened (S.wd.body3d), so nothing of
+  // the viewer or the model loads until a player asks for it
   const b3dButton = who => `<button type="button" class="btn small${S.wd.body3d ? '' : ' quiet'} b3d-btn" data-act="bs-3d" data-who="${who}" aria-pressed="${!!S.wd.body3d}"${S.wd.body3d ? ' aria-controls="b3d-box"' : ''}>${ic(S.wd.body3d ? 'x' : 'eye')}${S.wd.body3d ? 'Close the 3D preview' : 'View in 3D (approximate)'}</button>`;
   const b3dPlace = who => !S.wd.body3d ? '' : `<div class="b3d" id="b3d-box" data-b3d-host data-who="${who}">
       <div class="callout caution b3d-banner" role="note"><span class="risk caution">${sign('caution')}${esc('Experimental')}</span>
         <p><strong>Approximate preview</strong><span aria-hidden="true">. </span><span>${esc('A rough 3D guide built from the slider values. It is not the exact body the game shows, which can only be made in the game.')}</span></p></div>
-      <div class="b3d-slot"></div>
+      <div class="b3d-picks">
+        <label>${esc(T('3D model'))}<select data-b3d-model data-no-i18n></select></label>
+        <label>${esc(T('Outfit'))}<select data-b3d-fit data-no-i18n></select></label>
+      </div>
+      <div class="b3d-stage">
+        <div class="b3d-slot"></div>
+        <div class="b3d-dots" hidden>${[['Chest','Spine3'],['Belly','Spine1'],['Hips','Pelvis'],['Arms','L_Forearm'],['Arms','R_Forearm'],['Legs','L_Calf'],['Legs','R_Calf'],['Neck','Neck0']].map(([r,bone]) =>
+          `<button type="button" data-act="bs-region" data-b3d-region="${r}" data-bone="${bone}" aria-label="${esc(T(r))}" title="${esc(T(r))}"></button>`).join('')}</div>
+      </div>
+      <div class="b3d-overlay">
+        <button type="button" class="btn small" data-act="bs-detail" hidden aria-pressed="false">HD+</button>
+        <button type="button" class="btn small" data-act="bs-before" aria-pressed="false">${esc(T('Saved shape'))}</button>
+        <button type="button" class="btn small" data-act="bs-dots" aria-pressed="false">${esc(T('Dots'))}</button>
+      </div>
       <p class="b3d-msg" role="status" aria-live="polite"></p>
       <div class="m3d-tools b3d-tools" role="group" aria-label="View controls">
+        ${[['front','Front'],['leftSide','Side'],['back','Back'],['face','Face'],['torso','Upper body'],['legs','Legs'],['feet','Feet']].map(([d,label]) =>
+          `<button type="button" class="btn small quiet" data-act="bs-3d-do" data-do="${d}">${esc(T(label))}</button>`).join('')}
         <button type="button" class="btn small quiet" data-act="bs-3d-do" data-do="left"><span aria-hidden="true">⟲</span> Turn left</button>
         <button type="button" class="btn small quiet" data-act="bs-3d-do" data-do="right">Turn right <span aria-hidden="true">⟳</span></button>
         <button type="button" class="btn small quiet" data-act="bs-3d-do" data-do="in">${ic('plus')}Zoom in</button>
         <button type="button" class="btn small quiet" data-act="bs-3d-do" data-do="out">${ic('minus')}Zoom out</button>
         <button type="button" class="btn small quiet" data-act="bs-3d-do" data-do="reset">${ic('refresh')}Reset view</button>
-        <button type="button" class="btn small quiet" data-act="bs-3d-spin" aria-pressed="${!!B3.viewer?.spin}">${ic('refresh')}Turntable</button>
+        <button type="button" class="btn small quiet" data-act="bs-3d-spin" aria-pressed="${!!B3.spin}">${ic('refresh')}Turntable</button>
       </div>
-      <p class="note b3d-note">${esc('The figure is stylized on purpose. Weight, muscle, chest, butt, hips and thighs change the matching part of the body.')}</p>
+      <p class="note b3d-note">${esc('These model and outfit choices only affect the preview. Clothing fit and body shape may differ in game.')}</p>
       <div class="m3d-opts">${m3dQualitySel()}</div>${m3dWhyNote()}</div>`;
   function panelBodySliders(s) {
     const R = S.items[s.file]?.charLooks, who = S.wd.who === 'jason' ? 'jason' : 'lucia';
@@ -12072,15 +13119,16 @@
     const wrap = h => `<div class="bs-view">${h}</div>`;
     if (!R?.characters) return wrap(head + `<div class="callout">${esc('Character looks can’t read this save.')}</div>`);
     const whoHtml = nsWho(s, R, who);
-    if (!c || c.problem) return wrap(head + whoHtml + wd3Problem({title: who === 'jason' ? 'Jason’s look can’t be changed in this save' : 'Lucia’s look can’t be changed in this save',
-      what: esc(ERR['save_' + (c?.problem || 'looks_layout')] || ERR.save_looks_layout), fix: esc('Load a save the game wrote after the prologue, then try again.')})
-      + (c?.detail ? `<p class="note" data-no-i18n>${esc(c.problem + ': ' + c.detail)}</p>` : ''));
+    if (!c || c.problem) return wrap(head + whoHtml + clProblemCard(who, c));
     const pick = clEdit(draftOf(s.file).charLooks)[who], card = clSliders(s, who, R, c, pick, on || !!pick, true);
     if (!card) return wrap(head + whoHtml + `<div class="callout">${esc('Character looks can’t read this save.')}</div>`);
     // the approximate 3D preview (GitHub #465): a button that opens a live figure built from the slider amounts, and
-    // the figure's host, both inside this section only (never NPC swap or Wardrobe)
+    // the figure's host, both inside this section only (never NPC swap or Wardrobe). Once open, the figure docks to the
+    // side on a wide screen (CSS .bs-grid.is-docked: a position:sticky column) so it stays in view and updates live
+    // while the sliders below are dragged; on a narrow screen it falls back to stacking above the sliders as before
     const preview = `<div class="bs-3d"><div class="row bs-3d-head">${b3dButton(who)}</div>${b3dPlace(who)}</div>`;
-    return wrap(head + gate + whoHtml + `<section class="group bs-sec" aria-label="${esc(T('Body sliders'))}">${bsCode(who, on)}${preview}${card}</section>`);
+    const grid = `<div class="bs-grid${S.wd.body3d ? ' is-docked' : ''}">${preview}${card}</div>`;
+    return wrap(head + gate + whoHtml + `<section class="group bs-sec" aria-label="${esc(T('Body sliders'))}">${bsCode(who, on)}${grid}</section>`);
   }
   // open Body sliders (for a character); on another step it opens the Edit step first
   function bsOpen(who) {
@@ -12105,14 +13153,23 @@
       $(a === 'ns-f' ? `[data-act="ns-f"][data-f="${CSS.escape(W.nsF)}"]` : '[data-act="ns-more"]')?.focus({preventScroll: true});
       return;
     }
+    if (a === 'ns-ah-where') {                       // Boyley1996 (local change): Part and Slot from the drawing data
+      const A = S.wd.ah ||= {};
+      if (!ahParts(who).includes(b.dataset.part)) return;
+      A.part = b.dataset.part; A.slot = b.dataset.part === 'piece' ? (b.dataset.slot || '') : A.slot;
+      A.text = A.r?.hash || A.text;
+      await ahCheck(who);
+      return;
+    }
     if (a === 'ns-ah-add' || a === 'ns-ah-x') {      // 1.62.0 (anyhash-162): a custom hash into the pick, or out of it
       const A = S.wd.ah || {}, r = A.r;
       if (a === 'ns-ah-x') { await onCharLooks('cl-ah-x', {dataset: {who, i: b.dataset.i}}); $('.ns-hash .ah-list button, #ns-hash-h')?.focus({preventScroll: true}); return; }
       if (!wdExp() || !r?.hash || A.rWho !== who || !['ok', 'unknown'].includes(r.verdict)) return;
       if (r.verdict === 'unknown' && !A.anyway) { toast(T('Tick “Write it anyway” first: Save Garage doesn’t know this hash.')); $('[data-ah-anyway]')?.focus(); return; }
-      const e = {part: A.rPart, hash: r.hash, ...(A.rPart === 'piece' && r.slot ? {slot: r.slot} : {}), ...(r.verdict === 'unknown' ? {anyway: true} : {})};
+      const st = Array.isArray(r.states) && r.states.includes(A.state) && A.state !== AH_BASE ? A.state : '';
+      const e = {part: A.rPart, hash: r.hash, ...(A.rPart === 'piece' && r.slot ? {slot: r.slot} : {}), ...(r.verdict === 'unknown' ? {anyway: true} : {}), ...(st ? {state: st} : {})};
       await onCharLooks('cl-ah-add', {dataset: {who}, ahEntry: e});
-      A.r = null; A.text = ''; A.anyway = false;
+      A.r = null; A.text = ''; A.anyway = false; A.state = '';
       wdRender(true);
       $('.ns-hash .ah-list')?.scrollIntoView({block: 'nearest'});
       $('[data-ah-hash]')?.focus({preventScroll: true});
@@ -12129,6 +13186,23 @@
   // and tattoo shops working, and point to Story hairstyles and the Remove button. Hair picks are one per character per
   // edit (a new pick replaces the earlier one) unless S.wd.hairMulti, the override switch shown in the Hair category.
   const WD_SALON = new Set(['hair', 'cosmetics', 'tattoos']);
+  // 1.64.0 (GitHub #108, gta-main-41): hand-picking from the Hair, Makeup and Tattoos category lists can recreate the
+  // same salon break Add everything avoids (WD_ADD_ALL_SKIP). The first staged pick from one of these categories, per
+  // character per session, asks the player to confirm they have read what it can do and points at the recovery button
+  // and the Story hairstyle picker. Confirming records that category and character so it does not nag again this
+  // session; it changes nothing about how a pick is staged or written.
+  const wdSalonSeen = new Set();
+  function wdSalonConfirm(cat, who) {
+    if (!WD_SALON.has(cat)) return true;
+    const key = who + '|' + cat;
+    if (wdSalonSeen.has(key)) return true;
+    const msg = [T('Adding more hair, make-up or tattoos than your current style can break the in-game salon, so hair, make-up and nail colours stop applying: they show a tick at the salon and mirror but none goes on.'),
+      T('If that happens, use the Remove hair, make-up and tattoos button under Tools and hair, then buy them again in the game.'),
+      T('To change your hair, the Story hairstyle picker writes the look safely. Go on?')];
+    if (!confirm(msg.join('\n\n'))) return false;
+    wdSalonSeen.add(key);
+    return true;
+  }
   // 1.52.0, "Worn by other characters" (engine npcgarments.py, dev_notes/npc_clothing.md): catalogue garments that story
   // characters wear in the game's own data, exactly (wb) or the same garment in another colour (wm). Only items Lucia or
   // Jason can own are listed; the rest of the NPCs' clothes have no shop item, and the game takes them off on reload.
@@ -12517,8 +13591,12 @@
   // 1.57.0 (vitherenegade): and the face piercings the shop sells (catalogue piercings in the main list, l 1): Add everything
   // put all 28 of Lucia's in, a form the game writes only for the ones bought, and stray ones came back on her
   // (engine lookrepair.py SHOP PIERCINGS); the Piercings category's own Add all still adds them
+  // 1.64.0 (lilchungus999): and the Body Armor vest's colours (the one slot the game keeps a single vest at, engine
+  // items.py ONE VEST ROW): Add everything and Unlock all clothing wrote them as extra rows there, which reverted a
+  // vest bought in a colour back to black on load; pick a colour one at a time, after Remove body armour under World
+  const WD_VEST_SLOT = '9fd13851';     // slotid_wardrobe_armor_torso: every catalogue item here is a vest
   const wdBulkOK = e => (S.wd.story || !e.tg.includes('story')) && (S.wd.watch || !e.tg.includes('watch')) && !e.tg.includes('anycamo')
-    && !(e.k === 'piercing' && e.l === 1);
+    && !(e.k === 'piercing' && e.l === 1) && e.s !== WD_VEST_SLOT;
   // 1.57.0 (zymdog, Discord, 10 Dec 2026: the game crashed after Add all in this category for several guns, and the page
   // said "Not as the game writes it"): Add all for one gun picks only what the game itself keeps on a gun (engine
   // items.py WHAT ONE GUN HOLDS, gungear.py WHAT THE GAME WRITES): 3 kits, 2 of them variants at most (1.60.0: more on the
@@ -12571,8 +13649,11 @@
     let held = 0;
     const add = (c, g, shown) => {
       const list = (shown ? wdFiltered : wdOffered)(file, who, c, g);
+      // 1.64.0 (vestpolish-160): a category's own Add all (Other clothing holds the vests) leaves the body armour vest
+      // slot out too, like Add everything and Unlock all clothing (wdBulkOK), so it never stages vest colours the game
+      // collapses to one row. Picking one vest by hand still works (wdSet, not this filter).
       for (const e of c === 'gear' ? wdGearBulk(file, who, g, shown ? list : list.filter(wdBulkOK)) : list)
-        if (shown ? !e.tg.includes('anycamo') : wdBulkOK(e)) {
+        if (shown ? (!e.tg.includes('anycamo') && e.s !== WD_VEST_SLOT) : wdBulkOK(e)) {
           if (pend.has(e.id)) { held++; heldIds.push(e.id); continue; }
           const gg = c === 'gear' ? g : e.k === 'weapon_kit' ? e.g?.[0] : '', key = wdKey(who, e.id, gg);
           if (!draftOf(file).items?.[key]) added.push([key, e, gg]);
@@ -12704,7 +13785,7 @@
       const tabsEl = $('.wd-tabs');
       if (tabsEl && WDX) {
         const who = S.wd.who, gunsHere = [...wdGuns(s.file, who)].filter(g => (WDX.fits[g] || []).length);
-        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'barber', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
+        const sub = ['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'tools'].includes(S.wd.sub) ? S.wd.sub : 'clothing';
         tabsEl.outerHTML = wdSubTabs(s, gunsHere, sub);
       }
       gn3dMount();                               // the gun in 3D with the parts picked now
@@ -12724,6 +13805,9 @@
   function onWardrobe(el) {
     const s = slotOf(S.slot), e = WDX?.byId.get(el.dataset.wdItem);
     if (!s || !e) return;
+    // 1.64.0 (GitHub #108): the first staged pick from Hair, Makeup or Tattoos (per character, per session) confirms the
+    // player has read what hand-picking more of these can do to the salon; declining leaves the box clear and stages nothing
+    if (el.checked && WD_SALON.has(e.cat) && !wdSalonConfirm(e.cat, S.wd.who)) { el.checked = false; return; }
     if (e.cat === 'hair' && el.checked && !S.wd.hairMulti && wdHairTrim(s.file, S.wd.who, e.id)) {   // one hairstyle per character per edit
       wdSet(s.file, S.wd.who, e, '', true);
       toast('Only one hairstyle per character in one edit, so the new pick replaces the earlier one.');
@@ -12791,7 +13875,8 @@
       <div class="ic-out" role="status" aria-live="polite">${icCard(s, who, IC.r)}</div>`;
   }
   function icCard(s, who, r) {
-    if (IC.error) return `<div class="callout danger"><p>${esc(IC.error === 'bad_code' ? 'That isn’t an item code. Use 8 hexadecimal digits, with or without 0x, or an internal name.' : 'Couldn’t look this code up.')}</p></div>`;
+    if (IC.error) return `<div class="callout danger"><p>${esc(IC.error === 'incomplete_code' ? 'This code looks incomplete. An item code is 8 hexadecimal digits, with or without 0x, like 0x0DB60FAF. Check you copied the whole code.'
+      : IC.error === 'bad_code' ? 'That isn’t an item code. Use 8 hexadecimal digits, with or without 0x, or an internal name.' : 'Couldn’t look this code up.')}</p></div>`;
     if (!r) return '';
     const hex = `<span class="fig" data-no-i18n>0x${esc(r.hash.toUpperCase())}</span>`;
     const internal = r.internal ? `<p class="note"><span>Internal name:</span> <code data-no-i18n>${esc(r.internal)}</code></p>` : '';
@@ -13340,9 +14425,11 @@
             <p class="w3e-fine" id="oe-flag-help">The flag is a number the game keeps with each outfit. Nobody knows yet what it does, so leave it at 0 unless the game set another number.</p></div>
           ${kits.length ? `<div class="w3e-adv-sec"><h5>How each piece is worn</h5><p class="w3e-fine">Some pieces can be worn more than one way, like a jacket open or closed. Leave these as they are unless you know what you need.</p>
             <ul class="w3e-states">${stateRows}</ul></div>` : ''}
-          <div class="w3e-adv-sec"><h5>Add a piece by its code</h5><p class="w3e-fine">For codes (hashes) from other tools. The check says if the game can show it.</p>
-            <div class="w3e-adv-row"><input type="text" class="in" data-oe="hash" aria-label="${esc(T('Code, like 0x0DB60FAF'))}" placeholder="0x00000000" autocomplete="off" spellcheck="false" data-no-i18n${W3E.code ? ` value="${esc(W3E.code)}"` : ''}>
-              <button type="button" class="btn small" data-act="oe-add-hash">${ic('plus')}<span>Add</span></button></div></div>
+          <div class="w3e-adv-sec w3e-anyitem" data-oe-anyitem><h5>Add any item</h5><div class="callout danger w3e-force-warn" role="alert"><strong>${esc(T('Warning: forcing a piece the game did not give you'))}</strong><div>${esc(T('This can make the outfit not show in the game, load a default look or a wrong skin, not carry to a console, or in rare cases stop a save loading. It is best effort from community data, it changes the bytes in your save, and it is not tested on a console. Keep a backup first.'))}</div></div><p class="w3e-fine">For codes (hashes) from other tools. Add the code to an outfit above, not the one your character is wearing right now. It shows as "other" when Save Garage does not list the item by name, which is normal. The check says if the game can show it; a piece with an untested way of wearing needs the allow-untested option below turned on.</p>
+            <div class="w3e-adv-row"><input type="text" class="in" data-oe="hash" aria-label="${esc(T('Add any item'))}" placeholder="${esc(T('Type or paste an item code (8 hex), or a whole line with its version'))}" autocomplete="off" spellcheck="false" maxlength="300" data-no-i18n${W3E.code ? ` value="${esc(W3E.code)}"` : ''}>
+              <button type="button" class="btn small" data-act="oe-add-hash">${ic('plus')}<span>Add</span></button></div>
+            <div class="w3e-anyinfo" data-oe-addinfo${oeAnyPreview(who, W3E.code) ? '' : ' hidden'}>${oeAnyPreview(who, W3E.code)}</div>
+            <div class="w3e-anyver" data-oe-verbox${oeVerHtml() && OEV.text === String(W3E.code || '').trim() ? '' : ' hidden'}>${OEV.text === String(W3E.code || '').trim() ? oeVerHtml() : ''}</div></div>
           <div class="w3e-adv-sec"><h5>Copy and reset</h5><div class="w3e-adv-row">
             ${others.length ? `<label class="ga-sel"><span>Duplicate to</span><select data-oe="dup"><option value="">${esc(T('Choose an empty outfit'))}</option>${others.map(sl => `<option value="${sl.slot}">${esc(`Outfit ${c.slots.indexOf(sl) + 1}`)}</option>`).join('')}</select></label>` : ''}
             ${saves.length ? `<label class="ga-sel"><span>Copy to another save</span><select data-oe="copy"><option value="">${esc(T('Choose a save'))}</option>${saves.map(z => `<option value="${esc(z.file)}">${esc(z.subtitle || z.inner || z.file)}</option>`).join('')}</select></label>` : ''}</div>
@@ -13355,11 +14442,13 @@
             <div class="w3e-adv-row"><button class="btn small quiet" data-act="osh-copy" data-key="oe:${who}:${esc(sel)}" ${t?.kits?.length && t.label !== '00000000' ? '' : 'disabled'}>${ic('copy')}<span>Copy code</span></button>
               <button class="btn small quiet" data-act="osh-file" data-key="oe:${who}:${esc(sel)}" ${t?.kits?.length && t.label !== '00000000' ? '' : 'disabled'}>${ic('download')}<span>Download file</span></button>
               <button class="btn small quiet" data-act="osh-open">${ic('upload')}<span>Import a shared outfit</span></button></div></div>
-          ${exp || t?.allowUnwritten || dr.acknowledgeUnverified || dr.allowUntested ? `<div class="w3e-adv-sec is-exp"><h5>Experimental ${riskTag('caution')}</h5>
+          ${exp || t?.allowUnwritten || dr.acknowledgeUnverified || dr.allowUntested || dr.allowSlotClash ? `<div class="w3e-adv-sec is-exp"><h5>Experimental ${riskTag('caution')}</h5>
             <label class="toggle exp-switch"><input type="checkbox" role="switch" data-oe="untested" aria-describedby="oe-untested-warn" ${dr.allowUntested ? 'checked' : ''}><span class="track" aria-hidden="true"></span> <span>Allow pieces with an untested way of wearing</span>${expMark()}</label>
             <p class="w3e-fine" id="oe-untested-warn">For pieces marked “Not tested yet”: they are saved worn the way other colours of them are, or the usual way, and show “Untested: may not show in the game”. The game may hide the whole outfit. Pieces a PS5 showed hiding an outfit stay refused.</p>
             <label class="toggle"><input type="checkbox" role="switch" data-oe="allow" aria-describedby="oe-allow-warn" ${t?.allowUnwritten ? 'checked' : ''} ${t?.kits?.length ? '' : 'disabled'}><span class="track" aria-hidden="true"></span> Allow pieces the game hasn’t given ${esc(whoName(who))} (this outfit only)</label>
             <p class="w3e-fine" id="oe-allow-warn">The game may hide the whole outfit, or drop the piece when the save loads. Pieces a PS5 showed hiding an outfit, and the other character’s clothes, stay refused.</p>
+            <label class="toggle"><input type="checkbox" role="switch" data-oe="slotclash" aria-describedby="oe-slotclash-warn" ${dr.allowSlotClash ? 'checked' : ''}><span class="track" aria-hidden="true"></span> <span>Let two pieces share one part of the body</span>${expMark()}</label>
+            <p class="w3e-fine" id="oe-slotclash-warn">Lets you keep both pieces that go on the same part of the body, like fishnets under a thong or a second layer of socks, instead of one knocking the other off. The game may not show an outfit that has two pieces on one part of the body on a console, so keep a backup. Every other check still applies.</p>
             <label class="toggle"><input type="checkbox" role="switch" data-oe="ack" ${dr.acknowledgeUnverified ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Also save untested ways of wearing a piece and untested names</label></div>`
           : `<p class="w3e-fine">${esc('More options, untested on a PS5, show when you turn on Experimental options at the top of Wardrobe and gear.')}</p>`}
         </div></details>`;
@@ -13369,7 +14458,7 @@
     }
     return head + ndCard(s, who, sel) + o;     // 1.60.0 (npcdress): who is dressed, the model picker, Wear it now
   }
-  async function oeAddHash(s, who, slot, hash) {
+  async function oeAddHash(s, who, slot, hash, pickState) {
     const c = oeChar(s.file, who);
     let st = null;
     try { const r = await api(`/api/equip?file=${encodeURIComponent(s.file)}&who=${who}&hash=${encodeURIComponent(hash)}`); st = r.item?.state; hash = r.item?.hash || hash; }
@@ -13390,16 +14479,32 @@
     if (np?.who?.length && !np.who.includes(who)) { toast(T(NPC_WRONG_OE[np.who[0]])); return; }
     const known = oeKitInfo(c, id);
     const seen = [c.current, ...c.slots].flatMap(x => x?.kits || []).find(k => k.id === id);
-    const state = seen?.state || c.shown?.[id]?.[0] || st || c.modelStates?.[id] || c.guessStates?.[id] || '44e21c90';   // unknown: BASE, which the check flags as unverified
+    const state = (ahHex(pickState) ? pickState : '') || seen?.state || c.shown?.[id]?.[0] || st || c.modelStates?.[id] || c.guessStates?.[id] || '44e21c90';   // unknown: BASE, which the check flags as unverified (Boyley1996 local change: a picked version first)
     const t = oeNow(s.file, who, c, slot) || {kits: [], label: c.labels.find(l => l.name === 'Outfit')?.hash || 'cbe62f7c', flag: 0};
     if (t.kits.some(k => k[0] === id)) return;
-    oeSet(s.file, who, slot, {...t, kits: [...t.kits, [id, state]]});
+    // forceunlock-165: forcing a piece the game hasn't given (an NPC/try-on/unknown code) no longer needs the
+    // Experimental switch turned on first. The slot is written with allowUnwritten so the engine accepts it as an
+    // 'unwritten_garment'; the big red warning above Add any item carries the risk. Every engine validity gate still
+    // fires (bad_state, not_compatible, not_shown on Xbox, hides_outfit, garment_dropped), so an impossible write is
+    // still refused, switch or not. A known catalogue piece is added as before, without flipping the slot's switch.
+    const force = !!tr || !!np || (!known.name && !st), allowed = force || !!t.allowUnwritten;
+    // forcelocalscope-166: a body/skin, body-hair, legs-that-are-skin or full-outfit NPC piece carries its own body
+    // skin and would reset the character's face and torso (a full-ped garment overrides the rendered ped), so it is NOT
+    // forced by default like ordinary clothing: a forced one needs this outfit slot's Experimental "allow pieces the
+    // game hasn't given" switch on first (mirrors ui/wardrobe/browse-other.js skinOrFull). An owned or addable full-body
+    // piece (not forced) is unaffected. Classified from the 3D manifest item (its body/kind flag and raw slot word).
+    const m3it = w3dItem(who, id), m3slot = String(m3it?.slot || '');
+    if (force && !t.allowUnwritten && (m3it?.body === true || m3slot === 'full' || /^body/i.test(m3slot))) {
+      toast(T('A body, skin or full-outfit piece can reset the character’s face and body. Turn on “Allow pieces the game hasn’t given” (Experimental) for this outfit first.'));
+      return;
+    }
+    oeSet(s.file, who, slot, {...t, kits: [...t.kits, [id, state]], ...(force ? {allowUnwritten: true} : {})});
     const maskTip = oeHeads(s.file).has(id) ? HEAD_TIP : oeMasks(s.file).has(id) ? MASK_TIP : '';   // 1.55.0: the car trunk tip; 1.61.0: HEAD_TIP
     const maskLine = maskTip ? ' ' + T(maskTip) : '';
-    if (tr) toast((t.allowUnwritten ? T(tryOnLine(id)) : `${T(tryOnLine(id))} ${T(tryOnHow())}`) + (tr.sub === 'bags' ? ' ' + T(BAG_LINE) : '') + maskLine);
-    else if (np) toast(`${npcName(np) || '0x' + id.toUpperCase()}: ${T(NPC_NOTE)} ${np.confirmed ? npcOkLine(np) : T(NPC_EXP)}${t.allowUnwritten ? '' : ' ' + T(npcAllowLine())}`);
+    if (tr) toast((allowed ? T(tryOnLine(id)) : `${T(tryOnLine(id))} ${T(tryOnHow())}`) + (tr.sub === 'bags' ? ' ' + T(BAG_LINE) : '') + maskLine);
+    else if (np) toast(`${npcName(np) || '0x' + id.toUpperCase()}: ${T(NPC_NOTE)} ${np.confirmed ? npcOkLine(np) : T(NPC_EXP)}${allowed ? '' : ' ' + T(npcAllowLine())}`);
     else if (maskLine) toast(T(maskTip));
-    else if (!known.name && !st) toast(t.allowUnwritten ? 'Added. Save Garage doesn’t know this code: it is saved only because this outfit allows such pieces.' : 'Added. Save Garage doesn’t know this code, so the outfit can’t be saved with it unless you allow such pieces (experimental).');
+    else if (!known.name && !st) toast(allowed ? 'Added. Save Garage doesn’t know this code: it is saved only because you are forcing a piece the game hasn’t given.' : 'Added. Save Garage doesn’t know this code, so the outfit can’t be saved with it unless you allow such pieces (experimental).');
     wdRender(true);
   }
   async function onOutfitEditor(a, b) {
@@ -13515,7 +14620,7 @@
       toast(T('Code copied. Press Add to wear both.'), 'info');
       return;
     }
-    else if (a === 'oe-add-hash') { const v = $('[data-oe="hash"]')?.value.trim(); W3E.code = ''; if (v) await oeAddHash(s, who, sel, v); return; }
+    else if (a === 'oe-add-hash') { const v = $('[data-oe="hash"]')?.value.trim(); W3E.code = ''; if (v) await oeAddHash(s, who, sel, ...(await oeVerPick(who, v))); return; }
     else if (a === 'oe-bare') {                               // Remove all clothing: the game's bare (Nudist) look (barePreset)
       const bare = c.barePreset; if (!bare) return;
       oeSet(s.file, who, sel, {kits: bare.kits.map(k => [...k]), label: bare.label, flag: 0});
@@ -13531,12 +14636,15 @@
     const s = slotOf(S.slot); if (!s) return;
     const who = S.wd.who, c = oeChar(s.file, who), k = el.dataset.oe, sel = OE.sel[s.file]?.[who] || 'current';
     if (k === 'slot') { (OE.sel[s.file] ||= {})[who] = el.value; OE.q = ''; wdRender(true); return; }
-    if (k === 'hash') { W3E.code = el.value; return; }         // typed: the code is read by Add (kept through re-renders)
+    if (k === 'hash') { W3E.code = el.value; oeAnyInfo(); return; }   // typed: the code is read by Add (kept through re-renders); the 3D preview follows it
     if (k === 'q') return;
     if (k === 'ack') { oeDraft(s.file, who).acknowledgeUnverified = el.checked; delete OE.check[s.file]; oeAutoCheck(s.file); wdRender(true); $('[data-oe="ack"]')?.focus({preventScroll: true}); return; }
     if (k === 'untested') {                                    // per character (outfiteditor.py UNTESTED)
       const d = oeDraft(s.file, who); if (el.checked) d.allowUntested = true; else delete d.allowUntested;
       delete OE.check[s.file]; oeAutoCheck(s.file); wdRender(true); $('[data-oe="untested"]')?.focus({preventScroll: true}); return; }
+    if (k === 'slotclash') {                                   // experimental slot-clash relax (outfiteditor.py _slotclash, slotclash-164)
+      const d = oeDraft(s.file, who); if (el.checked) d.allowSlotClash = true; else delete d.allowSlotClash;
+      delete OE.check[s.file]; oeAutoCheck(s.file); wdRender(true); $('[data-oe="slotclash"]')?.focus({preventScroll: true}); return; }
     if (k === 'with-props' || !c || sel === 'current') return;
     const t = oeNow(s.file, who, c, sel) || {kits: [], label: '00000000', flag: 0};
     if (k === 'allow') { const x = {...t}; if (el.checked) x.allowUnwritten = true; else delete x.allowUnwritten; oeSet(s.file, who, sel, x); wdRender(true); $('[data-oe="allow"]')?.focus({preventScroll: true}); return; }
@@ -13553,6 +14661,9 @@
     }
     wdRender(true);
   }
+  // "Add any item": refresh the 3D preview while the code is typed (the editor re-renders only on change / Add, so a
+  // focused input listener keeps the preview live without disturbing the field's focus or caret)
+  document.addEventListener('input', e => { if (e.target?.dataset?.oe === 'hash') { W3E.code = e.target.value; oeAnyInfo(); } });
   // ---- Share an outfit (ui/outfitshare.js, engine/outfitshare.py, docs/outfit-share.md; 1.52.0, a player's "share
   // outfits via codes or through files"): Copy code (SG2-L-... or SG2-J-... since 1.57.0, SG1- before; short enough for a chat) and Download file
   // (.sgoutfit.json, one outfit or a character's whole set) on each outfit in the Outfit editor and Saved outfits, and
@@ -14634,6 +15745,15 @@
   // (the Pulsebike), as opposed to the oversized ground specials you only ever call with the app. Shown without
   // Experimental, since someone looking for the Rocket Bike looks for it among the Bikes (garage.py SPECIAL_VEHICLES)
   const gaClassSpecial = m => !!m && m.special && m.class === 'Bikes';
+  // whether a model is offered in Add a car at all, under the current Experimental and "only models seen in a game
+  // garage" switches: the one eligibility rule shared by the class nav's per-category counts (gaAddCar) and the list
+  // itself (gaFiltered), so a category never shows a count the list can't deliver. Without it the counts were built
+  // from a looser rule than the list, so with "only seen" on every garage_unseen-only class (Emergency, aircraft,
+  // military, the off-road classes) showed a count but an empty list (GitHub #744); the class filter and the search are
+  // applied on top of this, by the caller.
+  const gaPickable = (m, expOn, seen) => (gaClassSpecial(m)
+      || ((!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m) && !m.editionMissing))))
+    && (!seen || m.tag === 'garage_seen');
   // a pick the edit sends with "record": "none" (gaEdit: a police look, police spec, call or standout goes with its record)
   const gaSendsNone = a => a.record === 'none' && !a.police && !a.policeSpec && !a.slotModel && !a.standout;
   // POLICE SPEC on a car to add (garage.py POLICE SPEC, #155) goes with a car record, and never on an edition car, a
@@ -14660,13 +15780,22 @@
   const GA_NOT_IN_GAME = 'The game has no garage by this name. Ocean Beach’s garages in the game are Thompson Court, Shore Court and Atlantic Court. Players report that cars put here don’t show on the map or in ScooterBrothers.';
   const GA_NOT_IN_GAME_FIX = 'Add your cars to a garage the game shows instead: remove each car here, then add it again in another garage. Once this one is empty, Remove a garage under Garages and properties (with Experimental on) takes it back out.';
   const GA_KIND = {safehouse: 'Story safehouse', story: 'Story property', impound: 'Impound lot', unavailable: 'Never on sale', edition: 'Edition garage'};
+  // GIVING A SAFEHOUSE OUT OF STORY ORDER (garage.py #544): the kinds a blanket give must never hand over. Each is its
+  // own opt-in with its own warning, so giving one can never be a side effect of a one-click "give all".
+  const GA_BREAK = new Set(['safehouse', 'story', 'unavailable']);
+  const GA_BREAK_INTRO = 'Give these one at a time, and only if you are sure your chapter needs it. The story decides which safehouse you have and when, and no save owns two at once. Giving a safehouse out of order has shown every past and future home on the map at once, and stopped the Y Hotel valet (car service). Keep a backup. If a give like this has already broken a save, Remove a garage above can undo it.';
+  // 1.68.0 (interiorlock-168): the most common follow-up on a given safehouse is "I own it but cannot go inside". That
+  // is the game's own state: a save edit can mark the property owned and give its parking, but it cannot unlock the
+  // interior the story has not opened yet, and a house the story left burnt (Jason's Key Lento) can still show burnt.
+  const GA_BREAK_INTERIOR = 'Giving a safehouse marks it as owned and gives its parking, but the game may keep its interior locked until the story opens it, and a house the story left burnt (like Key Lento) can still show burnt. That is the game’s own state, not a Save Garage fault, and a save edit cannot force the inside open.';
+  const GA_BREAK_WARN = 'Not part of "give all". Giving this out of story order can break the map and the valet. Tick it on its own only if you know your chapter needs it. It may be owned with its parking but its interior stay locked, which is the game’s own state.';
   const GA_PRIO = {garage: 0, unavailable: 0, safehouse: 1, story: 1, edition: 2};   // garage.py fills garages in this order
   // a class's name on the page: the catalogue's Sports reads Sports cars (Sports alone is a challenge category, translated so)
   const gaClass = c => c === 'Sports' ? 'Sports cars' : c;
   // the picks: cars to add (add), properties to give (give), plate and upgrade edits on parked cars by record id
   const GA_UP_LABELS = {turbo: 'Turbo', transmission: 'Transmission', nitrous: 'Nitrous'};
   const GA_UP_DETAIL = {turbo: 'Forced induction for stronger acceleration', transmission: 'Upgraded gearbox for quicker shifts', nitrous: 'Nitrous oxide boost system'};
-  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.mods ||= {}; g.modsForce ||= {}; g.swaps ||= {}; g.mm ||= {}; for (const [k, set] of Object.entries(g.swaps)) for (const [sl, m] of Object.entries(set || {})) if (m && (m.put || m.drop || m.perf || m.kit)) { (g.mm[k] ||= {})[sl] ??= m; delete set[sl]; } g.finish ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.condition ||= {}; g.bulletproof ||= {}; g.unown ||= {}; return g; };
+  const gaDraft = file => { const d = draftOf(file), g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, moves: [], specs: {}, exp: false, seq: 0}); g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.mods ||= {}; g.modsForce ||= {}; g.swaps ||= {}; g.mm ||= {}; for (const [k, set] of Object.entries(g.swaps)) for (const [sl, m] of Object.entries(set || {})) if (m && (m.put || m.drop || m.perf || m.kit)) { (g.mm[k] ||= {})[sl] ??= m; delete set[sl]; } g.finish ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.condition ||= {}; g.bulletproof ||= {}; g.unown ||= {}; g.giveStory ||= {}; g.recover ||= {}; return g; };
   const gaProtectionChoice = on => typeof on === 'boolean' || on === 'stack';
   const gaProtectionSize = on => on === 'stack' ? 5 : on ? 3 : 0;
   const gaProtectionCount = v => v?.protectionStacked ? 5 : v?.protection?.length || 0;
@@ -14702,7 +15831,7 @@
   };
   const gaOwnerOk = x => x === 'jason' || x === 'lucia' ? x : '';
   const gaOwnerLabel = x => x === 'jason' ? 'Jason' : x === 'lucia' ? 'Lucia' : 'Shared';
-  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.mm || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.bulletproof || {}).length + Object.keys(g?.unown || {}).length + (g?.renumber ? 1 : 0) + Object.keys(g?.finish || {}).length + Object.values(g?.add || {}).filter(a => !a.edition && (Object.keys(a.mods || {}).length || Object.keys(a.mm || {}).length)).length;   // 1.60.0: a paint finish, and the Car Editor Studio's edits on a car being added, count as changes of their own (_sandyyshores_)
+  const gaCount = g => Object.keys(g?.add || {}).length + Object.keys(g?.give || {}).length + Object.keys(g?.plates || {}).length + gaUpCount(g?.upgrades) + Object.keys(g?.remove || {}).length + Object.keys(g?.replace || {}).length + Object.keys(g?.untag || {}).length + Object.keys(g?.untrack || {}).length + (g?.tracker ? 1 : 0) + Object.keys(g?.mods || {}).length + Object.keys(g?.swaps || {}).length + Object.keys(g?.mm || {}).length + Object.keys(g?.sirens || {}).length + Object.keys(g?.owners || {}).length + Object.keys(g?.shared || {}).length + (g?.moves || []).length + Object.keys(g?.specs || {}).length + Object.keys(g?.trunks || {}).length + Object.keys(g?.condition || {}).length + Object.keys(g?.bulletproof || {}).length + Object.keys(g?.unown || {}).length + Object.keys(g?.recover || {}).length + (g?.renumber ? 1 : 0) + Object.keys(g?.finish || {}).length + Object.values(g?.add || {}).filter(a => !a.edition && (Object.keys(a.mods || {}).length || Object.keys(a.mm || {}).length)).length;   // 1.60.0: a paint finish, and the Car Editor Studio's edits on a car being added, count as changes of their own (_sandyyshores_)
   // a pick's key: its spot (one car a spot), its edition car, or a car copied without a spot; uid keeps a pick's place and
   // its controls' ids while its spot changes
   const gaKey = a => a.edition ? 'e:' + a.model : a.spot ? 's:' + a.spot : 'a:' + a.model + ':' + a.uid;
@@ -14711,7 +15840,7 @@
   // the first free spot, and copying the same edit again adds no more of them
   function gaMerge(d, e, sameSave = false) {
     const g = d.garage || (d.garage = {add: {}, give: {}, plates: {}, upgrades: {}, remove: {}, replace: {}, untag: {}, untrack: {}, trunks: {}, moves: [], specs: {}, exp: false, seq: 0}), had = {}, got = {};
-    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.mods ||= {}; g.modsForce ||= {}; g.swaps ||= {}; g.mm ||= {}; for (const [k, set] of Object.entries(g.swaps)) for (const [sl, m] of Object.entries(set || {})) if (m && (m.put || m.drop || m.perf || m.kit)) { (g.mm[k] ||= {})[sl] ??= m; delete set[sl]; } g.finish ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {}; g.condition ||= {}; g.bulletproof ||= {}; g.unown ||= {};
+    g.plates ||= {}; g.upgrades ||= {}; g.remove ||= {}; g.replace ||= {}; g.untag ||= {}; g.untrack ||= {}; g.trunks ||= {}; g.mods ||= {}; g.modsForce ||= {}; g.swaps ||= {}; g.mm ||= {}; for (const [k, set] of Object.entries(g.swaps)) for (const [sl, m] of Object.entries(set || {})) if (m && (m.put || m.drop || m.perf || m.kit)) { (g.mm[k] ||= {})[sl] ??= m; delete set[sl]; } g.finish ||= {}; g.sirens ||= {}; g.owners ||= {}; g.shared ||= {}; g.moves ||= []; g.specs ||= {}; g.condition ||= {}; g.bulletproof ||= {}; g.unown ||= {}; g.giveStory ||= {}; g.recover ||= {};
     // These targets belong to the original save. Restore them when reopening that save only.
     if (sameSave) {
       if (e.experimental === true) for (const x of e.bulletproof || []) {
@@ -14728,6 +15857,8 @@
       for (const ident of e.remove || []) g.remove[ident] = {ident};
       // a garage taken back out (garage.py REMOVING A GARAGE, #313): this save's own, never copied to another
       for (const pid of e.properties?.remove || []) if (/^[0-9a-f]{8}$/i.test(String(pid))) g.unown[String(pid).toLowerCase()] = true;
+      // the out-of-order-safehouse recovery (garage.py RECOVERY, #544): this save's own, never copied to another
+      for (const pid of e.properties?.recover || []) if (/^[0-9a-f]{8}$/i.test(String(pid))) g.recover[String(pid).toLowerCase()] = true;
       for (const {key: ident, ...r} of e.replace || []) g.replace[ident] = {...r, ident};
       for (const key of e.untag || []) g.untag[key] = true;
       for (const key of e.untrack || []) g.untrack[key] = true;
@@ -14771,6 +15902,9 @@
         ...(!a.edition && a.trunkEdit && typeof a.trunkEdit === 'object' ? {trunkEdit: gaTrunkOut(a.trunkEdit)} : {})});
     }
     for (const pid of e.properties?.give || []) g.give[String(pid).toLowerCase()] = true;
+    // the per-item confirm for giving a story safehouse / unavailable / not-in-game garage (garage.py #544): it rides with
+    // the give, including to another save (copyedits.py re-derives it), so the copied give is not refused give_breaks_story
+    for (const pid of e.properties?.giveStory || []) if (/^[0-9a-f]{8}$/i.test(String(pid))) g.giveStory[String(pid).toLowerCase()] = true;
     for (const p of e.plates || []) {
       const pl = typeof p?.to === 'string' ? gaParsePlate(p.to) : null;
       if (/^[0-9a-f]{8}$/.test(String(p?.key)) && pl && !pl.error && (!pl.blank || e.experimental === true)) g.plates[p.key] = {key: p.key, from: String(p.from ?? ''), to: gaPlateOut(pl)};
@@ -14802,7 +15936,7 @@
     }
     for (const c of e.condition || []) {          // CONDITION: repair, refuel and clean (experimental)
       const k = String(c?.key || '').toLowerCase();
-      if (/^[0-9a-f]{8}$/.test(k) && gaCondOk(c)) g.condition[k] = {repair: c.repair === true, refuel: c.refuel === true, clean: c.clean === true};
+      if (/^[0-9a-f]{8}$/.test(k) && gaCondOk(c)) g.condition[k] = {repair: c.repair === true, refuel: c.refuel === true, clean: c.clean === true, ...(typeof c.fuel === 'number' && c.fuel >= 0 && c.fuel <= 1 ? {fuel: c.fuel} : {})};
     }
     if (e.experimental) g.exp = true;
     if (e.tracker === true) g.tracker = true;           // the tracker removal: gaTidy drops it where the save can't take it
@@ -14859,7 +15993,11 @@
                   ...(a.trunkEdit && !a.edition ? {trunkEdit: gaTrunkOut(a.trunkEdit)} : {}),
                   ...(a.mm && mmFlatAdd(a) ? {mmswap: mmFlatAdd(a)} : {})}));   // EXPCODES' FORK: the studio's edits on it
     const give = Object.keys(g.give || {}), plates = Object.values(g.plates || {}).map(p => ({key: p.key, from: p.from, to: p.to}));
+    // GIVING A SAFEHOUSE OUT OF STORY ORDER (#544): the per-item confirm for the story-breaking kinds, only for ones
+    // actually being given, so a blanket give never silently hands them over
+    const giveStory = Object.keys(g.giveStory || {}).filter(pid => g.give?.[pid]);
     const unown = Object.keys(g.unown || {});           // garages taken back out (REMOVING A GARAGE; experimental)
+    const recover = Object.keys(g.recover || {});       // out-of-order safehouse give undone (RECOVERY #544; experimental)
     const upgrades = Object.entries(g.upgrades || {}).filter(([, a]) => Array.isArray(a) && a.length).map(([key, add]) => ({key, add}));
     const remove = Object.values(g.remove || {}).map(r => r.ident);
     const replace = Object.values(g.replace || {}).map(r => ({key: r.ident, model: r.model,
@@ -14884,13 +16022,13 @@
     const trunks = Object.values(g.trunks || {}).filter(t => t && t.guid).map(t => ({guid: t.guid, ...gaTrunkOut(t)}));
     const bulletproof = Object.entries(g.bulletproof || {}).map(([key, on]) => ({key, on}));
     // CONDITION: experimental, so the edit says so
-    const condition = Object.entries(g.condition || {}).filter(([, x]) => gaCondOk(x)).map(([key, x]) => ({key, repair: x.repair === true, refuel: x.refuel === true, clean: x.clean === true}));
+    const condition = Object.entries(g.condition || {}).filter(([, x]) => gaCondOk(x)).map(([key, x]) => ({key, repair: x.repair === true, refuel: x.refuel === true, clean: x.clean === true, ...(typeof x.fuel === 'number' && x.fuel >= 0 && x.fuel <= 1 ? {fuel: x.fuel} : {})}));
     // shared cars (vehicleshare.py): experimental, so the edit says so; a car to replace that another pick takes out is left
     const shared = Object.values(g.shared || {}).filter(x => x.spot || (x.replace && !g.remove?.[x.replace] && !g.replace?.[x.replace]))
       .map(x => ({car: x.car, ...(x.spot ? {spot: x.spot} : {replace: x.replace}), ...(x.plate ? {plate: x.plate} : {}), ...(x.name ? {name: [...x.name]} : {})}));
-    return {...(shared.length ? {shared, experimental: true} : {}), ...(condition.length ? {condition, experimental: true} : {}), ...(bulletproof.length ? {bulletproof, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(mmSwaps.length ? {mmSwaps} : {}), ...(finishes.length ? {finishes, experimental: true} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length || unown.length ? {properties: {...(give.length ? {give} : {}), ...(unown.length ? {remove: unown} : {})}} : {}), ...(plates.length ? {plates} : {}),
+    return {...(shared.length ? {shared, experimental: true} : {}), ...(condition.length ? {condition, experimental: true} : {}), ...(bulletproof.length ? {bulletproof, experimental: true} : {}), ...(specs.length ? {specs} : {}), ...(trunks.length ? {trunks} : {}), ...(mods.length ? {mods} : {}), ...(partSwaps.length ? {partSwaps} : {}), ...(mmSwaps.length ? {mmSwaps} : {}), ...(finishes.length ? {finishes, experimental: true} : {}), ...(sirens.length ? {sirens} : {}), ...(owners.length ? {owners} : {}), ...(moves.length ? {moves} : {}), ...(add.length ? {add} : {}), ...(give.length || unown.length || recover.length ? {properties: {...(give.length ? {give} : {}), ...(giveStory.length ? {giveStory} : {}), ...(unown.length ? {remove: unown} : {}), ...(recover.length ? {recover} : {})}} : {}), ...(plates.length ? {plates} : {}),
             ...(upgrades.length ? {upgrades} : {}), ...(remove.length ? {remove} : {}), ...(replace.length ? {replace} : {}),
-            ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(g.renumber ? {renumber: 'all'} : {}), ...(add.some(a => a.bulletproof != null) || g.exp || unown.length || g.renumber ? {experimental: true} : {}),
+            ...(untag.length ? {untag} : {}), ...(untrack.length ? {untrack} : {}), ...(g.tracker ? {tracker: true} : {}), ...(g.renumber ? {renumber: 'all'} : {}), ...(add.some(a => a.bulletproof != null) || g.exp || unown.length || recover.length || giveStory.length || g.renumber ? {experimental: true} : {}),
             ...((Object.values(g?.plates || {}).some(p => /^ +$/.test(p?.to || '')) || Object.values(g?.add || {}).some(a => /^ +$/.test(a?.plate || ''))) ? {experimental: true} : {})};   // 1.61.0 BLANK PLATE: experimental
   }
   // a plate as read() will show it, however it was written ("NZT EST", "NZTEST"), so the same plate is the same edit
@@ -14907,7 +16045,8 @@
     (e.specs || []).map(x => [x.key, !!x.police]).sort(),
     (e.trunks || []).map(t => [t.guid, t.size ?? -1, (t.slots || []).map(sl => [sl.slotIndex, sl.item, sl.qty || 1, (sl.contents || []).map(c => [c.item, c.qty || 1])])]).sort(),
     (e.bulletproof || []).map(x => [x.key, x.on]).sort(),
-    (e.condition || []).map(c => [c.key, !!c.repair, !!c.refuel, !!c.clean]).sort(), [...(e.properties?.remove || [])].sort()]) : '';
+    (e.condition || []).map(c => [c.key, !!c.repair, !!c.refuel, !!c.clean, typeof c.fuel === 'number' ? c.fuel : null]).sort(), [...(e.properties?.remove || [])].sort(),
+    [...(e.properties?.recover || [])].sort(), [...(e.properties?.giveStory || [])].sort()]) : '';
   // the save's data, indexed once: the properties by id, the models by id with their search text, in list order
   function gaIndex(G) {
     if (G._ix) return G._ix;
@@ -15122,6 +16261,10 @@
     for (const [uid, sh] of Object.entries(g.shared || {})) if (sh.replace && !spotIds.has(sh.replace)) delete g.shared[uid];   // its car's spot is gone
     // a garage taken back out (REMOVING A GARAGE, #313) only while read() says it can be, with Experimental on
     if (S.garage[file]?.properties) for (const pid of Object.keys(g.unown || {})) if (!(gaExpSaved() || g.exp) || !S.garage[file].properties.find(p => p.id === pid)?.removal?.removable) delete g.unown[pid];
+    // the out-of-order-safehouse recovery (RECOVERY, #544) only while read() says it can be, with Experimental on
+    if (S.garage[file]?.properties) for (const pid of Object.keys(g.recover || {})) if (!(gaExpSaved() || g.exp) || !S.garage[file].properties.find(p => p.id === pid)?.removal?.recover?.recoverable) delete g.recover[pid];
+    // the per-item confirm (#544) follows its give: no confirm for a property not being given
+    for (const pid of Object.keys(g.giveStory || {})) if (!g.give?.[pid]) delete g.giveStory[pid];
     // every id (ident, record key, spotId, looseId) of a car being removed or replaced, including by a shared car
     const going = new Set();
     for (const ident of [...Object.values(g.remove || {}).map(r => r.ident), ...Object.values(g.replace || {}).map(r => r.ident), ...Object.values(g.shared || {}).map(sh => sh.replace).filter(Boolean)]) {
@@ -15361,7 +16504,7 @@
     + Object.values(gaDraft(file).shared || {}).filter(x => x.spot).length;
 
   // ---- Share a car and Import a shared car (engine/vehicleshare.py, docs/vehicle-share.md; EXPERIMENTAL: two
-  // shared cars loaded on one PS5, docs/vehicle-share.md "PS5 test"). A parked car with a record of its own shares as a code (SGV2-... since 1.57.0, SGV1- before; to paste in a chat) or a .sgvehicle.json
+  // shared cars loaded on one PS5, docs/vehicle-share.md "PS5 test"). A car with an eligible record of its own shares as a code (SGV2-... since 1.57.0, SGV1- before; to paste in a chat) or a .sgvehicle.json
   // file: its model and configuration, every part word, the rows under it (mod items, upgrades, wear, the trunk), its
   // plate and its name in the phone app; never the save's own identities, trackers or the trunk's cargo. A code or file
   // is someone else's input: the engine reads it (POST /api/garage/import), the page shows it with Save Garage's checks
@@ -15387,7 +16530,7 @@
     share_tracker: 'This car carries a tracker. Save Garage never writes trackers, so it can’t go in.',
     share_wrong_part: 'This car has a mod row of another model. The code may be damaged, or made for another car.',
     share_foreign_row: 'This car carries something that isn’t a car part, such as a gun, a garment or another vehicle, so it can’t be added.',
-    share_not_parked: 'Only a car parked in a garage spot can be shared. Park it in a garage in the game first.',
+    share_not_parked: 'Park this vehicle in a garage in the game before sharing it.',
     // the list's own reason for an edition car in its edition garage (the engine says share_not_parked, detail exclusive)
     share_edition_spot: 'An edition car in its edition garage isn’t shared.',
     share_no_record: 'This car has no parts record yet. Park it in the game once, then share it.',
@@ -15398,7 +16541,7 @@
     no_free_spot: 'No free spot left. Pick a car to replace instead.',
     spot_taken: 'That spot is taken. Pick another spot or a car to replace.',
     vehicle_limit: 'The phone lists at most 40 vehicles. Pick a car to replace instead.',
-    item_limit: 'There isn’t room in the inventory for this car’s parts.',
+    item_limit: 'Adding this car’s parts would take the inventory past Save Garage’s safe item limit. That limit isn’t the free slots the game shows, but the most items the game is known to save safely. Remove owned clothing or gun parts the character doesn’t use, or pick fewer items.',
     stale_item: 'That car isn’t in this save any more. Load the save again.',
     bad_spot: 'That spot can’t take this car. Pick another one.',
     not_owned: 'This save doesn’t own that garage yet. Pick a spot in a garage it owns, or a car to replace.',
@@ -15564,6 +16707,11 @@
           <p>${esc(T('This car has no place for them: the game has no such slot on this model.'))}</p></div></div>`;
       if (n.kind === 'police_spec') return `<div class="w3e-note is-warn vsh-park vsh-pspec">${ic('sign-caution')}<div><p>${esc(T('It was shared on its police spec and goes in on it: the game treats it as a police car, and on the police spec it takes no fuel and no mods.'))}</p>
           ${n.tested ? '' : `<p>${esc(T('Police spec on this model hasn’t been tested on a PS5 yet.'))}</p>`}${n.crash && G.crashWarnText ? `<p>${esc(T(G.crashWarnText))}</p>` : ''}</div></div>`;
+      // UNSAVED STATE (sharecodemodel-164): the code's record is exactly the model's stock build, so it comes in as the
+      // plain base car. A car built in the game but never parked and saved first shares this way. Said honestly, so a
+      // player whose build "looks fine" in the code knows why the car looks stock.
+      if (n.kind === 'stock') return `<div class="w3e-note is-warn vsh-park vsh-stock">${ic('sign-caution')}<div><p>${esc(T('This code’s record is the model’s stock build: no custom parts, upgrades or mod rows.'))}</p>
+          <p>${esc(T('If you expected a custom build, the car it was shared from may not have been saved in the game first (a car built but never parked and saved shares as its stock version), or a different code was shared.'))}</p></div></div>`;
       return '';
     }).join('');
   }
@@ -15602,13 +16750,21 @@
       : pl?.error ? `<p class="w3e-save-bad">${ic('sign-caution')}<span>${esc(vshSays(pl.error))}</span></p>`
       : VSH.checking || !tr ? `<p>${esc(T('Checking it against this save…'))}</p>`
       : tr.refused ? `<p class="w3e-save-bad">${ic('sign-caution')}<span>${esc(vshSays(tr.refused))}</span></p>`
-      : `<p>${ic('check-circle')}<span>${esc(T('It goes in: Save Garage tried the whole change on this save and read the car back exactly.'))}</span></p>`;
+      : `<p>${ic('check-circle')}<span><span>${esc(T('This code is for:'))} <span data-no-i18n>${esc(title)}</span>.</span> <span>${esc(T('It goes in: Save Garage tried the whole change on this save and read the car back exactly.'))}</span></span></p>`;
     const ok = !!(VSH.target && tr && !tr.refused && !VSH.checking && !pl?.error);
     const notes = vshNotes(G, x);
+    // MODEL MISMATCH (sharecodemodel-164): a code pasted to replace a car of another model. The player may expect the
+    // car they are standing on; say plainly that the spot takes the code's model instead, naming both the way the garage
+    // does. Only a note: replacing across models is allowed (the trial still has the final say).
+    const repl = (VSH.target || '').startsWith('r:') ? gaCarAt(s.file, VSH.target.slice(2)) : null;
+    const mismatch = repl && repl.v && repl.v.model && repl.v.model !== x.car.model
+      ? `<div class="w3e-note is-warn vsh-park vsh-model">${ic('sign-caution')}<div><p>${esc(T('This code is a different model from the car it replaces.'))}</p>
+          <p><span data-no-i18n>${esc(title)}</span> ${esc(T('replaces'))} <span data-no-i18n>${esc(repl.label)}</span>. <span>${esc(T('The spot will hold the code’s model, not the one there now.'))}</span></p></div></div>`
+      : '';
     const park = vshParking(VSH.target) ? `<div class="w3e-note is-warn vsh-park">${ic('sign-caution')}<p>${esc(T('On a PS5, cars put in a parking spot never showed in the phone’s vehicle app, so you may not be able to call this one. A garage spot, or a car to replace, avoids that.'))}</p></div>` : '';
     return `<div class="vsh-card">${head}
       <div class="vsh-opts">${target}${plateIn}<div class="ga-sel vsh-name" role="group" aria-label="${esc(T('Name in the phone app'))}"><span>Name in the phone app</span><span class="vsh-name-row">${nameSel(0)}${nameSel(1)}</span></div></div>
-      ${notes}${park}<div class="w3e-save${tr?.refused || pl?.error ? ' is-bad' : ''}"><div class="w3e-save-txt" role="status" aria-live="polite">${verdict}</div></div>
+      ${mismatch}${notes}${park}<div class="w3e-save${tr?.refused || pl?.error ? ' is-bad' : ''}"><div class="w3e-save-txt" role="status" aria-live="polite">${verdict}</div></div>
       <div class="row"><button type="button" class="btn primary" data-act="vsh-add" ${ok ? '' : 'disabled'}>${ic('plus')}<span>Add to my changes</span></button></div>
       <p class="w3e-fine">Nothing is saved yet: it joins your other changes, and Save writes it with them. Experimental: two shared cars have loaded on a PS5 so far. Back up your save first.</p></div>`;
   }
@@ -15638,7 +16794,7 @@
     const cars = G.vehicles || [], ok = cars.filter(v => v.shareable && v.key);
     const rows = cars.map(v => {
       const label = X.byId.get(v.model)?.label || v.label || v.model;
-      const where = v.spotId ? (() => { const o = plan.spots.get(v.spotId); return o ? `${gaPropText(o.garage.prop)}${o.garage.ambient ? ` · ${T('Parking')}` : ''} · ${T(`Spot ${o.index + 1}`)}` : ''; })() : gaLooseWhere(v);
+      const where = v.where !== 'storage' && v.spotId ? (() => { const o = plan.spots.get(v.spotId); return o ? `${gaPropText(o.garage.prop)}${o.garage.ambient ? ` · ${T('Parking')}` : ''} · ${T(`Spot ${o.index + 1}`)}` : ''; })() : gaLooseWhere(v);
       const why = v.shareWhy === 'share_not_parked' && v.where === 'exclusive' ? 'share_edition_spot' : v.shareWhy;
       return `<li class="${v.shareable ? '' : 'is-off'}"><span class="nm" data-no-i18n>${esc(label)}</span>${v.plate ? ` <span class="ga-mini-plate" data-no-i18n dir="ltr">${esc(v.plate)}</span>` : ''}${v.appName ? ` <span class="ga-mod-chip is-name" data-no-i18n>${esc(v.appName)}</span>` : ''}
         <span class="w3e-fine">${typeof where === 'string' ? esc(where) : where}</span>
@@ -15647,10 +16803,10 @@
     return `<div class="group vsh"><div class="section-head"><h3>Import a shared car</h3>${riskTag('share')}
         <p>Paste a code someone shared (it starts with SGV2- or SGV1-), or open a vehicle file (.sgvehicle.json). You see the car and what Save Garage’s checks say about it in this save before anything changes. It goes in with its parts, upgrades, plate and phone-app name, under new identities of this save.</p></div>
       ${input}${err}${prev}${pending}</div>
-      <div class="group vsh"><div class="section-head"><h3>Share your cars</h3>${riskTag('share')}
-        <p>A code holds a parked car’s model and configuration, every part (paint, rims, body kit, roof, lights…), its upgrades and mod rows, its plate and its name in the phone app. Never your save’s own identities, trackers or what is in the trunk.</p></div>
+      <div class="group vsh"><div class="section-head"><h3>Share your cars</h3>${riskTag(ok.some(v => v.where === 'storage') ? 'experimental' : 'share')}
+        <p>Share a parked, personal or phone-list vehicle with its own parts record. The code includes its saved build, plate and phone name. It leaves out identifiers, trackers and cargo.</p></div>
       ${ok.length > 1 ? `<div class="row"><button type="button" class="btn small" data-act="vsh-all">${ic('download')}<span>${esc(`Download all ${nf.format(ok.length)} as one file`)}</span></button></div>` : ''}
-      ${cars.length && !ok.length ? `<p class="note">${esc(T('None of these cars can be shared yet: only a car parked in a garage spot, with a parts record, can.'))}</p>` : ''}
+      ${cars.length && !ok.length ? `<p class="note">${esc(T('None of these vehicles can be shared yet.'))}</p>` : ''}
       ${cars.length ? `<ul class="vsh-list vsh-mine">${rows}</ul>` : '<p class="note">This save has no vehicles yet.</p>'}</div>`;
   }
   async function onVsh(a, b) {
@@ -16174,9 +17330,9 @@
 
   function panelGarage(s) {
     const G = S.garage[s.file];
-    const head = `<div class="section-head"><h2>Garage</h2>${testedBadge('garage')}
-        <p>Parks cars in free spots of the garages the save owns, adds edition cars, and gives garages and properties, each written the way the game writes it. Nothing is bought, and no money is spent.</p></div>`;
-    if (G.problem) return head + `<div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div>`;
+    const head = `<header class="mx-head"><p class="mx-eyebrow">Edit${testedBadge('garage')}</p><h2 class="mx-title">Garage</h2>
+        <p class="mx-lead">Parks cars in free spots of the garages the save owns, adds edition cars, and gives garages and properties, each written the way the game writes it. Nothing is bought, and no money is spent.</p></header>`;
+    if (G.problem) return `<div class="ga3-page mx-page">${head}<div class="callout danger">${esc(ERR['save_' + G.problem] || ERR.save_layout_changed)}</div></div>`;
     // 1.57.0 (studiomerge): the Mod shop ('studio', from a search result or a link of before) opens the Car Editor Studio,
     // the one car editor now; Done goes back to Your garages
     if (S.ga.sub === 'studio') { if (!ST.on) stOpen('mine'); else S.ga.sub = 'merge'; }
@@ -16199,7 +17355,7 @@
     const [leadT, leadSteps] = GA3_LEAD[sub] || ['', []];   // a sub tab without a lead still opens (#221)
     const mineStep = sub !== 'mine' ? -1 : Object.keys(S.ga.open).some(k => k.startsWith(s.file + ':') && S.ga.open[k]) ? 2 : S.ga.garageKey ? 1 : 0;
     const lead = `<div class="ga3-lead"><p class="ga3-lead-t">${leadT}</p>${ga3Steps(leadSteps, mineStep)}</div>`;
-    return head + expBar + `<div class="ga-sum" id="ga-sum">${gaSummary(s, plan)}</div>` + gaSubTabs(s, plan, sub) + `<div class="ga-stage" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div>`;
+    return `<div class="ga3-page mx-page">${head}${expBar}<div class="ga-sum" id="ga-sum">${gaSummary(s, plan)}</div>${gaSubTabs(s, plan, sub)}<div class="ga-stage" id="ga-stage" role="tabpanel" aria-labelledby="ga-tab-${sub}">${lead}${body}</div></div>`;
   }
 
   // Segmented sub-navigation bar inside Garage: Your garages · Add a car · Police & emergency · Edition & Special · Garages and properties
@@ -16398,7 +17554,9 @@
   function autosaveNote(file) {
     if (file !== AUTOSAVE) return '';
     const manual = (S.state?.slots || []).some(x => x.file !== AUTOSAVE);
-    return `<div class="callout info autosave-tip">Manual saves don’t have this limit. In the game, make a manual save (pause menu, Game, Save), then open that save here and pick the same changes.${manual
+    return `<div class="callout info autosave-tip">Manual saves don’t have this limit. ${manual
+      ? 'Pick one of your manual saves from the Choose a save list and make the same changes there, or use Copy these edits to a manual save below.'
+      : 'In the game, make a manual save (pause menu, Game, Save), then download again and pick the same changes there.'}${manual
       ? ` <button class="btn small" data-act="copy-open-manual">${ic('copy')}Copy these edits to a manual save</button>` : ''}</div>`;
   }
   // 1.61.0 (qol_161 item 5, about 8 players a scan: edited the Autosave, then lost it when the game saved again): the first
@@ -16417,7 +17575,7 @@
     return S.autoHint;
   }
   const autoHint = st => `<div class="callout info autosave-hint" role="note"><strong>Tip: a manual save is safer to edit and load.</strong>
-      <span>The game writes over the Autosave as soon as it saves again, so edits to it are easy to lose. In the game, make a manual save (pause menu, Game, Save), then open that save here and make your edits. Load it from Load Game.</span>
+      <span>The game writes over the Autosave as soon as it saves again, so edits to it are easy to lose. ${(st.slots || []).some(x => !isAuto(x)) ? 'Pick one of your manual saves from the Choose a save list and edit that one, or use Copy these edits to a manual save below.' : 'In the game, make a manual save (pause menu, Game, Save), then download again and edit that save.'} Load it from Load Game.</span>
       <div class="row">${(st.slots || []).some(x => !isAuto(x)) ? `<button class="btn small" data-act="copy-open-manual">${ic('copy')}Copy these edits to a manual save</button>` : ''}<button class="btn small quiet" data-act="auto-hint-ok">Got it</button></div></div>`;
   // the whole save after the Wardrobe and Garage picks: what they add, the size, and the Autosave's limit
   function editSize(file) {
@@ -16554,7 +17712,7 @@
     if (k && gaCondOk(g.condition?.[k])) {         // CONDITION: what the save holds now, and what the car gets
       const c = v.condition || {}, x = g.condition[k];
       row('<span>Condition</span>', `<span>${esc([c.damaged ? T('Damaged') : '', c.fuel != null ? `${T('Fuel')} ${vsPct(c.fuel)}` : '', c.dirt != null ? `${T('Dirt')} ${vsPct(c.dirt)}` : ''].filter(Boolean).join(', ') || T('As it is'))}</span>`,
-        `<span>${esc([x.repair ? T('Repaired') : '', x.refuel ? T('Fuel full') : '', x.clean ? T('Clean') : ''].filter(Boolean).join(', '))}</span>`);
+        `<span>${esc([x.repair ? T('Repaired') : '', typeof x.fuel === 'number' ? `${T('Fuel')} ${vsPct(x.fuel)}` : (x.refuel ? T('Fuel full') : ''), x.clean ? T('Clean') : ''].filter(Boolean).join(', '))}</span>`);
     }
     const mvTo = v.spotId && gaMoveSim(file).final.get(v.spotId);  // garage.py MOVING CARS: moved, or swapped by a move
     if (mvTo) {
@@ -16921,7 +18079,7 @@
         const metaChips = [ownerTag, plateTag, noRecTag].filter(Boolean).join('');
         const act = !rid ? ''
           : rm ? `<div class="ga-car-acts"><button class="btn small" data-act="ga-rmloose" data-rid="${esc(rid)}" aria-describedby="${lid}-n">${ic('restore')}Keep this car</button></div>`
-          : `<div class="ga-car-acts ga3-acts">${geBtn(v.modEdit && v.key ? 'v:' + v.key : 'm:' + m.model, m.label || m.name)}<button class="btn small quiet ga-danger" data-act="ga-rmloose" data-rid="${esc(rid)}" data-ident="${esc(rid)}" aria-describedby="${lid}-n">${ic('trash')}Remove</button></div>`;
+          : `<div class="ga-car-acts ga3-acts">${geBtn(v.modEdit && v.key ? 'v:' + v.key : 'm:' + m.model, m.label || m.name)}${v.shareable && v.key ? vshMenu(v.key, m.label || m.name) : ''}<button class="btn small quiet ga-danger" data-act="ga-rmloose" data-rid="${esc(rid)}" data-ident="${esc(rid)}" aria-describedby="${lid}-n">${ic('trash')}Remove</button></div>`;
         const warn = rm && v.tracked ? '<p class="ga-loose-warn">The game has a character driving this car. If you still use it, switch cars in the game first.</p>' : '';
         const subLine = m.class ? `<span class="ga-vcard-sub">${esc(gaClass(m.class))}</span>` : '';
         return `<li class="ga-vcard ga3-car is-loose${rm ? ' is-removing' : ''}">
@@ -17451,6 +18609,10 @@
     if (!v.plateEdit || !v.key) return '';
     const p = gaDraft(file).plates[v.key], k = esc(v.key), h = p ? gaParsePlate(p.to) : gaHalves(v.plate) || {l: '', r: ''};
     const x8 = p && !h.error ? h.p8 : v.plate ? String(v.plate).padEnd(GA_LEN) : '';     // the 8 positions box
+    // a parked plate the two halves can't show (leading blanks, so the left half is empty: "      30", or a blank plate):
+    // open in All-8-positions mode holding the current plate, the way gaPickPlate does for a car being added, so the plate
+    // is loaded and editable instead of two empty boxes that look like a lost plate (Discord 1582523016439664802)
+    const cur = !p && v.plate ? gaParsePlate(String(v.plate).padEnd(GA_LEN)) : null;
     // the stored plate is too short to stay (its last spot is blank): the game shows the car's registered plate instead,
     // so warn until the player sets one that sticks. Clears once they type a new plate.
     // 1.51.0: a placeholder plate or a street-form record can be changed too, not tested on a PS5 yet
@@ -17460,7 +18622,7 @@
     // the error's id goes last: the typing handler finds the error box as the last of them
     const desc = [`${sid}-n`, untested ? `ga-plate-untested-${k}` : '', v.plateReverts && !p ? `ga-plate-revert-${k}` : '', `ga-plate-err-${k}`].filter(Boolean).join(' ');
     return gaPlateField({id: `ga-plate-${k}`, data: `data-ga-plate="${k}"`, l: h.l, r: h.r, pic: p && !h.error ? h.p8 : v.plate || '',
-      x: x8, exact: !!(p && (h.exact || h.blank)), describe: desc}) + gaPlateErr('ga-plate-err-' + k) + warn;
+      x: x8, exact: !!(p ? (h.exact || h.blank) : cur && !cur.error && (cur.exact || cur.blank)), describe: desc}) + gaPlateErr('ga-plate-err-' + k) + warn;
   }
   function gaUpgradeCtl(file, v, sid) {
     const G = S.garage[file], items = G?.upgrades?.items;
@@ -17560,12 +18722,27 @@
   // only with Experimental on. Neon Tide's PS5 test of the same spec: no fuel at a gas station, no mods in a mod shop
   const GA_PSPEC_NOTE = 'The game treats it as a police vehicle: on a PS5 traffic made way for a Bison 1800 on its police spec when its siren was on. A police vehicle takes no fuel at a gas station and a mod shop won’t work on it, so switch it back before you customise it.';
   const GA_PSPEC_TESTED = 'Tested on a PS5 on a Bison 1800 (ALT-F4-sudo).';
+  // #523 (StackTheFennec): the record's layout isn't the shape the game writes, so the police spec can't be switched here
+  const GA_SPEC_LAYOUT = 'This car’s record isn’t laid out the way the game writes one, so it can’t be switched to the police spec here.';
+  // A (#523): the heading names the Police spec, the switch this control toggles (it used to name the police look,
+  // which this block has nothing to do with). B (#523): when the model has a police spec (gaIndex policeSpec) but this
+  // car's record can't take the switch (specEdit false), the control gave no reason at all; now it says why, from
+  // specWhy: not_parked/no_record need the car parked in a garage spot with its own record (the plate and mod edits'
+  // precondition), layout/shared is a record not in the game's shape. no_police_spec (the model has none) shows nothing
   function gaSpecCtl(file, v) {
-    if (!v?.specEdit || !v.key) return '';
+    if (!v?.key) return '';
+    const m = gaIndex(S.garage[file]).byId.get(v.model);
+    if (!v.specEdit) {
+      if (!m?.policeSpec) return '';
+      const why = v.specWhy === 'not_parked' || v.specWhy === 'no_record'
+        ? T('Park it in a garage spot in the game, save, then open the save here again.') : T(GA_SPEC_LAYOUT);
+      return `<div class="ga-mod-sec ga-spec-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Police spec for this car</span></div>
+      <p class="ga-mod-note">${esc(why)}</p></div>`;
+    }
     const g = gaDraft(file), expOn = gaExpOn(file);
     const want = typeof g.specs?.[v.key] === 'boolean' ? g.specs[v.key] : !!v.policeSpec;
     const held = !want && !v.specTested && !expOn;      // switching it on needs Experimental unless a PS5 has shown it
-    return `<div class="ga-mod-sec ga-spec-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Police look for this car ${v.specTested ? '' : riskTag('experimental')}</span></div>
+    return `<div class="ga-mod-sec ga-spec-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Police spec for this car ${v.specTested ? '' : riskTag('experimental')}</span></div>
       <label class="toggle" for="ga-pspec-${esc(v.key)}"><input type="checkbox" role="switch" id="ga-pspec-${esc(v.key)}" data-ga-pspec="${esc(v.key)}" ${want ? 'checked' : ''} ${held ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> Police spec</label>
       <p class="ga-mod-note">${esc(GA_PSPEC_NOTE)}</p>${v.specTested ? `<p class="ga-mod-note">${esc(GA_PSPEC_TESTED)}</p>` : ''}${held ? `<p class="ga-mod-note">${esc(T('Turn on Experimental at the top of this tab.'))}</p>` : ''}</div>`;
   }
@@ -17611,12 +18788,20 @@
     if (ownerHtml) secs.push(ownerHtml);
     const sirenHtml = gaSirenCtl(file, v);
     if (sirenHtml) secs.push(sirenHtml);
+    // 1.68.0 (Discord: a NOOSE slicktop Buffalo, "where is the blue light colour, it is not in the Lights tab"): when a
+    // police car's siren controls are hidden only because Experimental is off, say where they are, so the control is
+    // findable rather than silently missing. The roof light bar (including removing it), the department livery and the
+    // flash colour (Highway Patrol blue) all live in this section.
+    else if (v?.sirenEdit && (S.garage[file]?.sirens?.options || []).length && !gaExpOn(file)) {
+      secs.push(`<div class="ga-mod-sec ga-siren-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">Lights and siren ${riskTag('experimental')}</span></div>
+        <p class="ga-mod-note">${esc('This is where a police car’s roof light bar (including taking it off for a bare roof), its department livery and its flashing light colour, such as the Highway Patrol’s blue, are set. These are not in the Lights tab. Turn on Experimental options to show them.')}</p></div>`);
+    }
     const specHtml = gaSpecCtl(file, v);
     if (specHtml) secs.push(specHtml);
     if (v.plateEdit && v.key) {
       const edited = !!g.plates[v.key];
       secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">License plate${v.plateTested === false ? ` ${riskTag('experimental')}` : ''}</span>
-        <button type="button" class="btn small quiet" id="ga-plate-reset-${k}" data-act="ga-plate-reset" data-key="${k}"${edited ? '' : ' hidden'}>${ic('restore')}Reset</button></div>
+        <button type="button" class="btn small quiet" id="ga-plate-reset-${k}" data-act="ga-plate-reset" data-key="${k}"${edited ? '' : ' hidden'}>${ic('restore')}Reset</button>${gaExpSaved() && v.plate && !gaIsBlank(g.plates[v.key]?.to) ? `<button type="button" class="btn small quiet" id="ga-plate-blank-${k}" data-act="ga-plate-blank" data-key="${k}" data-from="${esc(v.plate || '')}" title="${esc(T('Clears the plate so the car shows a blank plate in game. Experimental, not tested on a console: the game may show the car’s own registered plate instead. Reset puts it back.'))}">${ic('close')}Clear plate</button>` : ''}</div>
         ${gaPlateCtl(file, v, sid)}</div>`);
     } else if (v.record) {                        // the plate the record holds, and why it can't be changed here
       secs.push(`<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">License plate</span><span class="ga-mod-ro">In save</span></div>
@@ -17659,6 +18844,17 @@
     return `<label class="ga-sel"><span>Look</span><select id="ga-look-${a.uid}" data-ga-police="${esc(key)}">
       <option value="" ${a.police ? '' : 'selected'}>${esc(T('Standard'))}</option>
       <option value="police" ${a.police ? 'selected' : ''}>${esc(T('Police look'))}</option></select></label>`;
+  }
+  // #523 (StackTheFennec): a police look (or variant) can also go on the model's police spec in the one add. garage.py
+  // takes "police" and "policeSpec" together (POLICE SPEC: _with_spec on the police build), so the look is kept and the
+  // record's spec word set. Before, the Police & emergency section offered the look and the spec as two separate cards
+  // and no control asked for both, so a marked police car on the spec took two steps. The checkbox adds the spec to a
+  // look pick; experimental unless a PS5 has shown this model's spec (POLICE_SPEC_PS5 -> policeSpecTested), as for the
+  // in-place switch (gaSpecCtl). gaExpOff drops the spec and keeps the look when Experimental goes off (gaPickExp)
+  function gaPickSpec(file, key, a, m) {
+    if (!a.police || !m?.policeSpec) return '';
+    const on = !!a.policeSpec, held = !on && !m.policeSpecTested && !gaExpOn(file);
+    return `<label class="ga-sel ga-pick-spec" for="ga-pspec-add-${a.uid}"><input type="checkbox" id="ga-pspec-add-${a.uid}" data-ga-pick-pspec="${esc(key)}"${on ? ' checked' : ''}${held ? ' disabled' : ''}><span>${esc(T('Also on the police spec'))}${m.policeSpecTested ? '' : ' ' + riskTag('experimental')}</span></label>`;
   }
   // an aircraft called with ScooterBrothers (garage.py AIRCRAFT CALLED WITH SCOOTERBROTHERS; experimental, tested on a
   // PS5 by a community tester, 1.53.0): it takes a road car's inventory slot, so the app lists and delivers it under that
@@ -17764,7 +18960,7 @@
       const pickOwner = expOn && !a.edition ? `<label class="ga-sel" for="ga-pown-${a.uid}"><span>Registered to</span><select id="ga-pown-${a.uid}" data-ga-pick-owner="${esc(key)}"><option value=""${!a.owner ? ' selected' : ''}>Shared</option><option value="jason"${a.owner === 'jason' ? ' selected' : ''}>Jason</option><option value="lucia"${a.owner === 'lucia' ? ' selected' : ''}>Lucia</option></select></label>` : '';
       const call = so?.called ? gaCallSlotOnly(X, key, a) : gaCallOk(expOn, a, m, so) ? gaCallSelect(X, key, a) : '';
       return `<li>${gaPic(gaPickModel(m, a), 'ga-thumb', so?.look || so?.game || so?.called || so?.mission ? null : so)}<span class="ga-pick-nm"><span class="nm" data-no-i18n>${esc((so ? so.name : pv ? pv.label : a.police && m ? `Police ${m.label || m.name}` : m?.label || a.model) + (a.policeSpec ? ' (police spec)' : ''))}</span>${so && m ? `<span class="sub" data-no-i18n>${esc(m.label || m.name)}</span>` : m ? `<span class="sub">${esc(gaClass(m.class))}</span>` : ''}</span>
-        <span class="ga-pick-ctl">${gaSpotSelect(s.file, plan, key, a)}${pickOwner}${so || a.policeSpec ? '' : gaLookSelect(s.file, key, a, m)}${a.police || so || a.slotModel || a.policeSpec ? '' : gaRecordSelect(s.file, key, a, m)}${call}${gaPickPlate(key, a, so?.plate || GA_DONOR)}
+        <span class="ga-pick-ctl">${gaSpotSelect(s.file, plan, key, a)}${pickOwner}${so || (a.policeSpec && !a.police) ? '' : gaLookSelect(s.file, key, a, m)}${a.police || so || a.slotModel || a.policeSpec ? '' : gaRecordSelect(s.file, key, a, m)}${gaPickSpec(s.file, key, a, m)}${call}${gaPickPlate(key, a, so?.plate || GA_DONOR)}
         <button class="btn small quiet" data-act="ga-remove" data-key="${esc(key)}">Remove</button></span>${gaBulletproofCtl(s.file, null, a)}${a.moved ? `<p class="note warn ga-moved-note" id="ga-moved-${a.uid}">${esc(T(GA_MOVED_NOTE))}</p>` : ''}${a.record === 'donor' ? gaPlateErr('ga-pplate-err-' + a.uid) : ''}${/:ambient:/.test(a.spot || '') ? gaParkWarn(X.props.get(a.spot.split(':')[0]) || {id: a.spot.split(':')[0]}, false) : ''}${so?.called ? gaStandoutNotes(X, a) : call && a.slotModel ? gaCallNotes(X, a) : ''}${call ? gaCallWarn(s.file, X, a) : ''}${a.policeSpec ? `<p class="note ga-pspec-note">${esc(GA_PSPEC_NOTE)}</p>` : ''}${a.policeSpec && m?.callable ? `<p class="note warn ga-pspec-nocall">${esc(GA_PSPEC_NO_CALL)}</p>${m.special ? '' : `<p class="note warn ga-call-note ga-call-off">${esc(T(GA_CALL_OFF))}</p>`}` : ''}${GA_PSPEC_FIXED[a.pspecFixed] ? `<p class="note warn ga-pspec-fixed">${esc(GA_PSPEC_FIXED[a.pspecFixed])}</p>` : ''}${gaCrashWarn(s.file, a, m, so)}${m?.editionMissing && !a.edition ? `<p class="note ga-edmiss-note">${esc(GA_ED_MISSING_NOTE)}</p>` : ''}</li>`;
     }).join('')}</ul>${gaAddNote(picks.some(([, a]) => a.police))}`;
   }
@@ -17778,9 +18974,10 @@
     // the game has no story-mode way to own them, so a car added from one spawns incomplete and can stop the save loading
     // special vehicles have their own section too, and are in the list with Experimental on (1.54.0: players looked for
     // the '92 Patriot here after 1.53.0 moved it to Special vehicles only). A drivable special bike (the Pulsebike) is
-    // the exception: it is listed in its Bikes group without Experimental (gaClassSpecial)
-    const vis = m => gaClassSpecial(m) || ((!m.special || expOn) && (expOn || m.tag !== 'garage_unseen'));
-    const browse = X.models.filter(vis);
+    // the exception: it is listed in its Bikes group without Experimental (gaClassSpecial). The per-category counts use
+    // the same eligibility as the list (gaPickable, honouring "only models seen in a game garage"), so a class never
+    // shows a count its list can't fill (GitHub #744: with "only seen" on, the garage_unseen-only classes showed empty)
+    const browse = X.models.filter(m => gaPickable(m, expOn, W.seen));
     const counts = {'': browse.length};
     for (const m of browse) counts[m.class] = (counts[m.class] || 0) + 1;
     const unseenHeld = !expOn && X.models.some(m => !m.special && m.tag === 'garage_unseen');
@@ -18049,7 +19246,7 @@
     const expOn = gaExpOn(file);
     const squash = t => t.replace(/[\s\u2010-\u2015-]+/g, '');
     const text = m => m.text + ' ' + (cls[m.class] ??= String(T(gaClass(m.class))).toLowerCase());
-    return X.models.filter(m => (gaClassSpecial(m) || ((!m.special || expOn) && (expOn || (m.tag !== 'garage_unseen' && !gaBare(m) && !m.editionMissing)))) && (!W.cls || m.class === W.cls) && (!W.seen || m.tag === 'garage_seen')
+    return X.models.filter(m => gaPickable(m, expOn, W.seen) && (!W.cls || m.class === W.cls)
       && words.every(w => { const t = text(m); return t.includes(w) || squash(t).includes(squash(w)); }));
   }
   // a search in Add a car that finds police or emergency looks (their words, or a look's name) points to their section
@@ -18878,6 +20075,17 @@
   // each saying whether it is written to the save or only shown. Undo puts the car back as it was.
   const GE_ICON = {livery: 'sparkles', rims: 'gauge', tyres: 'gauge', exhaust: 'wrench', bonnet: 'car', roof: 'car', roof_attachments: 'car'};
   const GE_TINTS = ['Stock', 'Light smoke', 'Dark smoke', 'Limo', 'Pure black'];
+  // 1.68.0 (jamiehexum, twice: "windshield to pure black is shown only and doesn't show in game"): these swatches set
+  // the 3D preview, not the save. Written window tint comes from the game's own tint options (the Window tint group
+  // that shows once Save Garage has this car's tint data). Pure black is a preview look only: the game does not store
+  // a fully black windscreen, so it can be looked at here but is never written. The note below each window-tint
+  // preview (GE_TINT_NOTE) says so, so the bare "Shown only" label stops reading as a bug.
+  // 1.68.0 (Discord: a user hunted for a police car's light colour and siren in the Lights tab and found them only
+  // under More tools, Workbench): the lights panels carry a signpost (POLICE_SIGNPOST) for a police car, saying the
+  // flashing pattern and siren sound are on the 3D preview in the Workbench, and the roof light bar, department livery
+  // and flash colour (Highway Patrol blue) are under Lights and siren in Customize.
+  // Both texts are inlined at each use (not shared consts or helpers): the studio node tests eval slices of this file,
+  // so anything a slice uses must live inside it or be a test stub, and GE_TINTS is already a stub.
   // the Mod shop's part groups (1.53.0): [key, name, the slots in it, icon]
   // 1.57.0 (garage.py MODS 1.57.0 SLOTS; experimental, not tested on a PS5): canards, roof scoop, side steps, induction,
   // hood catches, tyre lettering and the interior (steering wheel, seats, shifter, plaque, roll cage)
@@ -19105,7 +20313,7 @@
             paint: () => `${sw.length ? `<section class="ge-sec"><h4 class="ge-sec-h" id="ge-paint-h">${ic('palette')}Paint <span class="ge-only">${esc(T('Shown only, not written'))}</span></h4><div role="radiogroup" aria-labelledby="ge-paint-h" class="gp-swatches">${sw.map((c, i) => `<button type="button" class="gp-sw ge-sw" role="radio" aria-checked="${c === paint}" tabindex="${c === paint || (!sw.includes(paint) && i === 0) ? 0 : -1}" data-act="ge-paint" data-rgb="${c}" style="--sw:${c}" aria-label="${esc(`${T('Paint colour')} ${c}`)}" title="${c}" ${dis}></button>`).join('')}</div></section>` : ''}
               ${geFinishUi(s.file, car, false)}
               <section class="ge-sec"><h4 class="ge-sec-h" id="ge-tint-h">${ic('eye')}Window tint <span class="ge-only">${esc(T('Shown only, not written'))}</span></h4>
-                <div class="ge-chips" role="radiogroup" aria-labelledby="ge-tint-h">${GE_TINTS.map((t, i) => `<button type="button" class="ge-chip" role="radio" aria-checked="${(E.tint[car.id] || 0) === i}" data-act="ge-tint" data-tint="${i}" ${dis}>${esc(T(t))}</button>`).join('')}</div></section>
+                <div class="ge-chips" role="radiogroup" aria-labelledby="ge-tint-h">${GE_TINTS.map((t, i) => `<button type="button" class="ge-chip" role="radio" aria-checked="${(E.tint[car.id] || 0) === i}" data-act="ge-tint" data-tint="${i}" ${dis}>${esc(T(t))}</button>`).join('')}</div><p class="note ge-tint-note">${esc(T('These change the 3D preview only; they are not saved. Save Garage saves window tint as the game’s own tint options, which show under Window tint once it has this car’s tint data. Pure black is a preview look: the game does not store a fully black windscreen, so it shows here but is not written.'))}</p></section>
               ${plate}`,
             more: () => `${pmPanel(s, car, src, 'more')}${details}<p class="ge-fine">${esc(T(GE_EXP))} Save edits, at the bottom of the page, writes them.</p>`,
           })[MMT.tab] || (() => ''))()}</div>
@@ -19319,7 +20527,7 @@
           <p class="st-note">${PM_BADGE} ${esc(T(ST_MINE))}</p>`,
         paint: (sw.length ? `<h4 class="st-gh">${esc(T('Paint'))} <span class="st-only">${esc(T('Shown only, not written'))}</span></h4><div class="st-sw">${sw.map(c => `<button type="button" class="st-swb${c === paint ? ' is-on' : ''}" data-act="ge-paint" data-rgb="${c}" style="--sw:${c}" aria-label="${esc(`${T('Paint colour')} ${c}`)}" title="${c}"></button>`).join('')}</div>` : '') + geFinishUi(s.file, car, true),
         presets: stPreUi(s, car, live, X) + stPresetUi(s, car),
-        lights: `${car.kind === 'add' && canWrite ? `<div class="st-siren">${gaSirenCtl(s.file, null, car.key, car.a)}</div>` : ''}<h4 class="st-gh">${esc(T('Window tint'))} <span class="st-only">${esc(T('Shown only, not written'))}</span></h4><div class="st-chips">${GE_TINTS.map((t, i) => `<button type="button" class="st-chip${(E.tint[car.id] || 0) === i ? ' is-on' : ''}" data-act="ge-tint" data-tint="${i}">${esc(T(t))}</button>`).join('')}</div>`,
+        lights: `${car.kind === 'add' && canWrite ? `<div class="st-siren">${gaSirenCtl(s.file, null, car.key, car.a)}</div>` : ''}${(car?.v?.sirenEdit || car?.a?.police) ? `<p class="st-note st-police-signpost">${esc(T('Looking for the police lights or siren? The flashing light pattern and the siren sound are on this car’s 3D preview, under More tools, then Workbench. The roof light bar, the department livery and the flashing colour, such as the Highway Patrol’s blue, are under Lights and siren in Customize. They are not in this window tint list.'))}</p>` : ''}<h4 class="st-gh">${esc(T('Window tint'))} <span class="st-only">${esc(T('Shown only, not written'))}</span></h4><div class="st-chips">${GE_TINTS.map((t, i) => `<button type="button" class="st-chip${(E.tint[car.id] || 0) === i ? ' is-on' : ''}" data-act="ge-tint" data-tint="${i}">${esc(T(t))}</button>`).join('')}</div><p class="note ge-tint-note">${esc(T('These change the 3D preview only; they are not saved. Save Garage saves window tint as the game’s own tint options, which show under Window tint once it has this car’s tint data. Pure black is a preview look: the game does not store a fully black windscreen, so it shows here but is not written.'))}</p>`,
         plate: stPlateUi(s, car),
         trunk: k === 'trunk' ? stTrunkUi(s, car) : '',
         more: `${stStatsUi(s, car)}<h4 class="st-gh">${PM_BADGE} ${esc(T('More tools'))}</h4><button type="button" class="st-row" data-act="st-exit" data-to="merge"><span class="st-row-n">${esc(T('Workbench: parts from other cars'))}</span><span class="st-row-v"></span>${ic('chevron-right')}</button>${stDetails(s, car)}`,
@@ -19543,6 +20751,9 @@
   const GA_BP_TESTED = 'Tested on an Xbox by players, not yet on a PS5. Keep a backup of your save.';
   // BODY ARMOUR GRADES (garage.py): the car's own body armour is a grade players saw bullets go through (protectionWeak)
   const GA_BP_WEAK = 'In players’ tests, bullets went through the body armour grade this car has. Make Bulletproof fits the grade that stops them.';
+  // WHEEL EDIT KEEPS BULLETPROOF (garage.py, protectionTyresDropped): the car kept its glass and body armour but lost
+  // the run-flat tyre armour, which the game drops when the wheels are changed in game. Make Bulletproof puts it back.
+  const GA_BP_DROPPED = 'This car has bulletproof windows and body armour but no run-flat tyre armour, which the game drops when the wheels are changed in game. Make Bulletproof fits the full set back.';
   const GA_PROTECTION = {glass: 'Bulletproof windows', tyres: 'Run-flat tyres', body: 'Body armour'};
   function gaProtectionSummary(v, on = null) {
     if (on === 'stack' || (on == null && v?.protectionStacked)) return T('Windows and both tyre and armour grades (5 parts)');
@@ -19594,6 +20805,7 @@
       <div id="ga-bp-note-${target}">${pills ? `<div class="ga-parts-list">${pills}</div>` : ''}
         <p class="ga-mod-note note">${esc(T(detail) + stackHelp)}</p>
         ${edit && v?.protectionWeak ? `<p class="ga-mod-note note">${esc(T(GA_BP_WEAK))}</p>` : ''}
+        ${edit && v?.protectionTyresDropped ? `<p class="ga-mod-note note">${esc(T(GA_BP_DROPPED))}</p>` : ''}
         ${edit ? `<p class="ga-mod-note note">${esc(T(GA_BP_WHAT))}</p><p class="ga-mod-note note">${esc(T(GA_BP_TESTED))}</p>` : ''}</div>
     </div>`;
   }
@@ -19639,7 +20851,7 @@
     return `<h4 class="st-gh">${esc(T('Bulletproof'))} <span class="st-only">${esc(T('Experimental'))}</span></h4>
       <p class="st-note">${esc(T(GA_BP_WHAT))} ${esc(T(GA_BP_TESTED))}</p>
       <button type="button" class="st-row st-row-wide${pending ? ' is-changed' : n ? ' is-mod' : ''}" data-act="st-armor" aria-pressed="${n >= 3}"${why ? ' disabled' : ''}><span class="st-row-n">${esc(T('Make Bulletproof'))}</span><span class="st-row-v" data-no-i18n>${esc(val)}</span></button>
-      <p class="st-note">${esc(T(why || 'Both grades of tyres and armour can be stacked from this car in Your garages.'))}${!why && x.v?.protectionWeak ? ' ' + esc(T(GA_BP_WEAK)) : ''}</p>`;
+      <p class="st-note">${esc(T(why || 'Both grades of tyres and armour can be stacked from this car in Your garages.'))}${!why && x.v?.protectionWeak ? ' ' + esc(T(GA_BP_WEAK)) : ''}${!why && x.v?.protectionTyresDropped ? ' ' + esc(T(GA_BP_DROPPED)) : ''}</p>`;
   }
   function gaBulletproofMount(root) {
     // HTML has no indeterminate attribute. Leave mixed boxes unchecked so Space completes the set.
@@ -19670,7 +20882,15 @@
   const GA_COND_WHY = {parked: 'Parked in a garage: the save keeps only its parts and plate, so it holds no fuel, dirt or damage for it.',
     no_record: 'This car has no record in the save, so it holds no fuel, dirt or damage for it.',
     shared: 'Two cars use this car’s record, so Save Garage leaves its condition alone.', layout: 'Save Garage can’t read this car’s condition.'};
-  const gaCondOk = x => !!x && typeof x === 'object' && ['repair', 'refuel', 'clean'].some(k => x[k] === true);
+  // CONDITION: a draft entry is a real edit when it asks for a repair, refuel or clean, or carries a fuel LEVEL (0..1).
+  // The fuel level is only ever set on a car whose record already carries fuel (a street-form car out in the world).
+  const gaCondOk = x => !!x && typeof x === 'object' && (['repair', 'refuel', 'clean'].some(k => x[k] === true) || (typeof x.fuel === 'number' && x.fuel >= 0 && x.fuel <= 1));
+  // stage a fuel level (0..1, clamped) on a car, or clear it when lvl is null; drops the whole entry when nothing is left
+  const gaCondFuelSet = (file, k, lvl) => {
+    const g = gaDraft(file), cur = {...(g.condition[k] || {})};
+    if (lvl == null || !(lvl >= 0)) delete cur.fuel; else cur.fuel = Math.max(0, Math.min(1, lvl));
+    if (gaCondOk(cur)) g.condition[k] = cur; else delete g.condition[k];
+  };
   const vsPct = x => `${nf.format(Math.round(x * 100))}%`;
   function gaCondCtl(file, v) {
     if (!v.key) return '';
@@ -19687,10 +20907,19 @@
     const can = v.conditionEdit && gaExpOn(file), k = esc(v.key);
     const box = (f, label, need) => `<label class="ga-mod-tile${want[f] ? ' is-on' : ''}${need ? '' : ' is-have'}"><input type="checkbox" data-ga-cond="${k}" data-ga-cond-f="${f}" ${want[f] ? 'checked' : ''} ${can && need ? '' : 'disabled'}>
         <span class="ga-mod-tile-top"><span class="ga-mod-name">${esc(T(label))}</span><span class="ga-mod-st">${esc(T(!need ? 'Nothing to do' : want[f] ? 'Will do' : 'Do it'))}</span></span></label>`;
+    // FUEL LEVEL (experimental): a slider 0 to 100 percent plus a Fill up button, shown only for a car that carries fuel
+    // (c.fuel != null, a street-form car). want.fuel is the staged level; with none staged the slider shows what is in
+    // the save now. Only a car out in the world carries fuel, so a parked or just-added car never reaches this.
+    const fuelPct = Math.round((typeof want.fuel === 'number' ? want.fuel : c.fuel) * 100);
+    const fuelCtl = c.fuel != null ? `<div class="ga-fuel" role="group" aria-label="${esc(T('Fuel level'))}">
+        <div class="ga-fuel-top"><span class="ga-mod-name">${esc(T('Fuel level'))}</span><span class="ga-mod-st" data-no-i18n>${fuelPct}%</span></div>
+        <div class="ga-fuel-row"><input type="range" min="0" max="100" step="1" value="${fuelPct}" data-ga-fuel="${k}" aria-label="${esc(T('Fuel level'))}" aria-valuetext="${fuelPct}%" ${can ? '' : 'disabled'}>
+          <button type="button" class="btn small quiet" data-act="ga-fuel-fill" data-key="${k}" ${can ? '' : 'disabled'}>${esc(T('Fill up'))}</button></div></div>` : '';
     return `<div class="ga-mod-sec"><div class="ga-mod-sec-head"><span class="ga-mod-sec-title">${esc(T('Condition'))} ${riskTag('experimental')}</span></div>
       <div class="ga-parts-list">${facts}</div>
-      <div class="ga-mod-grid" role="group" aria-label="${esc(T('Repair, refuel and clean'))}">${box('repair', 'Repair', c.damaged || !!v.repairCost)}${box('refuel', 'Refuel', c.fuel != null && c.fuel < 1)}${box('clean', 'Clean', c.dirt != null && c.dirt > 0)}</div>
-      <p class="ga-mod-note">${esc(T(can ? 'Repair, refuel and clean write the car’s record the way the game’s own repair does, the fuel full and the dirt off. Experimental, not tested on a PS5.' : 'Turn on Experimental to repair, refuel and clean this car. Not tested on a PS5.'))}</p></div>`;
+      <div class="ga-mod-grid" role="group" aria-label="${esc(T('Condition'))}">${box('repair', 'Repair', c.damaged || !!v.repairCost)}${box('clean', 'Clean', c.dirt != null && c.dirt > 0)}</div>
+      ${fuelCtl}
+      <p class="ga-mod-note">${esc(T(can ? 'Repair and clean write the car’s record the way the game’s own repair does, the dirt off. The fuel level sets how full the tank is. Fuel can only be set on a car that is out in the world, not one parked in a garage or one you just added, and the game uses it up as you drive, so there is no unlimited fuel. Experimental, not tested on a console.' : 'Turn on Experimental to repair, set the fuel level and clean this car. Not tested on a console.'))}</p></div>`;
   }
   // ---- EXPCODES' FORK: STUDIO LISTS, FITMENT, HANDLING, PRESETS, FULL CARBON, BACK TO FACTORY (1.57.0). Code by expcodes from
   // his fork (github.com/expcodes/save-garage, my-mods branch, Car Editor Studio updates 2 and 3: stNumSort,
@@ -20444,7 +21673,7 @@
   }
   // the studio's search box, and Escape out of a part list
   document.addEventListener('input', e => {             // 1.57.0 PLATES: the plate pictures' search
-    if (e.target?.dataset?.clSlider !== undefined && e.target.type === 'range') { onCharLooksSlider(e.target, false); b3dLive(e.target.dataset.who); return; }   // Character looks: a body slider's amount, while dragging (the 3D preview follows it live)
+    if (e.target?.dataset?.clSlider !== undefined && e.target.type === 'range') { onCharLooksSlider(e.target, false); b3dInput(e.target); return; }   // Character looks: a body slider's amount, while dragging (the 3D preview follows it live)
     const el = e.target;
     if (!el.matches?.('[data-ge-plq]')) return;
     S.ga.ge.plq = el.value;
@@ -21465,8 +22694,8 @@
         presets: stPreUiHq(s, car, hq, CH, X),
         // PR #391 (zemabinks): a lamp tint the model's own lists leave out gets the Mod shop's row here; a slot the game
         // manages itself (locked) can't be opened from it, as the Mod shop's own list can't change it
-        lights: (CH ? stLightUi(s, car, CH, sl => car.v?.mods?.slots?.[sl.slot]?.locked ? row(sl).replace('data-act="st-open"', `data-act="st-open" disabled title="${esc(T(ERR.save_mod_slot_locked))}"`) : row(sl)) : '') +
-          (CH && MMHQ.game?.tint ? '' : `<h4 class="st-gh">${esc(T('Window tint'))} <span class="st-only">${esc(T('Shown only'))}</span></h4><div class="st-chips">${GE_TINTS.map((t, i) => `<button type="button" class="st-chip${(E.tint[car.id] || 0) === i ? ' is-on' : ''}" data-act="ge-tint" data-tint="${i}">${esc(T(t))}</button>`).join('')}</div>`),
+        lights: ((car?.v?.sirenEdit || car?.a?.police) ? `<p class="st-note st-police-signpost">${esc(T('Looking for the police lights or siren? The flashing light pattern and the siren sound are on this car’s 3D preview, under More tools, then Workbench. The roof light bar, the department livery and the flashing colour, such as the Highway Patrol’s blue, are under Lights and siren in Customize. They are not in this window tint list.'))}</p>` : '') + (CH ? stLightUi(s, car, CH, sl => car.v?.mods?.slots?.[sl.slot]?.locked ? row(sl).replace('data-act="st-open"', `data-act="st-open" disabled title="${esc(T(ERR.save_mod_slot_locked))}"`) : row(sl)) : '') +
+          (CH && MMHQ.game?.tint ? '' : `<h4 class="st-gh">${esc(T('Window tint'))} <span class="st-only">${esc(T('Shown only'))}</span></h4><div class="st-chips">${GE_TINTS.map((t, i) => `<button type="button" class="st-chip${(E.tint[car.id] || 0) === i ? ' is-on' : ''}" data-act="ge-tint" data-tint="${i}">${esc(T(t))}</button>`).join('')}</div><p class="note ge-tint-note">${esc(T('These change the 3D preview only; they are not saved. Save Garage saves window tint as the game’s own tint options, which show under Window tint once it has this car’s tint data. Pure black is a preview look: the game does not store a fully black windscreen, so it shows here but is not written.'))}</p>`),
         plate: car.kind === 'car' && car.v.plateEdit && car.v.key ? `<h4 class="st-gh">${esc(T('Plate text'))}</h4><div class="st-plate">${gaPlateCtl(s.file, car.v, 'st-car')}</div>` : '',
         more: `<h4 class="st-gh">${PM_BADGE} ${esc(T('More tools'))}</h4><button type="button" class="st-row" data-act="st-exit" data-to="merge"><span class="st-row-n">${esc(T('Workbench: parts from other cars'))}</span><span class="st-row-v"></span>${ic('chevron-right')}</button>`,
       }[k] || '') + (k === 'car' && CH ? stHandUiHq(s, car, CH, X) : '') + (k === 'car' ? stArmorUi(s, car) : '');
@@ -22195,7 +23424,10 @@
       if (!o && k[0] === 'z') val = esc(`${T(ST_ZT[ST_ZDEF[k.slice(1)]])} (${T('as usual')})`);
       return `<button type="button" class="st-row st-row-wide${now?.pending ? ' is-changed' : now ? ' is-mod' : ''}" data-act="st-light" data-k="${k}"><span class="st-row-n">${esc(T(label))}</span><span class="st-row-v" data-no-i18n>${val}</span>${ic('chevron-right')}</button>`;
     };
-    return ST_LIGHT.map(([head, note, rows]) => { const body = rows.map(row).join('');
+    // 1.68.0 (Discord: players look for a headlight-colour control and set Lamp tint by mistake): say which control is
+    // the headlight colour and which only tints the glass, before the groups.
+    const colourIntro = G?.tint ? `<p class="st-note st-light-intro">${esc(T('To change the headlight colour, use Headlight bulbs: it sets the colour of the bulbs themselves, and the 3D view lights them in that colour. Lamp tint only lays a tinted film over the lamp glass, so it darkens or tints the lamp but does not change the bulb colour.'))}</p>` : '';
+    return colourIntro + ST_LIGHT.map(([head, note, rows]) => { const body = rows.map(row).join('');
       return body ? `<h4 class="st-gh">${PM_BADGE} ${esc(T(head))} <span class="st-only">${esc(T('Experimental'))}</span></h4><p class="st-note">${esc(T(note))}</p>${body}` : ''; }).join('')
       + (G?.tint ? `<p class="st-note">${esc(T('Written as the game keeps them: one word in the car’s record. Only the headlight and tail light tints have been seen in a save so far, so keep a backup.'))}</p>` : '');
   }
@@ -24827,6 +26059,38 @@
       <div class="row"><button type="button" class="btn small" data-act="ga-unown-preview" ${picked.length ? '' : 'disabled'}>${ic('search')}Preview what changes</button></div>
       <div aria-live="polite">${preview}</div></div>`;
   }
+
+  // RECOVERY (garage.py, GitHub #544; experimental, wants a PS5 A/B): undo an out-of-order safehouse give. Lists the
+  // owned story safehouses, story properties, garages never on sale and the not-in-game garage that Remove a garage
+  // refuses, each with removal.recover from read(). A tick takes it back out in this edit; Preview tries it on a copy
+  // (POST /api/garage/recover-preview), nothing written. The Y Hotel is never listed: its valet is kept.
+  function gaRecoverHTML(s) {
+    const G = S.garage[s.file], g = gaDraft(s.file), exp = gaExpOn(s.file);
+    const list = (G.properties || []).filter(p => p.owned && p.removal && p.removal.recover);
+    if (!list.length) return '';
+    const picked = Object.keys(g.recover || {}), pv = S.ga.recoverPreview?.file === s.file ? S.ga.recoverPreview : null;
+    const card = p => {
+      const r = p.removal.recover, on = !!g.recover?.[p.id];
+      const cars = r.why === 'garage_has_cars' && r.cars?.length ? `<p class="note">${r.cars.length === 1 ? 'A car belongs to this garage. Move it to another garage in the game first, then download the save again:' : 'Cars belong to this garage. Move them to another garage in the game first, then download the save again:'}
+          <span data-no-i18n>${esc(r.cars.map(c => `${c.label} (${c.place})`).join(', '))}</span></p>` : '';
+      const stays = !r.recoverable && r.why === 'garage_layout' ? '<p class="note">It stays: its records aren’t the way the game writes this garage.</p>' : '';
+      return `<li class="ga-prop-card ga-prop-break${on ? ' on' : ''}"><label><input type="checkbox" id="ga-recover-${esc(p.id)}" data-ga-recover="${esc(p.id)}" ${on ? 'checked' : ''} ${r.recoverable && exp ? '' : 'disabled'}>
+        <span class="txt">${gaPropTitle(p)}<span class="sub"><span>${GA_KIND[p.kind] || GA_NOT_IN_GAME_TAG}</span></span></span>
+        <span class="tags">${on ? '<span class="wd-tag ga-tag--picked">Will be removed</span>' : r.recoverable ? '<span class="wd-tag">Can be removed</span>' : ''}</span></label>${stays}${cars}</li>`;
+    };
+    const res = pv?.result;
+    const preview = !pv ? '' : pv.busy ? '<p class="note" role="status">Checking what would change…</p>'
+      : res?.ok ? `<div class="callout"><p>Nothing is written until you save. Saving would change these records:</p>
+          <pre class="ga-unown-log" tabindex="0" data-no-i18n>${esc((res.log || []).map(x => `${x.label}${x.from !== undefined && x.from !== '' ? `: ${x.from} -> ${x.to}` : ''}`).join('\n'))}</pre></div>`
+      : `<div class="callout danger"><p>${esc(ERR['save_' + (res?.refused || '')] || 'Save Garage couldn’t check this removal.')}</p>${res?.detail ? `<p class="note" data-no-i18n>${esc(res.detail)}</p>` : ''}</div>`;
+    return `<div class="ga-unown ga-recover" id="ga-recover"><div class="section-head"><h4>Undo an out-of-order safehouse give</h4>${riskTag('experimental')}
+        <p>For a save where "give every property" or giving a story safehouse early broke things: every past and future home shows on the map at once, or the Y Hotel valet (car service) stopped working. This takes the extra safehouses and garages back out, the way a player’s PS5 recovery did, and keeps the Y Hotel so its valet can work again. It leaves the Properties owned count and the bank history as the game wrote them, and deletes no car. Keep a backup first. Not fully tested on a PS5 yet.</p></div>
+      ${exp ? '<p class="note">Tick the safehouses and garages to remove, then select Save edits at the bottom of the page. The Y Hotel is kept for you.</p>' : '<p class="note">Turn on Experimental at the top of the Garage tab to undo an out-of-order give.</p>'}
+      <ul class="ga-prop-grid">${list.map(card).join('')}</ul>
+      <p class="note">No car is ever deleted: a garage with a car in it, or one a car belongs to, stays until you move the car out in the game.</p>
+      <div class="row"><button type="button" class="btn small" data-act="ga-recover-preview" ${picked.length ? '' : 'disabled'}>${ic('search')}Preview what changes</button></div>
+      <div aria-live="polite">${preview}</div></div>`;
+  }
   // the garages and properties to give: the 17 garages and 3 edition garages; behind Experimental the story safehouses,
   // the property with no garage, the impound lots and the two garages never on sale
   function gaProperties(s) {
@@ -24846,9 +26110,23 @@
       return `<li class="ga-prop-card${on ? ' on' : ''}${p.owned ? ' owned' : ''}"><label><input type="checkbox" id="ga-give-${esc(p.id)}" data-ga-give="${esc(p.id)}" ${p.owned || on ? 'checked' : ''} ${p.owned ? 'disabled' : ''}>
         <span class="txt">${gaPropTitle(p)}<span class="sub">${spotsText(p)}</span>${(p?.inGame === false) ? `<span class="sub ga-noingame">${esc(GA_NOT_IN_GAME)}</span>` : ''}</span>${chips ? `<span class="tags">${chips}</span>` : ''}</label></li>`;
     };
+    // GIVING A SAFEHOUSE OUT OF STORY ORDER (#544): a story safehouse, story property, garage never on sale or not-in-game
+    // garage is its own per-item opt-in (data-ga-give-story -> g.giveStory), each with its own warning, so a blanket
+    // tick never silently hands them over and breaks the map or the Y Hotel valet. Giving one is one deliberate choice.
+    const itemStory = p => {
+      const on = !!g.giveStory[p.id], chips = [p.owned ? '<span class="wd-tag ga-tag--owned">Owned</span>' : on ? '<span class="wd-tag ga-tag--picked">Will be given</span>' : '',
+        `<span class="wd-tag ga-tag--exp">${GA_KIND[p.kind] || GA_NOT_IN_GAME_TAG}</span>`,
+        (p?.inGame === false) ? `<span class="wd-tag ga-tag--exp">${GA_NOT_IN_GAME_TAG}</span>` : ''].filter(Boolean).join('');
+      return `<li class="ga-prop-card ga-prop-break${on ? ' on' : ''}${p.owned ? ' owned' : ''}"><label><input type="checkbox" id="ga-give-${esc(p.id)}" data-ga-give-story="${esc(p.id)}" ${p.owned || on ? 'checked' : ''} ${p.owned ? 'disabled' : ''}>
+        <span class="txt">${gaPropTitle(p)}<span class="sub">${spotsText(p)}</span></span>${chips ? `<span class="tags">${chips}</span>` : ''}</label>
+        ${p.owned ? '' : `<p class="note">${esc(GA_BREAK_WARN)}</p>`}</li>`;
+    };
     // a garage the game doesn't show (inGame false) is offered with the experimental ones; one the save has stays in sight
     const normal = G.properties.filter(p => !GA_EXP.has(p.kind) && (!(p?.inGame === false) || p.owned)),
       more = G.properties.filter(p => GA_EXP.has(p.kind) || ((p?.inGame === false) && !p.owned));
+    // split the experimental list: impound lots give safely (every save has them); the story-breaking kinds are the
+    // per-item opt-in (#544)
+    const moreBreak = more.filter(p => GA_BREAK.has(p.kind) || p.inGame === false), moreImpound = more.filter(p => !moreBreak.includes(p));
     const rank = p => (p.kind === 'edition' ? 1 : 0);
     const pf = ['all', 'owned', 'available'].includes(S.ga.propFilter) ? S.ga.propFilter : 'all';
     const ownedN = normal.filter(p => p.owned || g.give[p.id]).length, availN = normal.length - ownedN;
@@ -24861,6 +26139,7 @@
       ${pfBar}
       ${shownNormal.length ? `<ul class="ga-prop-grid">${shownNormal.map(item).join('')}</ul>` : '<p class="note">No properties match this filter.</p>'}
       ${gaUnownHTML(s)}
+      ${gaRecoverHTML(s)}
       <div class="ga-exp">
         <div class="row ga-exp-here"><span class="ga-exp-lbl">Experimental: story safehouses, impound lots and garages never on sale</span>
           <button type="button" class="btn small quiet" data-act="ga-exp-goto">The Experimental switch is at the top of the Garage tab</button></div>
@@ -24868,7 +26147,9 @@
         ${exp ? `<div class="callout danger">They can break the story. Missions decide which safehouse you have and when, and no game save has two at once. Every save has the impound lots already, and the game never puts the last two garages on sale. A story safehouse’s parking spots can take cars too while this is on.
           <div class="row"><label class="btn small danger" for="ga-exp">Turn experimental off</label></div></div>
           <div class="ga-exp-risk">${riskTag('experimental')}</div>
-          <ul class="ga-prop-grid">${more.map(item).join('')}</ul>` : ''}
+          ${moreImpound.length ? `<ul class="ga-prop-grid">${moreImpound.map(item).join('')}</ul>` : ''}
+          ${moreBreak.length ? `<div class="callout danger"><p>${esc(GA_BREAK_INTRO)}</p><p>${esc(GA_BREAK_INTERIOR)}</p></div>
+          <ul class="ga-prop-grid">${moreBreak.map(itemStory).join('')}</ul>` : ''}` : ''}
       </div></div>`;
   }
 
@@ -24920,10 +26201,18 @@
       if (['owned', 'available'].includes(S.ga.propFilter)) (S.ga.propStay ||= new Set()).add(d.gaGive);
       gaGive(s.file, d.gaGive, el.checked);
     }
+    else if (d.gaGiveStory !== undefined) {       // GIVING A SAFEHOUSE OUT OF STORY ORDER (#544): the per-item opt-in
+      gaGiveStory(s.file, d.gaGiveStory, el.checked && gaExpOn(s.file));
+    }
     else if (d.gaUnown !== undefined) {           // a garage taken back out (REMOVING A GARAGE, #313; experimental)
       const p = (G.properties || []).find(x => x.id === d.gaUnown);
       if (el.checked && gaExpOn(s.file) && p?.removal?.removable) g.unown[p.id] = true; else delete g.unown[d.gaUnown];
       if (S.ga.unownPreview?.file === s.file) S.ga.unownPreview = null;   // the preview was of the picks before
+    }
+    else if (d.gaRecover !== undefined) {         // RECOVERY (#544; experimental): undo an out-of-order safehouse give
+      const p = (G.properties || []).find(x => x.id === d.gaRecover);
+      if (el.checked && gaExpOn(s.file) && p?.removal?.recover?.recoverable) g.recover[p.id] = true; else delete g.recover[d.gaRecover];
+      if (S.ga.recoverPreview?.file === s.file) S.ga.recoverPreview = null;   // the preview was of the picks before
     }
     else if (d.gaExp !== undefined) { if (el.checked) gaExpSet(true); else gaExpOff(s.file); }
     else if (d.gaTracker !== undefined) { if (el.checked) g.tracker = true; else delete g.tracker; }   // garage.py TRACKER REMOVAL
@@ -24964,6 +26253,11 @@
       if (!v?.specEdit) return;
       if (el.checked && !v.specTested && !gaExpOn(s.file)) return;
       if (el.checked === !!v.policeSpec) delete g.specs[k]; else g.specs[k] = el.checked;
+    } else if (d.gaPickPspec !== undefined) {        // #523: a police look to add also put on the model's police spec (garage.py takes police + policeSpec)
+      const a = g.add[d.gaPickPspec], m = a && gaIndex(G).byId.get(a.model);
+      if (!a || !a.police || !m?.policeSpec) return;
+      if (el.checked && !m.policeSpecTested && !gaExpOn(s.file)) { el.checked = false; return; }   // on an untested model it needs Experimental
+      if (el.checked) { a.policeSpec = true; a.record = 'donor'; } else delete a.policeSpec;
     } else if (d.gaCall !== undefined) {             // a callable vehicle called with ScooterBrothers (experimental): the Banshee's slot first
       const a = g.add[d.gaCall], slot = a && gaSlotFor(s.file, a);
       // a call taken off a vehicle the game only keeps as a call: asked first (GA_CALL_OFF_ASK), the box stays ticked on No
@@ -24982,6 +26276,11 @@
     } else if (d.gaMove !== undefined) {             // a parked car into another spot (garage.py MOVING CARS)
       g.moves = (g.moves || []).filter(m => m.key !== d.gaMove);
       if (el.value) g.moves.push({key: d.gaMove, to: el.value});
+    } else if (d.gaFuel !== undefined) {             // CONDITION: the fuel LEVEL slider, 0 to 100 percent (experimental)
+      if (!gaExpOn(s.file)) return;
+      const k = d.gaFuel, v = (G.vehicles || []).find(x => x.key === k);
+      if (!v?.conditionEdit || v.condition?.fuel == null) return;   // only a car out in the world carries fuel
+      gaCondFuelSet(s.file, k, Number(el.value) / 100);
     }
     gaTidy(s.file);
     // a box or list stays where it is on the screen as the page is drawn again, focused or not (Safari and Firefox on a
@@ -25295,11 +26594,19 @@
     if (on) g.give[pid] = true; else delete g.give[pid];
     gaTidy(file);
   }
+  // GIVING A SAFEHOUSE OUT OF STORY ORDER (#544): a story-breaking property is given only with its own confirm, so it
+  // goes into both g.give (what is given) and g.giveStory (the per-item confirm the engine needs: give_breaks_story
+  // without it). Unticking drops both.
+  function gaGiveStory(file, pid, on) {
+    const g = gaDraft(file);
+    if (on) { g.give[pid] = true; g.giveStory[pid] = true; } else { delete g.give[pid]; delete g.giveStory[pid]; }
+    gaTidy(file);
+  }
   // Experimental off: its properties, the cars in parking spots, any ungaragerable (garage_unseen) picks but police
   // looks, cars without a record (picked or as a replacement), the GTA+ Elegy, and the mods and liveries picked go
   function gaExpOff(file) {
     const G = S.garage[file], g = gaDraft(file), X = gaIndex(G), P = X.props;
-    for (const pid of Object.keys(g.give)) if ((GA_EXP.has(P.get(pid)?.kind) || P.get(pid)?.inGame === false)) delete g.give[pid];
+    for (const pid of Object.keys(g.give)) if ((GA_EXP.has(P.get(pid)?.kind) || P.get(pid)?.inGame === false)) { delete g.give[pid]; delete g.giveStory[pid]; }   // #544: the per-item confirm goes with the give
     for (const [k, p] of Object.entries(g.plates || {})) if (/^ +$/.test(p?.to || '')) delete g.plates[k];   // BLANK PLATE (1.61.0)
     for (const [k, a] of Object.entries(g.add)) {
       const m = !a.edition && X.byId.get(a.model);
@@ -25307,11 +26614,14 @@
       delete a.bulletproof;
       delete a.mods; delete a.siren; delete a.owner; delete a.slotModel; delete a.armed;   // experimental: mods and liveries (garage.py MODS), the roof
       // light bar (LIGHTS AND SIREN) and the character (OWNERS)
+      // #523: a police look's added police spec is experimental on an untested model; take the spec off and keep the look
+      // (dropping the whole pick over the spec alone would lose the look too), unless the look itself is experimental
+      if (a.police && a.policeSpec && m && !m.policeSpecTested) delete a.policeSpec;
       if (a.standout || /:ambient:/.test(a.spot || '') || (m && m.tag === 'garage_unseen' && !m.special && !a.police) || gaBare(m) || (m?.editionMissing && !a.edition) || gaPickExp(X, a)) delete g.add[k];
       else if (a.edition && (G.editionCars || []).find(e => e.model === a.model)?.experimental) delete g.add[k];
     }
     for (const [spot, r] of Object.entries(g.replace || {})) { const m = X.byId.get(r.model); if (gaBare(m) || m?.editionMissing || gaPickExp(X, r) || (m && m.tag === 'garage_unseen' && !m.special && !r.police && !r.policeSpec)) delete g.replace[spot]; }
-    g.mods = {}; g.swaps = {}; g.mm = {}; g.sirens = {}; g.owners = {}; g.moves = []; g.unown = {};
+    g.mods = {}; g.swaps = {}; g.mm = {}; g.sirens = {}; g.owners = {}; g.moves = []; g.unown = {}; g.recover = {};   // #544: the recovery is experimental
     for (const [k, on] of Object.entries(g.specs || {})) if (on && !(G.vehicles || []).find(v => v.key === k)?.specTested) delete g.specs[k];
     // a tracker taken out of a car in a safehouse's parking (garage.py REMOVE TRACKER 1.56.0: experimental there)
     for (const k of Object.keys(g.untrack || {})) if ((G.vehicles || []).find(v => v.key === k)?.trackerExp) delete g.untrack[k];
@@ -25342,6 +26652,7 @@
     }),
     ...gives.map(pid => ({label: `Property given: ${prop(pid)}`, value: '', newValue: 'owned'})),
     ...Object.keys(g.unown || {}).map(pid => ({label: `Garage removed (experimental): ${prop(pid)}`, value: 'owned', newValue: 'not owned'})),
+    ...Object.keys(g.recover || {}).map(pid => ({label: `Safehouse removed, recovery (experimental): ${prop(pid)}`, value: 'owned', newValue: 'not owned'})),
     ...Object.values(g.plates || {}).map(p => { const v = (G.vehicles || []).find(x => x.key === p.key); return {label: `Plate: ${v ? name(v.model) : p.key}`, value: gaPlateSay(p.from), newValue: gaPlateSay(p.to)}; }),
     ...adds.filter(a => a.bulletproof != null).map(a => ({label: `Make Bulletproof (experimental) · ${name(a.model)} · #${a.uid}`,
       value: 'Original build', newValue: gaProtectionSummary(null, a.bulletproof)})),
@@ -25946,7 +27257,7 @@
         <p class="cp3-sub">${exp ? 'Experiments are on, so this picks them too. Turn off Experimental at the top of this tab to pick only what is tested.'
           : 'Safe means tested on a PS5. Experiments stay off unless you turn on Experimental at the top of this tab.'}</p>
         ${P.data && !P.data.ok && !P.busy ? previewFailureCallout(failed, P.data.detail, d) : ''}
-        <p class="note clamp comp-notes"><span>Each pick marks things found and completed the way the game records them, sets the counters to match, and works the 100% figure out again. Prize money, rewards and trophies aren’t given.</span> <span>Tested on a PS5 with every pick at once: the save loads and plays, and the game’s 100% screen shows every line as written. Gym memberships and map discoveries show in the game’s stats too. The game shows the 100% figure about one point higher than the one worked out here. Not checked yet: gold on each shooting-range course, the stunt icons and the Fleeca - Tequesta vault on the map, and the compendium’s own pages.</span> <span>Experiments marked “Try it” are what the 100% saves show: collectible tables marked found in bulk (the underwater and WAiNK scan targets, the unnamed ones, Kenton’s sets) and counters set with no tasks or operations behind them (optional tasks, gang operations). They make the checklist read 100% but play nothing: no rewards, items or unlocks come with them.</span> <span>The underwater and WAiNK scan targets are left out until the story is complete, and the unnamed collectibles (cocaine flamingos and playlists) until all five of Wyman’s cars are collected too: among the unnamed ones are the wrecks Wyman’s Classic Car Collection waits for, and marking those found leaves that mission stuck.</span> <span>The game records each underwater and WAiNK scan (such as billboards and utility markings) on the map as you play. Save Garage can’t set that per scan, so those targets can still show as unscanned on the in-game map, and can’t be rescanned once that activity is over.</span></p>
+        <p class="note clamp comp-notes"><span>Each pick marks things found and completed the way the game records them, sets the counters to match, and works the 100% figure out again. Prize money, rewards and trophies aren’t given.</span> <span>Tested on a PS5 with every pick at once: the save loads and plays, and the game’s 100% screen shows every line as written. Gym memberships and map discoveries show in the game’s stats too. The game shows the 100% figure about one point higher than the one worked out here. Not checked yet: gold on each shooting-range course, the stunt icons and the Fleeca - Tequesta vault on the map, and the compendium’s own pages.</span> <span>Experiments marked “Try it” are what the 100% saves show: collectible tables marked found in bulk (the underwater and WAiNK scan targets, the unnamed ones, Kenton’s sets) and counters set with no tasks or operations behind them (optional tasks, gang operations). They make the checklist read 100% but play nothing: no rewards, items or unlocks come with them.</span> <span>The underwater and WAiNK scan targets are left out until the story is complete, and the unnamed collectibles (cocaine flamingos and playlists) until all five of Wyman’s cars are collected too: among the unnamed ones are the wrecks Wyman’s Classic Car Collection waits for, and marking those found leaves that mission stuck.</span> <span>The game records each underwater and WAiNK scan (such as billboards and utility markings) on the map as you play. Save Garage can’t set that per scan, so those targets can still show as unscanned on the in-game map, and can’t be rescanned once that activity is over.</span><span>Unique Playlists is the same: the game unlocks its tab in the Collections menu only once you scan one of its posters in the game. Save Garage can set the line to done but can’t set that poster scan, so the Unique Playlists tab can stay locked until you scan a poster in the game.</span></p>
       </div>`;
   }
 
@@ -26011,7 +27322,9 @@
     const absent = Array.isArray(al?.records) ? al.records.filter(r => r && r.present === false).length : 0;
     const notYet = absent && (full || picked) ? `<small class="tested">${absent === 1 ? `1 of ${al.records.length} of its record lists isn’t in this save yet.` : `${nf.format(absent)} of ${al.records.length} of its record lists aren’t in this save yet.`} The game makes each one when you first open that race series or range. Open them in the game, save, download again and use Apply again.</small>` : '';
     // the card sets line fills the checklist only (collectibles2: no card items), which the trophy doesn't count
-    const hint = l.key === 'cardsets' && !full ? `<p class="cp3-hint">${sign('caution')}<span>This fills the checklist line only. You don’t get the cards, and the Don’t Touch My Deck trophy won’t count them. For that trophy, collect the cards in the game.</span></p>` : '';
+    const hint = l.key === 'cardsets' && !full ? `<p class="cp3-hint">${sign('caution')}<span>This fills the checklist line only. You don’t get the cards, and the Don’t Touch My Deck trophy won’t count them. For that trophy, collect the cards in the game.</span></p>`
+      : (l.key === 'racechallenges' || l.key === 'shootingranges') && !full ? `<p class="cp3-hint">${sign('caution')}<span>This sets the gold-medal count on the checklist. The in-game rewards tied to it, the exclusive guns and the silver and gold finishes, unlock in the game when you finish the challenge or range there, not from this edit.</span></p>`
+      : '';
     const pctNow = Math.max(0, Math.min(100, l.percent ?? 0)), pctAfter = moved ? Math.max(0, Math.min(100, a.percent ?? 0)) : pctNow;
     const name = sentence(l.label), state = full ? 'done' : 'left';
     return `<li class="cp3-line${picked ? ' is-picked' : ''}${full ? ' is-done' : ''}" data-cp3-name="${esc(name.toLowerCase())}" data-cp3-state="${state}"${v && !cp3Shown(v, name.toLowerCase(), state) ? ' hidden' : ''}>
@@ -26599,7 +27912,7 @@
       const now = !f.records ? 'No records of it in this save yet: it hasn’t come up, so there is nothing to reset.'
         : `Records in this save: ${nf.format(f.records)}. Never ending: ${nf.format(f.never)}. Running out on their own: ${nf.format(f.timed)}. Free: ${nf.format(f.free)}.`;
       const ctl = !f.canReset ? (f.records ? `<span class="note">${esc('Nothing to reset: it can come back on its own.')}</span>` : '')
-        : !exp ? ''
+        : !exp ? `<span class="note">${esc('Turn on Experimental at the top of this tab.')}</span>`
         : `<label class="toggle"><input type="checkbox" role="switch" data-act="enc-pick" data-family="${esc(f.id)}" ${on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> ${esc('Reset the cooldowns that never end')}</label>`
           + (on ? `<span class="note">${esc('Will be reset. Save edits to apply it.')}</span>` : '');
       const lines = [`FamilyNames ${parseInt(f.id, 16)} (0x${f.id}, ${f.script})`,
@@ -26652,7 +27965,7 @@
         <div class="cp3-exp-head"><h3 id="cp3-exp-h">Experiments</h3>${expMark()}</div>
         <p class="cp3-risk">${sign('caution')}<span>Not fully tested on a PS5 yet. They may do nothing in the game, or need a fix later. Keep a copy of your save.</span></p>
         ${exp ? '' : `<div class="row cp3-exp-off"><span class="note">${esc(T('Turn on Experimental at the top of this tab.'))}</span>${compExpBtn()}</div>`}
-        <p class="note clamp comp-notes"><span>Experiments marked “Try it” are what the 100% saves show: collectible tables marked found in bulk (the underwater and WAiNK scan targets, the unnamed ones, Kenton’s sets) and counters set with no tasks or operations behind them (optional tasks, gang operations). They make the checklist read 100% but play nothing: no rewards, items or unlocks come with them.</span> <span>The underwater and WAiNK scan targets are left out until the story is complete, and the unnamed ones until all five of Wyman’s cars are collected too: among the unnamed ones are the wrecks Wyman’s Classic Car Collection waits for, and marking those scanned leaves that mission stuck.</span> <span>The game records each underwater and WAiNK scan (such as billboards and utility markings) on the map as you play. Save Garage can’t set that per scan, so those targets can still show as unscanned on the in-game map, and can’t be rescanned once that activity is over.</span></p>
+        <p class="note clamp comp-notes"><span>Experiments marked “Try it” are what the 100% saves show: collectible tables marked found in bulk (the underwater and WAiNK scan targets, the unnamed ones, Kenton’s sets) and counters set with no tasks or operations behind them (optional tasks, gang operations). They make the checklist read 100% but play nothing: no rewards, items or unlocks come with them.</span> <span>The underwater and WAiNK scan targets are left out until the story is complete, and the unnamed ones until all five of Wyman’s cars are collected too: among the unnamed ones are the wrecks Wyman’s Classic Car Collection waits for, and marking those scanned leaves that mission stuck.</span> <span>The game records each underwater and WAiNK scan (such as billboards and utility markings) on the map as you play. Save Garage can’t set that per scan, so those targets can still show as unscanned on the in-game map, and can’t be rescanned once that activity is over.</span><span>Unique Playlists is the same: the game unlocks its tab in the Collections menu only once you scan one of its posters in the game. Save Garage can set the line to done but can’t set that poster scan, so the Unique Playlists tab can stay locked until you scan a poster in the game.</span></p>
         <div class="cp3-folds">
         ${sm ? cp3Fold('compTasks', S.keep.compTasks || d.sidemissions, 'Record optional tasks', exp ? `${nf.format(sm.count?.offered || 0)} on offer now` : 'Only with Experimental on', optionalTasks(s), !!d.sidemissions) : ''}
         ${g ? cp3Fold('compGangs', S.keep.compGangs || d.gangs?.clear_found, 'Clear gang operations already found', exp ? (gOk === 1 ? '1 can be cleared' : `${nf.format(gOk)} can be cleared`) : 'Only with Experimental on', gangClear(s), !!d.gangs?.clear_found?.length) : ''}
@@ -27024,7 +28337,7 @@
       : l.key === 'bret' ? 'Sets the count only: deck progress isn’t in the save.'
       // 1.61.0 (#278): the gold edit writes no best time (the gold target times aren't known), so a slower run the
       // player finishes becomes the record and sets the medal back down, map included
-      : l.key === 'racechallenges' ? 'Sets the checklist count. Where Save Garage writes a challenge’s gold medal, it can’t write a best time with it, since the gold target times aren’t known. So if you finish that challenge in the game slower than gold, the game sets its medal back down, on the map too. To keep gold, quit or fail the challenge instead of finishing it.'
+      : l.key === 'racechallenges' ? 'Sets the checklist count. It does not make each challenge show as gold or won in the game: that is read from the game’s own records, which only fill in when you finish the challenge at gold in the game, not from a save edit. Where Save Garage writes a challenge’s gold medal, it can’t write a best time with it, since the gold target times aren’t known. So if you finish that challenge in the game slower than gold, the game sets its medal back down, on the map too. To keep gold, quit or fail the challenge instead of finishing it.'
       : 'Sets the checklist count; the individual results aren’t written, since no save has one played to copy.';
     // 1.57.0 (#251): Bret's decks count the Total, what the game's progress menu shows; where his contact page's own
     // counter differs (as Save Garage 1.56.0 left it), both are shown
@@ -27174,8 +28487,8 @@
     const armour = worldField('Armour', 'tested', `Now ${nf2.format(w.armour)} of ${nf2.format(w.armourMax)}, for both characters’ armour together. The game shows a character’s armour only while that character wears the vest.`,
       d.armour === 'full' ? pp3Waiting('Will be filled.', `data-act="world-undo" data-what="armour"`)
         : `<button class="btn small" data-act="world-fill" data-what="armour" ${w.armour >= w.armourMax ? 'disabled' : ''}>${w.armour >= w.armourMax ? 'Already full' : 'Fill armour'}</button>`);
-    return `<div class="pp3 pp3-world"><div class="section-head pp3-head"><h2>Lucia and Jason</h2>${testedBadge('world')}
-        <p>Their skills, body, armour and criminal profile, how close they are, and the world: the time of day and the map.</p></div>
+    return `<div class="pp3 pp3-world mx-page"><header class="mx-head"><p class="mx-eyebrow">Edit${testedBadge('world')}</p><h2 class="mx-title">Lucia and Jason</h2>
+        <p class="mx-lead">Their skills, body, armour and criminal profile, how close they are, and the world: the time of day and the map.</p></header>
       ${characterGroups(s)}
       <section class="group pp3-group" aria-labelledby="pp3-hp-h"><div class="section-head"><h3 id="pp3-hp-h">Health and armour</h3></div><div class="pp3-cards">${health}${armour}</div></section>
       ${relationshipGroup(w.player, d)}
@@ -27346,9 +28659,9 @@
   }
   function panelTeleport(s) {
     const P = tpTeleport(s);
-    const head = `<div class="section-head"><h2>Teleport</h2>${riskTag('tpOnce')}
-      <p>Tap the map where you want to be. The save loads in there.</p></div>`;   // the tag says it doesn't fully work yet, once
-    if (!P || P.problem) return `${head}<div class="callout">${esc(P ? ERR['save_' + P.problem] || ERR.save_layout_changed : 'This part of the save can’t be read yet.')}</div>`;
+    const head = `<header class="mx-head"><p class="mx-eyebrow">Edit${riskTag('tpOnce')}</p><h2 class="mx-title">Teleport</h2>
+      <p class="mx-lead">Tap the map where you want to be. The save loads in there.</p></header>`;   // the tag says it doesn't fully work yet, once
+    if (!P || P.problem) return `<div class="tp-page mx-page">${head}<div class="callout">${esc(P ? ERR['save_' + P.problem] || ERR.save_layout_changed : 'This part of the save can’t be read yet.')}</div></div>`;
     const st = tpx(s.file), t = draftOf(s.file).world.teleport;
     tpFromDraft(s, st, t);
     const who = P.character === 'jason' ? 'Jason' : 'Lucia';
@@ -27364,7 +28677,7 @@
     const wait = D?.failed || S.tpMapFailed ? `<div class="tpm-wait callout danger">The map couldn’t be loaded. The named spots and the custom position below still work.</div>`
       : `<div class="tpm-wait">${ic('spinner')}<span>Loading the map…</span></div>`;
     const whoLine = who === 'Jason' ? 'Only Jason, the character this save was made as, moves.' : 'Only Lucia, the character this save was made as, moves.';
-    return `${head}
+    return `<div class="tp-page mx-page">${head}
       ${st3Trap(`<span>${whoLine}</span> <span>Street level works best. Keep a backup.</span>`)}
       <div class="tp3d" data-tpm-host>${S.tpMap ? '' : wait}</div>
       <p class="vh" id="tpm-live" role="status" aria-live="polite"></p>
@@ -27387,7 +28700,7 @@
       </div>
       <details class="other-save adv st3-fold" data-keep="tpRisk" ${S.keep.tpRisk ? 'open' : ''}><summary>${ic('chevron-down')}What can go wrong with Teleport</summary>
         <div class="adv-body"><div class="callout">Street markers loaded on a PS5 in the owner’s test, but a rooftop or upper-floor marker can load the player under a bridge or an overpass instead. ${whoLine} The save keeps a position for that character alone. Inside a building, or somewhere only open during a mission, the game may not let them in. A save made during a mission may put them back where the mission needs them. The car they parked stays where it was. Keep a backup.</div></div></details>
-      ${custom}`;
+      ${custom}</div>`;
   }
   // the draft's choice when the tab is drawn again (another tab, a reload): the marker goes back where it was
   function tpFromDraft(s, st, t) {
@@ -27889,17 +29202,23 @@
     if (!P) return '';
     const R = P.relationship || {};
     const lvl = P.relationshipForceLevel ?? 4;
+    const maxed = !R.disabled && R.value != null && R.cap != null && R.level != null && R.value >= R.cap && R.level >= lvl;
     // when the story has locked or switched the relationship off, the value can't be set, but the override can max it out
-    const canForce = (R.problem === 'relationship_locked' || R.problem === 'relationship_disabled') && R.value != null;
+    // unless it is already maxed and locked (keeping the story lock prevents decay)
+    const canForce = (R.problem === 'relationship_locked' || R.problem === 'relationship_disabled') && R.value != null && !maxed;
     let help, ctl = '';
     if (R.problem) {
       help = (R.value != null ? `Now ${R.value}. ` : '') + (ERR['save_' + R.problem] || ERR.save_layout_changed);
       if (canForce) {
-        help += ` Save Garage can override that and max the relationship out to ${lvl}/${lvl}. Confirmed working on a PS5: it stays unlocked until the game re-locks it (replaying the final mission locks it back in).`;
-        ctl = pp3Problem(ERR['save_' + R.problem] || ERR.save_layout_changed, `Max it out overrides that and sets ${lvl}/${lvl}. Confirmed working on a PS5.`)
+        help += ` Save Garage can override that and max the relationship out to ${lvl}/${lvl}. Confirmed working on a PS5: it stays unlocked until the game re-locks it (replaying the final mission locks it back in). Warning: unlocking a lower relationship lets it decay during normal play until you replay the finale.`;
+        ctl = pp3Problem(ERR['save_' + R.problem] || ERR.save_layout_changed, `Max it out overrides that and sets ${lvl}/${lvl}. Warning: unlocking it lets the relationship decay until you replay the finale.`)
           + (d.relationshipForce
             ? pp3Waiting(`Will be maxed out to ${lvl}/${lvl}.`, 'data-act="world-undo" data-what="relationshipForce"')
             : `<button class="btn small" data-act="world-fill" data-what="relationshipForce">Max it out (${lvl}/${lvl})</button>`);
+      } else if (R.problem === 'relationship_locked' && maxed) {
+        help += ` Already maxed at the cap (${R.cap}) and ${lvl}/${lvl}, so Save Garage keeps the story lock intact to prevent decay.`;
+        ctl = pp3Problem(ERR['save_' + R.problem] || ERR.save_layout_changed, `Already maxed at ${lvl}/${lvl}; Save Garage keeps the story lock so it won’t decay.`)
+          + `<button class="btn small" data-act="world-fill" data-what="relationshipForce" disabled>Already maxed (${lvl}/${lvl})</button>`;
       }
     } else {
       help = `Now ${R.value}. At this point in the story the game keeps it from ${R.lowerCap} to ${R.cap}, so that is the range here. The relationship level the game shows is stored on its own and isn’t changed.`;
@@ -27933,8 +29252,9 @@
     const was = nf2.format(c.profile), sign = v => (v > 0 ? '+' : '') + nf.format(v);
     const tier = (P.profiles || []).find(x => x.key === c.profileTier);
     // what the draft asks for, falling back to the save, so the pick and the fields stay in step
-    const edited = dc.profile != null || dc.profileLevel != null;
-    const scoreNow = dc.profile ?? c.profile;
+    // the override on its own is an edit too: it writes the score as well, Professional when none is picked (player.py)
+    const edited = dc.profile != null || dc.profileLevel != null || !!dc.profileForce;
+    const scoreNow = dc.profile ?? (dc.profileForce ? (P.profiles?.[0]?.value ?? 4) : c.profile);
     const levelNow = dc.profileForce ? (P.profileForceLevel ?? 0) : (dc.profileLevel ?? c.profileLevel ?? 0);
     const preset = edited ? (P.profiles || []).find(x => Math.fround(x.value) === Math.fround(scoreNow) && (x.level ?? 0) === levelNow) : null;
     const help = `Now ${was}.` + (tier ? ` The game shows this as ${tier.name}.` : '')
@@ -27962,7 +29282,7 @@
       + `</select></label><span class="was">${dc.profileLevel != null ? 'was ' + esc(nf.format(c.profileLevel)) : ''}</span></div>`;
     // a free score field for values between the presets (its own range note and was-label, like the other number cells)
     const scoreCtl = worldCell({what: 'profile', who: c.key, label: 'Custom score', min: P.profileMin, max: P.profileMax, step: 0.5,
-      value: scoreNow, init: c.profile, was: was, changed: dc.profile != null});
+      value: scoreNow, init: c.profile, was: was, changed: dc.profile != null || Math.fround(scoreNow) !== Math.fround(c.profile)});
     const line = 'How the game rates your crimes, from Professional (best) to Irredeemable (worst).' + (tier ? ` The game shows this as ${tier.name}.` : '');
     return worldField('Criminal profile', P.risk?.profile?.[c.key] || 'experimental', help, `<div class="cell ${edited ? 'changed' : ''}"><label class="ga-sel"><span>Profile</span>
       <select data-world-profile data-who="${c.key}">${opts.join('')}</select></label><span class="was">${wasTxt}</span></div>${levelCtl}${scoreCtl}${force ? `<div class="world-acts">${force} ${riskTag(P.risk?.profileForce || 'experimental')}</div>` : ''}`, line);
@@ -27991,7 +29311,8 @@
     if (!s || !S.world[s.file]?.player) return;
     const P = S.world[s.file].player, who = el.dataset.who, c = P.characters.find(x => x.key === who);
     const d = draftOf(s.file).world, ch = d[who] || {}, v = Number(el.value);
-    if (!Number.isInteger(v) || v < P.profileLevelMin || v > P.profileLevelMax || v === c.profileLevel) delete ch.profileLevel;
+    if (!Number.isInteger(v) || v < P.profileLevelMin || v > P.profileLevelMax) delete ch.profileLevel;
+    else if (v === c.profileLevel) { delete ch.profileLevel; delete ch.profileForce; }   // the save's own level: nothing to write, the override neither
     else { ch.profileLevel = v; delete ch.profileForce; }
     if (Object.keys(ch).length) d[who] = ch; else delete d[who];
     S.mainKey = ''; renderMain(); renderPending(); renderCounts();
@@ -28278,7 +29599,7 @@
     story: 'Play the story missions in the game.',
     oneoff: 'Do it in the game.',
     money: 'Spend the money in the game: buying things is what counts.',
-    hundred: 'Use the Completion tab for most of the way, then finish the rest in the game.',
+    hundred: 'Use the Completion tab for most of the way, then finish the rest in the game. Even at 100% on the checklist, this trophy pops from the game’s own records, so if it shows done but hasn’t popped, that is expected, not a bug: play on and it comes when the game next records the last step.',
     platinum: 'Earn every other trophy.',
     waink: 'Scan the WAiNK spots in the game.',
     gangs: 'Clear the gang operations in the game.',
@@ -28332,7 +29653,8 @@
         <div class="fact no"><svg class="mark" aria-hidden="true"><use href="#i-sign-danger"/></svg><div><h3>Trophy sites can flag save edits</h3><p>PSNProfiles’ rules list save editors as a reason to flag a trophy list, even when the game itself awarded the trophy. Sony’s terms forbid modifying game data, though no ban for single-player save edits has been reported. Never give your PSN login to a trophy service.</p></div></div>
         </div></details></div></div>`;
     const setBlock = `<section class="cp3-trset" aria-labelledby="cp3-tr-set"><div class="section-head"><h2 id="cp3-tr-set">Trophies you can set here</h2>
-        <p>Setting one puts its progress to the game’s own total in your save, then the game decides the trophy when you next play.</p></div>
+        <p>Setting one puts its progress to the game’s own total in your save, then the game decides the trophy when you next play.</p>
+        <p>${esc('So a trophy such as Fair Game can show done here while it has not popped in the game. That is expected, not a bug: the trophy comes from the game’s own records, usually the next time the real thing happens, such as the next hunt for Bret. Save Garage sets the save progress behind it, never the trophy.')}</p></div>
         <p class="cp3-sub">All of these are tested on a PS5 unless marked.</p>
         <ul class="cp3-list">${settable.map(t => trophyRow(s, t)).join('')}</ul></section>`;
     const A = data.awards, picked = !!draftOf(s.file).completion.awards;
@@ -28486,13 +29808,13 @@
         <p>A mission is done when the save holds the game’s completion record for it, or, for the few the game writes no record for, when its stats say it was passed. The chapter you’re in comes from the save’s story flow.</p>
         <p>The order in a chapter is the usual play order. Some missions can be played in another order, and side missions marked as counting for the story add to the load menu’s percentage too.</p>
         <p>Mission titles are the game’s own text, in English, and so are most descriptions. Where the game has none, the description is a short summary written from GTABase.com’s mission guide. The chapter pictures are the game’s loading screens.</p></details>`;
-    return `<div class="section-head"><h2>Missions</h2><p>Each chapter of the story, the missions this save has done and what comes next. Nothing here changes your save.</p></div>
+    return `<div class="ms-page mx-page"><header class="mx-head"><p class="mx-eyebrow">Edit</p><h2 class="mx-title">Missions</h2><p class="mx-lead">Each chapter of the story, the missions this save has done and what comes next. Nothing here changes your save.</p></header>
       ${warn}${hero}${road}
       <section class="ms-ch" id="ms-ch" role="tabpanel" aria-labelledby="ms-tab-${C.n}" data-ms-file="${esc(s.file)}">
         <div class="ms-ch-head"><h3 class="ms-ch-t">${esc(`Chapter ${C.n}`)}</h3><p class="ms-ch-c"><span>${esc(`${C.done} of ${C.of} story missions done`)}</span>${C.optionalOf ? `<span>${esc(`${C.optionalDone} of ${C.optionalOf} side missions done`)}</span>` : ''}</p></div>
         <div data-ms-body>${msChapterBody(d, C.n)}</div>
       </section>${unknown}${how}
-      <p class="ms-credit">Mission images and some descriptions: <a href="${MS_CREDIT}" target="_blank" rel="noopener noreferrer" data-no-i18n>GTABase.com</a></p>`;
+      <p class="ms-credit">Mission images and some descriptions: <a href="${MS_CREDIT}" target="_blank" rel="noopener noreferrer" data-no-i18n>GTABase.com</a></p></div>`;
   }
   // after a filter, search or sort: only the chapter's list, so the focus stays where it was
   function msRefresh(bodyOnly) {
@@ -28651,7 +29973,7 @@
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
     n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world) - (d.world?.teleport ? 1 : 0); n.teleport = d.world?.teleport ? 1 : 0; n.data = Object.keys(d.raw || {}).length; n.wardrobe = wdCount(d.items) + rmCount(d.removeItems) + rcCount(d.removeClothes) + scCount(d.slotsCleanup) + ggCount(d.gunGear) + ofCount(d.outfits) + eqCount(d.equip) + oeCount(d.outfitEditor) + (d.fixVariants ? 1 : 0) + fiCount(d.fixInventory); n.garage = gaCount(d.garage);
-    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + mcCount(d.mmChar) + clCount(d.charLooks) + ndCount(d.npcDress) + lpCount(d.lookPiercings);   // a story hairstyle (storyhair.py), a tattoo (tattoos.py), the Barber (barber.py), Character looks (charlooks.py), Character glitches (mmchar.py, expcodes' fork)
+    n.wardrobe += shCount(d.storyHair) + ttCount(d.tattoos) + bbCount(d.barber) + mcCount(d.mmChar) + clCount(d.charLooks) + ndCount(d.npcDress) + nwCount(d.npcWear) + lpCount(d.lookPiercings);   // a story hairstyle (storyhair.py), a tattoo (tattoos.py), the Barber (barber.py), Character looks (charlooks.py), Character glitches (mmchar.py, expcodes' fork), merged NPC render-cache pieces (npcwear.py)
     n.npcswap = nsCount(d);                    // NPC swap (1.59.0): the same Character looks and model swap picks, counted where they are made too
     n.body = bsCount(d);                       // Body sliders (1.62.0): the sliders staged, Lucia's and Jason's
     n['world-lucia'] = worldWho(d.world, 'lucia'); n['world-jason'] = worldWho(d.world, 'jason');   // the Lucia and Jason columns (1.53.0)
@@ -28848,6 +30170,20 @@
       .catch(() => { S.keyCheck = {ready: true, done: true, at: Date.now()}; })      // the send-back's own check still stands
       .finally(() => { S.mainKey = ''; renderMain(); });
   }
+  // at the free-queue wait: the honest way past it, and a value-first support line. The Save Garage pool for transfer
+  // keys genuinely avoids GarlicSaves' free queue (only the 32-byte pairing handshake goes to a community volunteer's
+  // PS5, never the save, the account or the sign-in); it is offered here as well as under Advanced on the Sign in step.
+  // The support line never claims that supporting speeds the queue or the decryption; VIP links its real perks only.
+  function waitSupport(st) {
+    const p = st?.pool;
+    const skip = p?.available && !p.keys ? `<div class="wait-skip"><strong>Skip the free queue</strong>
+      <p>You don’t have to wait on GarlicSaves. The Save Garage pool sends only the pairing handshake to a community volunteer’s PS5, never your save, your account or your sign-in.</p>
+      <label class="toggle small"><input type="checkbox" role="switch" data-act="pool-keys" ${p.keys ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Use the Save Garage pool for transfer keys</label></div>` : '';
+    return `<div class="wait-extra">${skip}<div class="wait-support"><p>Save Garage is free and made by a very small team. If it helps you, a tip or VIP keeps it going.</p>
+      <div class="row"><button class="btn small quiet" type="button" data-act="support" aria-haspopup="dialog">${ic('heart')}Support the project</button>
+        <a class="btn small quiet" href="${VIP_URL}" ${LINK_OUT} data-act="vip">${ic('gem')}Get VIP</a></div>
+      <p class="wait-support-note">VIP is Discord perks and a custom role. It does not speed up the queue or give priority.</p></div></div>`;
+  }
   function keyBusyCard(k, during) {
     const wait = k.seconds ? `<p data-key-wait>Save Garage asks GarlicSaves again in ${ago(k.seconds)}.</p>` : '';
     const title = k.why === 'worker' ? 'Your PS5’s helper isn’t answering' : k.why === 'unreachable' ? 'Can’t reach GarlicSaves'
@@ -28860,7 +30196,8 @@
     return `<div class="callout key-busy" role="status"><div><strong>${title}</strong>
       ${k.why === 'worker' ? '<p>Check GarlicTransfer’s helper is still running on your PS5, or sign in to GarlicSaves so it can step in.</p>' : ''}${what ? `<p>${what}</p>` : ''}
       ${during ? '' : '<p>Don’t delete your PS5 save yet. Try again in a few minutes.</p>'}${wait}${k.why === 'worker' ? '' : gsLine('gs-live')}<p>Your edits are safe in Save Garage.</p>
-      ${during ? '' : `<div class="row"><button class="btn small" type="button" data-act="key-check" ${S.keyCheck?.busy ? 'disabled' : ''}>${ic('refresh')}Check again</button>${guideLink(k.why === 'unreachable' ? 'signin' : 'garlicsaves')}</div>`}</div></div>`;
+      ${during ? '' : `<div class="row"><button class="btn small" type="button" data-act="key-check" ${S.keyCheck?.busy ? 'disabled' : ''}>${ic('refresh')}Check again</button>${guideLink(k.why === 'unreachable' ? 'signin' : 'garlicsaves')}</div>`}
+      ${during || k.why === 'worker' ? '' : waitSupport(S.state)}</div></div>`;
   }
 
   // ---- 1.60.0 (nostory-160, Discord: okarun67, palingkebal): players deleted the GTA VI save on their PS5, then the Edit
@@ -28933,6 +30270,171 @@
         <button type="button" class="btn small quiet" data-act="undo-save" data-file="${esc(x.file)}" ${busy ? 'disabled' : ''}>${ic('restore')}Undo this save’s edits</button></li>`).join('')}</ul>
       <span>The others are sent exactly as downloaded.</span></div>`;
   }
+  // ---- Step 3 PC download & GTA VI PC ports helper + JB-PS5 fork Donations modal ----
+  const FORK_DONATE_HIDE_KEY = 'sg_jb_donate_hide_v1';
+  const FORK_DONATIONS = [
+    {
+      id: 'btc-taproot',
+      badge: 'BTC · Taproot',
+      name: 'Bitcoin (Taproot)',
+      network: 'Send BTC only on the Bitcoin network',
+      address: 'bc1pheq3zy87g4lygwwmesyzc7muzk9wtrd3fne6u80sd94g4pr3kfgs9cyeyz',
+    },
+    {
+      id: 'btc-segwit',
+      badge: 'BTC · Native SegWit',
+      name: 'Bitcoin (Native SegWit)',
+      network: 'Send BTC only on the Bitcoin network',
+      address: 'bc1qfpx0ufs4tkq5nlkcc9map69ytmtzztl96fyz3q',
+    },
+    {
+      id: 'solana',
+      badge: 'SOL · Solana',
+      name: 'Solana',
+      network: 'Send SOL only on the Solana network',
+      address: 'hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6',
+    },
+  ];
+
+  let forkDonateDlg = null;
+  function forkDonateHideGet() {
+    try { return localStorage.getItem(FORK_DONATE_HIDE_KEY) === '1'; } catch { return false; }
+  }
+  function forkDonateHideSet(on) {
+    try { localStorage.setItem(FORK_DONATE_HIDE_KEY, on ? '1' : '0'); } catch {}
+  }
+  function ensureForkDonateDlg() {
+    if (forkDonateDlg) return forkDonateDlg;
+    const d = document.createElement('dialog');
+    d.id = 'fork-donate-dlg';
+    d.className = 'fork-donate-dlg';
+    d.setAttribute('aria-labelledby', 'fork-donate-h');
+    d.setAttribute('data-no-i18n', '');
+    d.innerHTML = `
+      <div class="fd-shell">
+        <div class="fd-head">
+          <div class="fd-head-text">
+            <span class="fd-eyebrow">Community Fork · Optional Crypto Support</span>
+            <h2 id="fork-donate-h">Support the JB-PS5 Fork</h2>
+            <p class="fd-sub">This unofficial direct-LAN edition (<span class="fn">chewlord76/save-garage-jb-ps5</span>) is free and open-source with zero ads or paywalls. If it saved you hours of FTP/transfer headaches, tips are hugely appreciated and help keep it maintained alongside upstream updates.</p>
+          </div>
+          <button class="fd-x" type="button" data-act="fork-donate-close" aria-label="Close donations window">${ic('x')}</button>
+        </div>
+        <div class="fd-grid">
+          ${FORK_DONATIONS.map(item => {
+            const qr = window.SGQR ? window.SGQR.svg(item.address, `${item.name} donation QR code`) : '';
+            return `<article class="fd-card fd-card--${item.id}">
+              <div class="fd-card-top">
+                <span class="fd-badge">${esc(item.badge)}</span>
+                <h3>${esc(item.name)}</h3>
+              </div>
+              <div class="fd-qr" role="img" aria-label="${esc(item.name)} QR code">${qr || '<span class="note">QR unavailable</span>'}</div>
+              <p class="fd-net">${esc(item.network)}</p>
+              <code class="fd-addr" data-addr-for="${item.id}">${esc(item.address)}</code>
+              <button class="btn primary fd-copy" type="button" data-act="fork-copy-addr" data-addr="${esc(item.address)}">${ic('copy')}<span>Copy address</span></button>
+            </article>`;
+          }).join('')}
+        </div>
+        <p class="fd-disclaimer"><strong>Independent fork notice:</strong> Donations on this screen go directly to the maintainer of <code>chewlord76/save-garage-jb-ps5</code> — not to NotHGM or the upstream Save Garage project. This fork is unofficial and is not made, checked, or supported by NotHGM. To support the upstream editor itself, visit <a href="https://savegarage.dev/support" target="_blank" rel="noopener noreferrer">savegarage.dev/support</a>.</p>
+        <div class="fd-foot">
+          <label class="fd-hide-lbl"><input type="checkbox" data-fork-donate-hide ${forkDonateHideGet() ? 'checked' : ''}><span>Don’t show automatically on startup</span></label>
+          <button class="btn primary fd-go" type="button" data-act="fork-donate-close"><span>Continue to App</span>${ic('arrow-right')}</button>
+        </div>
+      </div>`;
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    d.addEventListener('change', e => {
+      if (e.target.hasAttribute('data-fork-donate-hide')) forkDonateHideSet(e.target.checked);
+    });
+    document.body.appendChild(d);
+    forkDonateDlg = d;
+    return d;
+  }
+  function openForkDonate() {
+    const d = ensureForkDonateDlg();
+    const cb = d.querySelector('[data-fork-donate-hide]');
+    if (cb) cb.checked = forkDonateHideGet();
+    if (!d.open) {
+      if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    }
+  }
+  function maybeOpenForkDonateOnStart() {
+    if (forkDonateHideGet()) return;
+    if (location.hash === '#usage') return;
+    if ($('dialog[open]')) return;
+    openForkDonate();
+  }
+  function copyTextFallback(text, onDone) {
+    const done = () => { if (onDone) onDone(); toast('Address copied!', 'ok'); };
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { if (document.execCommand('copy')) done(); } catch {}
+      ta.remove();
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+
+  const jbPcState = () => S.jbPc || (S.jbPc = {busy: null, msg: null, err: null, lastUrl: null, lastName: null});
+  async function jbPcExport(target, mode) {
+    const st = S.state, s = slotOf(S.slot), P = jbPcState();
+    if (!st || !s || running() || P.busy) return;
+    if (dirty(s) && !confirm(T('You have unsaved edits in Step 2. Export the last saved version instead?'))) return;
+    P.busy = target + ':' + mode; P.err = null; P.msg = null; P.lastUrl = null; P.lastName = null;
+    S.mainKey = ''; renderMain();
+    try {
+      const exp = await api('/api/platform/export', {selectionId: st.selectionId, target, mode, base: 'none'});
+      const url = '/api/platform/download?' + new URLSearchParams({id: exp.id});
+      P.lastUrl = url; P.lastName = exp.name;
+      P.msg = `Ready! Converted to Xbox-format (ASAV v2) as ${exp.name}.`;
+      const a = document.createElement('a');
+      a.href = url; a.download = exp.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('PC save download started.', 'ok');
+    } catch (e) {
+      P.err = e.detail ? `${e.code || 'error'}: ${e.detail}` : (ERR[e.code] || e.code || 'Export failed');
+    }
+    P.busy = null;
+    S.mainKey = ''; renderMain();
+  }
+  function jbPcDownloadCard(s, st) {
+    const keysOk = !!st?.jbPs5Status?.keysReady;
+    const P = jbPcState();
+    const off = running() || !!P.busy;
+    const rawName = s.inner || 'save';
+    const rawUrl = '/api/local-file?' + new URLSearchParams({selectionId: st.selectionId});
+    return `<section class="panel jb-pc-ports" aria-labelledby="jb-pc-h" data-no-i18n>
+      <div class="jb-pc-head">
+        <span class="porthole" aria-hidden="true">${ic('download')}</span>
+        <div>
+          <h2 class="h3" id="jb-pc-h">DO YOU WANT TO DOWNLOAD THIS SAVE ON YOUR PC?</h2>
+          <p class="note">Download a local copy for backups, or convert it right here to run on GTA VI PC ports — no PS5 write needed.</p>
+        </div>
+      </div>
+      ${keysOk ? '' : `<div class="callout signin-first"><span>PC-port conversion (<code>ASAV v2</code>) needs your one-time <code>keys.json</code> key file. Raw save downloads work without it.</span>
+        <div class="row"><button class="btn small primary" type="button" data-act="jb-keys-dl" ${off ? 'disabled' : ''}>${ic('download')}Download key file</button>
+        <label class="btn small file-btn">${ic('upload')}<span>Load key file</span><input type="file" data-jb-keys ${off ? 'disabled' : ''}></label></div></div>`}
+      <div class="row jb-pc-acts">
+        <button class="btn primary" type="button" data-act="jb-pc-export" data-target="pcport" data-mode="folder" ${off || !keysOk ? 'disabled' : ''}>${ic(P.busy === 'pcport:folder' ? 'spinner' : 'pc')}${P.busy === 'pcport:folder' ? 'Converting…' : 'Download for PC Ports (.zip)'}</button>
+        <button class="btn" type="button" data-act="jb-pc-export" data-target="victory" data-mode="alone" ${off || !keysOk ? 'disabled' : ''}>${ic(P.busy === 'victory:alone' ? 'spinner' : 'download')}${P.busy === 'victory:alone' ? 'Converting…' : 'Download VIctory Import (.zip)'}</button>
+        <a class="btn" href="${rawUrl}" download="${esc(rawName)}">${ic('save')}Download Raw Save (${esc(rawName)})</a>
+      </div>
+      ${P.err ? `<div class="callout danger" role="alert">${esc(P.err)}</div>` : ''}
+      ${P.msg ? `<div class="callout info" role="status">${esc(P.msg)}${P.lastUrl ? ` <a class="link" href="${P.lastUrl}" download="${esc(P.lastName || 'save.zip')}">Click here to download again</a>.` : ''}</div>` : ''}
+      <div class="jb-pc-guide">
+        <h3>How this save works on GTA VI PC ports</h3>
+        <p>Most GTA VI PC ports — including <strong>VODKA</strong>, <strong>VIctory</strong>, and <strong>Whiplash</strong> — are built from the <strong>Xbox Series</strong> version of the game, not PS5. Because of that, they don’t read encrypted PS5 <code>sdimg_*</code> files (<code>ASAV v1</code>); they read plain <strong>Xbox-format (<code>ASAV v2</code>)</strong> folders under <code>7952987A/saves/0009000000000001/.../&lt;slot&gt;~&lt;hash&gt;/v&lt;N&gt;/</code>. The actual story progress inside (<code>JSAV</code>) is the same on every platform, so the buttons above convert your PS5 save automatically:</p>
+        <ul>
+          <li><strong>VODKA:</strong> Close <code>vodka.exe</code>, back up your existing slot folder, and drop the unzipped <code>&lt;slot&gt;~&lt;hash&gt;</code> folder into <code>%APPDATA%\\app.skuza.vodka\\data\\7952987A\\saves\\0009000000000001\\&lt;config&gt;\\</code> (bump <code>v1000</code> higher if that slot already has a larger version number).</li>
+          <li><strong>VIctory:</strong> Download the <strong>VIctory Import (.zip)</strong> and load it from the in-game <strong>F1 → IMPORT SAVE</strong> menu (or drop the slot folder into <code>%LOCALAPPDATA%\\victory\\data\\7952987A\\saves\\...</code>). Heads up: a single-save import ZIP replaces existing saves inside VIctory.</li>
+          <li><strong>Whiplash &amp; other Xbox-build PC ports:</strong> Use the <strong>PC Ports (.zip)</strong> download — they share the exact same <code>7952987A\\saves\\...</code> folder layout inside their own <code>data</code> folder (close the game and back up first).</li>
+          <li><strong>Raw Save File:</strong> Saves the plain unencrypted <code>JSAV</code> (<code>${esc(rawName)}</code>) for safe backups or reopening directly in this editor on any PC.</li>
+        </ul>
+      </div>
+    </section>`;
+  }
+
   function viewJbSend() {
     const st = S.state, s = slotOf(S.slot);
     if (!s) return `<section class="title-card st3-head"><h1>3. Send save back</h1><p>Open and modify a save in Steps 1 &amp; 2 first.</p></section>
@@ -28940,12 +30442,13 @@
     return `<section class="title-card st3-head">
         <div class="sh-meta">${slotTag(s)}${slotIdTag(s)}</div>
         <h1>3. Send save back</h1>
-        <p data-no-i18n>${esc(missionName(s))}${dirty(s) ? ' — you still have unsaved edits in Step 2.' : ' — ready to send back.'}</p>
+        <p data-no-i18n>${esc(missionName(s))}${dirty(s) ? ' — you still have unsaved edits in Step 2.' : ' — ready to send back or download to your PC.'}</p>
       </section>
       <div class="stack st3-body">
         ${dirty(s) ? `<div class="callout danger" role="alert"><strong>Save your edits first.</strong> Go back to <strong>2. Modify Save</strong> and click <strong>Save edits</strong>, otherwise your latest changes won’t be included.
           <div class="row" style="margin-top:.5rem"><button type="button" class="btn small primary" data-act="go" data-view="edit">&larr; Back to 2. Modify Save</button></div></div>` : ''}
         ${st.jbPs5 ? `<section class="panel">${jbPanel(s)}</section>` : st.encrypted ? `<section class="panel">${encPanel(s)}</section>` : `<section class="panel">${localPanel(s)}</section>`}
+        ${jbPcDownloadCard(s, st)}
         <div class="row" style="justify-content: space-between;">
           <button type="button" class="btn" data-act="go" data-view="edit">&larr; Back to 2. Modify Save</button>
           <button type="button" class="btn quiet" data-act="go" data-view="connect">1. Get another save</button>
@@ -29019,7 +30522,7 @@
         ${uploading ? '' : prepCard(st, job, target)}
         ${uploading ? '' : keyBlock(st) ? keyBusyCard(keyBlock(st)) : !S.keyCheck?.done ? '<p class="note" role="status">Checking GarlicSaves…</p>' : ''}
         ${uploading || keyBlock(st) || !S.keyCheck?.done || st.backupReady !== true || !prepReady(st) ? '' : sendSafeNotice()}
-        ${!uploading && (keyBlock(st) || !S.keyCheck?.done || st.backupReady !== true || !prepReady(st) || !S.sendSafe) ? '' : `<div class="st3-steps"><ol class="how">
+        ${!uploading && (keyBlock(st) || !S.keyCheck?.done || st.backupReady !== true || !prepReady(st) || !S.sendSafe) ? '' : `${gsDeleteWarn()}<div class="st3-steps"><ol class="how">
           ${S.overwrite ? '<li><strong>Leave the GTA VI save on the PS5.</strong></li>' : `<li><strong>${target ? 'Switch the PS5 to that account and delete its GTA VI save.' : 'Delete the GTA VI save on the PS5.'}</strong>
             <span class="path">Do it now, right before you send. Your backup is checked and kept on this computer.</span>${st3Screen(st3Menu([...PS5_MENU_DELETE, 'Grand Theft Auto VI']))}
             <label class="check"><input type="checkbox" data-act="deleted" ${S.deleted ? 'checked' : ''}><span>I deleted the GTA VI save on my PS5</span></label></li>`}
@@ -29029,6 +30532,7 @@
         ${st.slots.some(slot => slot.recovered) ? '<div class="callout info">Saves that hold your file from this computer keep their own mission titles on the PS5.</div>' : ''}
         ${st.slots.some(slot => slot.modified && slot.cloudRisk) ? `<div class="callout cloud-risk">${esc(CLOUD_RISK)}</div>` : ''}
         <div class="row st3-go"><button class="btn primary" data-act="upload" ${sendReady(st) ? '' : 'disabled'}>${ic('send', 1)}Send save to PS5</button>
+          ${st.slots.some(x => x.modified) && !st.localEdit ? `<button class="btn" data-act="stash-originals" ${running() ? 'disabled' : ''}>${ic('restore')}Send the originals, keep my edits</button>` : ''}
           <button class="btn danger" data-act="restore" ${running() ? 'disabled' : ''}>${ic('restore')}Undo all edits</button></div>
         ${running() || keyBlock(st) || !S.keyCheck?.done || st.backupReady !== true || !prepReady(st) ? '' : !S.sendSafe ? '<p class="note st3-why">Tick “I understand” in the box above first.</p>'
           : S.deleted || S.overwrite ? '' : '<p class="note st3-why">Tick “I deleted the GTA VI save on my PS5” above first.</p>'}
@@ -29084,17 +30588,25 @@
   // [name, where to find them when it isn't GitHub, what they did]
   const PEOPLE = [
     ['bacedgod', '', 'the export for Garlic Manager on a jailbroken PS5, and the first Xbox save loaded on a PS5.'],
+    ['Boyley1996', '', 'the Custom hash versions: picking the exact version (state) of a piece, the hash checker that says what a hash is and where it goes, pasting a whole line, NPC tattoos and body piercings, and the extra drawing data so almost any clothing piece, tattoo or piercing can be written.'],
     ['DKSus17', '', 'the Standout vehicles: their recipes, the PS5 tests and his own photos of them.'],
     ['drip.zk', '', 'the original donor save for Dre’Quan’s Widebody Dubsta.'],
     ['HelloMoon-1', '', 'PS5 Pro send-back support, the PS5 menu names in every language, troubleshooting for players in China, safer send-backs, reusing a download, saves on this computer, the transfer diagnostic, the save-padding fix, and the plate and spot-picker ideas.'],
     ['ImNotTom', '', 'the PS5 Pro findings behind the send-back fix.'],
-    ['LotteWS', '', 'the experimental Xbox cloud transfer on Windows: downloading GTA VI’s cloud saves from an Xbox and sending edited ones back, tested on an Xbox Series X.'],
+    ['LotteWS', '', 'the Xbox cloud transfer on Windows: downloading GTA VI’s cloud saves from an Xbox and sending edited ones back, tested on an Xbox Series X.'],
     ['marczukmichal', '', 'the Outfit editor, Equip item by hash and the garment notes, seven StateName words (the tucked T-shirts among them) and the black surgical mask’s hash.'],
     ['NexusRisen', '', 'fixes for cash stats, edit ordering and GarlicSaves outages, and the plate idea.'],
     ['ShujiJaeger', '', 'the strength, cardio and focus levels and the capacity bars.'],
     ['slaysohard', '(on Discord)', 'the fully unlocked save used to research garages, clothing, properties, the bank tier and the full map.'],
     ['Vix (The Chud)', '', 'the idea of making the Body sliders easy to find: their own section in Edit, with Paste a body code at the top.']];
   const outLink = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+  // a clear, named way back from a side view (Help, Credits, Join Discord, Service) to the step the flow is on, shown at
+  // the top of the page. The owner: opening Help lost which section you were on. "back" returns to S.sideFrom (goBack);
+  // flowView gives that step while a side view is open, so the control can name it ("Back to Edit").
+  function sideBack(st) {
+    const steps = stepsOf(st || {}), to = flowView(st || {}), s = steps.find(([x]) => x === to) || steps[0];
+    return `<div class="side-back"><button type="button" class="back-link" data-act="go" data-view="back">${ic('arrow-right')}<span>Back to</span> <span>${esc(s[1])}</span></button></div>`;
+  }
   function viewCredits() {
     const pics = (kind, rows) => `<ul class="credit-list">${(rows || []).map(([name, file, page, by, pd]) => `<li><img src="art/${kind}/${esc(file)}" alt="" width="${kind === 'weapons' ? '192" height="96' : '320" height="180'}" loading="lazy" decoding="async">
       <a href="${esc(page)}" target="_blank" rel="noopener noreferrer" data-no-i18n>${esc(name)}</a><span class="by"><span data-no-i18n>${esc(by)}</span>${pd ? ', <em>public domain</em>' : ''}</span></li>`).join('')}</ul>`;
@@ -29104,7 +30616,7 @@
             <p>${what}</p></li>`).join('');
     // the colon after each name comes from the stylesheet (.people .what::before), in the reader's own punctuation
     const people = PEOPLE.map(([name, where, what]) => `<li><b data-no-i18n>${esc(name)}</b>${where ? ` <span>${where}</span>` : ''}<span class="what">${what}</span></li>`).join('');
-    return `
+    return `${sideBack(S.state)}
       <section class="title-card"><h1>Credits</h1>
         <p data-no-i18n><strong>SaveGarage JB-PS5</strong> is an unofficial modified version of Save Garage adding direct-LAN Jailbroken PS5 integration, and is not made, checked or supported by NotHGM. Based on Save Garage by NotHGM (<a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener noreferrer">https://github.com/NotHGM/save-garage</a>) · <a href="https://savegarage.dev/support" target="_blank" rel="noopener noreferrer">Support the original project</a>.</p>
         <p>Save Garage builds on the work of the projects and people below.</p>
@@ -29155,7 +30667,7 @@
     const places = DC_PLACES.map(([icon, h, chan, p]) => `<li class="dc-place">
           <span class="porthole" aria-hidden="true">${ic(icon, icon === 'help')}</span>
           <div class="dc-place-b"><h3>${h}</h3><p class="dc-chan" data-no-i18n>${esc(chan)}</p><p>${p}</p></div></li>`).join('');
-    return `
+    return `${sideBack(S.state)}
       <section class="title-card dc-head" aria-labelledby="dc-h"><span class="chip">${ic('discord')}Community</span><h1 id="dc-h">Join the Save Garage Discord</h1>
         <p>The Save Garage community: get help, share outfits, cars and saves, ask for features, and see updates and the live status channel.</p>
         <div class="row dc-join"><a class="btn primary" href="${esc(dcInvite())}" data-sg-discord target="_blank" rel="noopener noreferrer">${ic('discord')}<span>Join the Discord</span>${ic('external', 1)}</a>
@@ -29249,7 +30761,11 @@
         para('Click Sign in to GarlicSaves again for a new code, and enter it on GarlicSaves before the time shown runs out.')],
       ['refused', quote('GarlicSaves sign-in refused'),
         para('It may have been turned off, or it may have expired. Click Sign in again and approve Save Garage on GarlicSaves once more, then try again.')],
-      ['offline', quote('Decryption service offline'), para('Check your internet connection, then try again. GarlicSaves may also be down for a while.')]]],
+      ['offline', quote('Decryption service offline'), para('Check your internet connection, then try again. GarlicSaves may also be down for a while.')],
+      ['vip-priority', 'Does paying make a transfer faster? Save Garage VIP and GarlicSaves Priority',
+        para('Save Garage VIP is a supporter perk on the Save Garage Discord. It gives you a Discord role and a thank you. It does NOT speed up transfers and it does not skip any queue.',
+          'How fast a transfer goes depends on GarlicSaves, the service that unlocks and locks your save. GarlicSaves sells its own Priority on the GarlicSaves website: that one skips its free queue, so when the free queue is busy a Priority transfer usually goes through right away. It is a separate purchase from Save Garage VIP.',
+          'So if you want faster transfers while the free queue is busy, that is GarlicSaves Priority, not Save Garage VIP.')]]],
     ['download', 'Downloading', 'download', 0, [
       ['power', 'The power button step times out, does nothing or ends the download',
         para('Download again. When this page asks, press the power button on the PS5 itself (not the PS button on the controller) for about one second, then let go. It beeps after you let go. Holding it longer turns the PS5 off. You have about 5 minutes.',
@@ -29338,6 +30854,16 @@
       ['wont-load', 'If the save won’t load',
         howList([['Delete the GTA VI save on the PS5 again.', AFTER_DELETE], ['On the Send back step, click Put the originals back.', 'This swaps your untouched saves back in.'], ['Send the saves to the PS5 again.']])
         + para('Then try fewer edits, starting with ones labelled Tested on PS5.')]]],
+    // 1.67.0 (safeitems): a calm note on where to download Save Garage, why Windows may warn the first time, and that
+    // no real fix for it is a command to copy in (a scam shares fake ones). GitHub #345 keeps such text off the page,
+    // so the warning names the risk in two parts without any line reading like an instruction. The footer already
+    // links the source and official releases; this says it in plain words where people look when a warning worries them.
+    ['safety', 'Downloads and safety', 'lock', 0, [
+      ['safe-download', 'Is Save Garage safe to download?',
+        para('Only download Save Garage from savegarage.dev or its official GitHub releases. Those are the only official downloads. If you got Save Garage from anywhere else, delete it and get it again from one of these.',
+          'The Windows build is not code signed, so Windows Defender or SmartScreen may warn you the first time you open it. This is expected for a small open source tool, and it does not mean the file is harmful. Save Garage is open source, so you can read all of the code on GitHub.',
+          'Save Garage will never ask you to paste or run a command to make it work or to clear a security warning. If a comment, a video or a message tells you to do that, it is a scam. Do not do it.',
+          'A scam going round posts fake PowerShell fixes and asks people to copy them in. No real fix for Save Garage works that way, so if you see one, ignore it.')]]],
     ['updates', 'Updates', 'refresh', 0, [
       ['update', 'How do I update Save Garage?',
         para('With Update automatically on, Save Garage checks for a new version when it starts and every 6 hours, and downloads it in the background. When one is out, it shows what’s new, and Update and restart installs it straight away. Later asks again the next time you start Save Garage, and Skip this version waits for the one after.',
@@ -29359,9 +30885,11 @@
       ['tips', 'How can I support Save Garage?',
         para('Save Garage is made and run by HGM, with the contributors who open pull requests. It is a lot of work for a very small team, and donations are what keep it going and free.',
           'To leave a tip, click Support at the top of the page or the button below. Each choice opens savegarage.dev in your browser.',
-          'You can also get VIP on the Save Garage Discord, £15 paid once, with Get VIP below. It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.')
+          'You can also get VIP on the Save Garage Discord, £15 paid once, with Get VIP below. It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.',
+          'Or get a custom role on the Save Garage Discord, £10 paid once, with Get a custom role below: your own name and colour, cosmetic only with no extra permissions. It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.')
         + `<div class="row"><button class="btn small" type="button" data-act="support" aria-haspopup="dialog">${ic('heart')}Support Save Garage</button>`
-        + `<a class="btn small" href="https://savegarage.dev/vip" target="_blank" rel="noopener noreferrer" data-act="vip">${ic('gem')}Get VIP</a></div>`
+        + `<a class="btn small" href="https://savegarage.dev/vip" target="_blank" rel="noopener noreferrer" data-act="vip">${ic('gem')}Get VIP</a>`
+        + `<a class="btn small" href="https://savegarage.dev/custom-roles" target="_blank" rel="noopener noreferrer" data-act="roles">${ic('palette')}Get a custom role</a></div>`
         + para('Tipping is up to you, and every feature stays free. Reporting a problem or telling a friend about Save Garage helps too.')]]]];
 
   // Usage view (owner tool, not linked anywhere): open #usage in the address bar. Shows how the decryption service is
@@ -29389,7 +30917,7 @@
             <dt>Keys it has served</dt><dd>${nf.format(fo.localKeys || 0)}</dd>
             <dt>Decryption service now</dt><dd>${esc(gline)}</dd></dl>
           <p class="detail">Your worker answers key requests only when the decryption service is rate-limiting, busy or too slow. Everything else still goes to the service.</p></div>`;
-    return `<section class="title-card"><span class="chip">Usage</span><h1>Service and failover</h1>
+    return `${sideBack(S.state)}<section class="title-card"><span class="chip">Usage</span><h1>Service and failover</h1>
         <p>How the decryption service is answering this computer right now. Timings only — nothing about a save or an account.</p></section>
       <div class="stack">
         <div class="panel"><h2 class="h3">Decryption service</h2><p data-no-i18n>${esc(gline)}</p></div>
@@ -29408,7 +30936,7 @@
             <details class="qa" id="help-${id}" data-keep="help-${id}" ${S.keep['help-' + id] ? 'open' : ''}><summary><span class="qa-q">${q}</span>${ic('chevron-down')}</summary>
               <div class="qa-a">${typeof a === 'function' ? a() : a}</div></details>`).join('')}</div>
         </section>`).join('');
-    return `
+    return `${sideBack(S.state)}
       <section class="title-card st3-head"><h1>Help</h1>
         <p>Find the message or the problem you see. When a step fails, Show details lists what happened.</p>
         <div class="row"><button type="button" class="btn small" data-act="find-open">${ic('search')}Find a feature</button><button type="button" class="btn small quiet" data-act="go" data-view="discord">${ic('discord')}Join Discord</button></div></section>
@@ -29427,7 +30955,7 @@
   // save_bad_request with the part of the edit the engine refused and what in it (savedit.named, 1.51.0): the part as the
   // page names it, so a report says where to look. The field is the engine's own words, left in English.
   const BAD_PART = {garage: 'Garage', guns: 'Weapons', items: 'Wardrobe and gear', removeItems: 'Wardrobe and gear', removeClothing: 'Wardrobe and gear', gunGear: 'Weapon parts',
-    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'Character looks', lookPiercings: 'Character looks', npcDress: 'Outfit editor', mmChar: 'Wardrobe and gear', fixVariants: 'Weapon variants', consumables: 'Consumables',
+    fixInventory: 'Wardrobe and gear', storyHair: 'Wardrobe and gear', tattoos: 'Wardrobe and gear', barber: 'Barber', charLooks: 'Character looks', lookPiercings: 'Character looks', npcDress: 'Outfit editor', npcWear: 'Wardrobe and gear', mmChar: 'Wardrobe and gear', fixVariants: 'Weapon variants', giveTools: 'Give tools early', consumables: 'Consumables',
     missingAmmo: 'Ammo', ammo: 'Ammo', money: 'Money', stats: 'Stats', raw: 'Save data', outfits: 'Saved outfits',
     outfitEditor: 'Outfit editor', equip: 'Equip item by hash', 'completion.missedEvents': 'Missed events',
     'completion.storyFixes': 'Story fixes', 'completion.hideoutWatches': 'Hideout watch repair', 'completion.heistPrep': 'Heist prep', 'completion.shopIntros': 'Mod shop intros', 'completion.rangeRewards': 'Shooting range rewards', 'completion.storyBlock': 'Stuck story missions', 'completion.encounters': 'Street encounters', 'world.radio': 'Radio tracks', 'world.contacts': 'Phone contacts', 'world.news': 'News articles', 'completion.cheats': 'Cheats', 'completion.sidemissions': 'Record optional tasks', 'world.teleport': 'Teleport', 'world.fog': 'Map',
@@ -29520,6 +31048,8 @@
     ['Check my saves for cloud problems', ['Send back'], 'ps plus cloud ce-100028-1 re-pack repack storage', {view: 'send', find: 'Check my saves for cloud problems'}],
     ['Put the originals back', ['Send back'], 'undo restore original revert backup', {view: 'send'}],
     ['Help', [], 'faq troubleshooting problems questions', {view: 'help'}],
+    ['Where my saves and data folder are', ['Help'], 'where are my saves data files folder file location downloads backups kept on this computer open the folder path appdata find my save files save location where does save garage keep', {help: ['send', 'where']}],
+    ['Does VIP or paying make transfers faster?', ['Help'], 'vip priority faster speed up queue skip pay paid donate buy worth it supporter role discord garlicsaves transfer slow waiting line 5 dollars', {help: ['signin', 'vip-priority']}],
     ['No game sound after sending the save back', ['Help'], 'no sound audio missing sounds silent party chat headset headphones all audio after transfer console settings', {help: ['send', 'no-sound']}],
     ['3D quality', ['Help'], '3d quality simple normal high detail slow memory phone graphics model viewer reload crash', {help: ['edit', '3d-quality']}],
     ['Credits', [], 'contributors thanks image credits', {view: 'credits'}],
@@ -29928,12 +31458,20 @@
       <p class="vip-text">VIP on the Save Garage Discord: the VIP role with its own icon, GIFs in chat and an exclusive VIP chat. £15, paid once.</p>
       <p class="vip-text">It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.</p>
       <div class="row"><a class="btn small vip-get" href="${VIP_URL}" ${LINK_OUT} data-act="vip">${ic('gem')}Get VIP</a></div></div>`;
+  // Custom Roles (1.64.0): a custom role on the Save Garage Discord, sold on savegarage.dev/custom-roles, a third way to
+  // support alongside the tips and VIP. A link like the tips and VIP (it opens in the player's browser, and counts as
+  // following one); it is cosmetic only, unlocks nothing here and speeds nothing up, and the block says so.
+  const ROLES_URL = 'https://savegarage.dev/custom-roles';
+  const rolesChoice = id => `<div class="roles-pick" role="group" aria-labelledby="${id}"><p class="tip-label" id="${id}">Or get a custom role</p>
+      <p class="vip-text">A custom role on the Save Garage Discord: your own name and colour, cosmetic only with no extra permissions. £10, paid once.</p>
+      <p class="vip-text">It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.</p>
+      <div class="row"><a class="btn small vip-get" href="${ROLES_URL}" ${LINK_OUT} data-act="roles">${ic('palette')}Get a custom role</a></div></div>`;
   const SUPPORT_LEAD = 'Save Garage is made and run by HGM, with the contributors who open pull requests. It is a lot of work for a very small team, and donations are what keep it going and free.';
   // the Done screen's card, under the success message: quiet (no primary button, nothing lit), and it blocks nothing
   const supportCard = () => `<section class="panel support-card" aria-labelledby="support-card-h">
       <div class="support-head">${heartMark}<div class="support-text"><h2 class="h3" id="support-card-h">Support Save Garage</h2>
         <p class="detail">Save Garage is made and run by HGM, with the contributors who open pull requests. If it helped you, a tip keeps it going.</p></div></div>
-      ${tipChoices('tip-label-card')}${vipChoice('vip-label-card')}</section>`;
+      ${tipChoices('tip-label-card')}${vipChoice('vip-label-card')}${rolesChoice('roles-label-card')}</section>`;
   // an occasional, dismissible line on the Edit home: shown to a returning player at most once per version, never on a
   // first run, never while a job runs, and not in a version whose send-back question has already come up. Opening
   // Support, or Dismiss, settles it for this version. It blocks nothing and interrupts no edit or transfer.
@@ -29941,6 +31479,12 @@
   const supportNudge = () => supportNudgeShow() ? `<div class="support-nudge" role="note">${heartMark}
       <p class="support-nudge-text"><strong>Support Save Garage</strong> <span>Save Garage is made and run by HGM, with the contributors who open pull requests. If it helped you, a tip keeps it going.</span></p>
       <button class="btn small quiet" type="button" data-act="support" aria-haspopup="dialog">${ic('heart')}Support</button>
+      <button class="btn small quiet support-nudge-x" type="button" data-act="support-nudge-dismiss" aria-label="Dismiss">${ic('x')}</button></div>` : '';
+  // a VIP bar under the support bar on the Edit home: shown together with it (same gate, same Dismiss), a second quiet
+  // way to support. It opens savegarage.dev/vip in the player's browser and speeds nothing up.
+  const vipNudge = () => supportNudgeShow() ? `<div class="support-nudge vip-nudge" role="note"><span class="porthole heart vip-ph" aria-hidden="true">${ic('gem')}</span>
+      <p class="support-nudge-text"><strong>Get VIP</strong> <span>VIP on the Save Garage Discord: your own role and icon, GIFs in chat and an exclusive VIP chat, £15 paid once. A way to support Save Garage; it doesn’t speed up decryption or change any queue.</span></p>
+      <a class="btn small quiet vip-get" href="${VIP_URL}" ${LINK_OUT} data-act="vip">${ic('gem')}Get VIP</a>
       <button class="btn small quiet support-nudge-x" type="button" data-act="support-nudge-dismiss" aria-label="Dismiss">${ic('x')}</button></div>` : '';
   // the dialog's content: 'panel', the tip choices (from the pill, the footer and Help), or 'ask', the once-per-version
   // question after a send-back, whose Support Save Garage turns it into the panel and whose Get VIP opens
@@ -29954,7 +31498,7 @@
         <div class="dialog-actions"><button class="btn primary" type="button" data-act="support-open">${ic('heart')}Support Save Garage</button>
           <a class="btn" href="${VIP_URL}" ${LINK_OUT} data-act="vip">${ic('gem')}Get VIP</a>
           <button class="btn" type="button" data-act="support-later" data-first>Not now</button></div></div>`;
-    return `<div class="dialog-box">${head}${tipChoices('tip-label-dialog')}${vipChoice('vip-label-dialog')}
+    return `<div class="dialog-box">${head}${tipChoices('tip-label-dialog')}${vipChoice('vip-label-dialog')}${rolesChoice('roles-label-dialog')}
         <div class="dialog-actions"><button class="btn" type="button" data-act="support-close">Close</button></div></div>`;
   }
   // the dialog is in the page only while it is open (a <dialog> at the end of <body>), so nothing of it is left closed
@@ -30494,6 +32038,11 @@
   function uploadNoFilesHelp(hint, seen) {
     if (!NO_FILES.includes(hint)) return '';
     const again = !!seen?.again, ended = !!seen?.ended;
+    // latekeys: the PS5 stopped before any file while its transfer keys came late (job.keyBusy): the keys, not a save
+    // left on the PS5. Said as it is, with no step to delete anything.
+    if (hint === 'upload_no_files_yet' && seen?.keysLate) return `<div class="callout warn no-files" role="alert"><strong class="no-files-title">The PS5 gave up waiting for its transfer keys</strong>
+      <div>${esc('GarlicSaves took too long to send the keys, so the PS5 stopped before any file. This is not about a save left on the PS5: there is nothing to delete.')}</div>
+      <div>${esc('The PS5 tries again by itself while Data Transfer stays open. If it keeps stopping, cancel and send again when GarlicSaves’ queue is shorter. Your save is safe on this computer.')}</div></div>`;
     const lead = hint === 'upload_overwrite_rejected'
       ? 'The PS5 read the save list and stopped without taking the save, likely because the existing GTA VI save is still on the PS5.'
       : hint === 'upload_save_on_ps5'
@@ -30575,7 +32124,7 @@
   }
   function sendRefusal(job) {
     if (job.kind !== 'upload') return null;
-    if (job.status === 'running' && NO_FILES.includes(job.hint)) return {hint: job.hint};
+    if (job.status === 'running' && NO_FILES.includes(job.hint)) return {hint: job.hint, keysLate: !!job.keyBusy};
     const r = S.noFiles;
     if (!r || r.id !== job.id) return null;
     if (job.status === 'running') return {hint: r.hint, again: true};
@@ -30652,6 +32201,58 @@
           <li>Still nothing? Choose Cancel. Restart the PS5 from its Power menu (Control Center, then Power, then Restart PS5), then download again.</li>
           <li>A PS5 that was just reset or set up: sign in with the account that has the GTA VI save, pair again on the Pair step, then download again.</li></ol>
         <div class="row">${helpLink('download', 'power', 'More help')}</div></div>` : '';
+  // job-alerts (GitHub #607): while a job runs, the tab's title says where it is, so a player waiting in another tab
+  // sees it; and, only when they turn it on (this browser, localStorage sg.jobAlerts), a notification when the page is
+  // hidden and the job needs them (ALERT_STAGES) or ends. The words are the job box's own (STAGE).
+  const ALERT_STAGES = ['need_power', 'choose_account', 'waiting_console', 'pair_waiting_console', 'pair_key_retry'];
+  const ALERT_SHORT = {key_rate_wait: 'Waiting for GarlicSaves’ limit', key_gate: 'Waiting for GarlicSaves', console_connected: 'PS5 connected'};
+  const ALERT_TITLE = 'Save Garage';                          // index.html's <title>, as i18n.js sets it
+  const JA = {last: null, seenEnd: '', on: null, watching: false};
+  const canAlert = () => typeof Notification !== 'undefined' && window.isSecureContext !== false;
+  const alertsOn = () => {
+    if (JA.on == null) { try { JA.on = localStorage.getItem('sg.jobAlerts') === '1'; } catch { JA.on = false; } }
+    return JA.on && canAlert() && Notification.permission === 'granted';
+  };
+  // what the job is doing, in a few words ('' when there is no job)
+  function jobAlertText(job) {
+    if (!job?.kind || !['running', 'done', 'error'].includes(job.status)) return '';
+    if (job.status === 'done') return 'Done';
+    if (job.status === 'error') return 'Didn’t work';
+    const p = job.progress;
+    if (p?.total) return `File ${p.files} of ${p.total}`;
+    return ALERT_SHORT[job.stage] || STAGE[job.stage] || 'Working';
+  }
+  function jobAlerts(job) {
+    if (!JA.watching) {                                        // back on the page: an ended job's title goes
+      JA.watching = true;
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && S.state) jobAlerts(S.state.job || {}); });
+    }
+    const text = jobAlertText(job), ended = job.status === 'done' || job.status === 'error';
+    const endKey = ended ? `${job.id ?? ''}|${job.status}` : '';
+    if (ended && !document.hidden) JA.seenEnd = endKey;         // an end seen on the page doesn't stay in the title
+    const title = text && (!ended || JA.seenEnd !== endKey) ? `${T(text)} · ${ALERT_TITLE}` : ALERT_TITLE;
+    if (document.title !== title) document.title = title;
+    const key = text ? `${job.id ?? ''}|${job.status}|${job.stage}` : '';
+    const first = JA.last == null;
+    if (key === JA.last) return;
+    JA.last = key;
+    if (first || !key || !document.hidden || !alertsOn()) return;   // not for the state the page opened on
+    if (!ended && !ALERT_STAGES.includes(job.stage)) return;
+    try {
+      const n = new Notification(ALERT_TITLE, {body: T(text), tag: 'sg-job'});
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch { /* this browser shows notifications only from a service worker (Chrome on Android): the title still says it */ }
+  }
+  // the switch, in a running job's box: hidden where the browser can't show notifications or the player blocked them
+  const jobAlertsBtn = job => job.status !== 'running' || !canAlert() || Notification.permission === 'denied' ? ''
+    : alertsOn() ? '<div class="row job-alerts"><span class="detail">You’ll get a notification when this needs you or is done.</span> <button class="link" type="button" data-act="job-alerts" data-on="0">Turn off</button></div>'
+    : '<div class="row job-alerts"><button class="link" type="button" data-act="job-alerts" data-on="1">Notify me when this needs me or is done</button></div>';
+  async function jobAlertsSet(on) {
+    if (on && canAlert() && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch { /* no answer */ } }
+    JA.on = on && canAlert() && Notification.permission === 'granted';
+    try { localStorage.setItem('sg.jobAlerts', JA.on ? '1' : '0'); } catch { /* storage off: for this visit only */ }
+    renderJob();
+  }
   function renderJob() {
     const st = S.state;
     if (!st) return;
@@ -30677,7 +32278,7 @@
           // the PS5 closed before any file (NO_FILES): what it means and what to do come first, before the steps; it stays
           // when the PS5 connects again (sendRefusal), until a file moves
           const refusal = sendRefusal(job), noFiles = !!refusal;
-          html = `<div class="job"><div class="stage">${esc(stage)}</div>
+          html = `<div class="job pl-job">${pipeHead(job, stage)}
             ${noFiles ? uploadNoFilesHelp(refusal.hint, refusal) : ''}
             ${JOB_TIME[job.kind] && !noFiles && !jobWaitsInLine(job) ? st3Time(JOB_TIME[job.kind]) : ''}
             ${p ? `<div class="detail">${p.total ? `File ${p.files} of ${p.total}` : `${p.files} files so far`}</div>` : ''}
@@ -30703,11 +32304,13 @@
             ${uploadWaitHelp(job)}
             ${backupNote(job)}${workerNote(job)}
             ${sendKeyNotes(job, refusal)}
+            ${jobAlertsBtn(job)}
             ${job.queue || ['waiting_receipts', 'waiting_console', 'console_connected', 'pair_waiting_console', 'connecting', 'key_retry', 'key_rate_wait', 'key_queue_wait', 'pair_key_retry', 'need_power', 'choose_account', 'line_wait', 'key_gate'].includes(job.stage) ? '<div class="row"><button class="link" data-act="cancel">Cancel</button></div>' : ''}
             ${logBlock(job)}</div>`;
         } else if (job.status === 'error') {
           const refusal = kinds.includes('upload') ? sendRefusal(job) : null;     // the PS5's refusal earlier in this send
           html = (kinds.includes('upload') ? sendFailedSafe(st, job) : '')
+            + (STAGES[job.kind] ? `<div class="job pl-job pl-job-failed">${pipeHead(job, '')}${stageList(job)}</div>` : '')
             + (refusal ? `<div class="job">${uploadNoFilesHelp(refusal.hint, refusal)}</div>` : '')
             + jobProblem({...job.error, slot: job.error?.slot || job.slotFile, log: job.log || []}, job.kind, 'job|' + (job.id ?? '') + '|' + (job.error?.code || ''))
             + closeOk(job, true);
@@ -30715,7 +32318,7 @@
           // 1.62.0 (lucianpc, GitHub #427): a look written without its drawing data says why under Show details (the job's
           // log has the "because" line), which a finished job didn't show at all
           const skipNote = job.kind === 'patch' ? clSkipNote((st.slots || []).find(x => x.file === job.slotFile)?.changes) : '';
-          html = `<div class="job ok"><div class="stage">${esc(stage)}</div>${backupNote(job)}${workerNote(job)}</div>`
+          html = `<div class="job ok pl-job">${pipeHead(job, stage)}${stageList(job)}${backupNote(job)}${workerNote(job)}</div>`
             + skipNote + (skipNote.includes('cl-skip') ? logBlock(job) : '');
         }
       }
@@ -30726,6 +32329,7 @@
         const k = box.querySelector('[data-pb-key]')?.dataset.pbKey; if (k) pbReveal(box, k);
       }
     }
+    jobAlerts(job);
     renderStall();
   }
 
@@ -30755,15 +32359,77 @@
   // save is back on the PS5", as done)
   const STAGE_NEXT = {console_connected: 'Next: the PS5 connects', transferring: 'Next: Save Garage sends your save',
     uploaded: 'Last: the PS5 confirms it took every file'};
+  // pipeline (GitHub #588): a job's steps drawn as a CI pipeline (GitLab style): each step a status icon (passed, running, pending
+  // while it waits in a queue, failed, not started yet) joined by a line, the current one with its time so far.
+  const PIPE_ICON = {
+    passed: '<path d="M4.8 8.3l2.1 2.1 4.3-4.6"/>',
+    running: '<path class="arc" d="M8 2.5a5.5 5.5 0 0 1 0 11z"/>',
+    pending: '<path d="M6.3 5.3v5.4M9.7 5.3v5.4"/>',
+    failed: '<path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8"/>',
+    created: ''};
+  const PIPE_WORD = {passed: 'Passed', running: 'Running', pending: 'Waiting in line', failed: 'Failed', created: 'Not started'};
+  const PIPE_KIND = {pair: 'Pairing', download: 'Download', upload: 'Send back', patch: 'Save edits', 'send-prep': 'Getting the save ready',
+    recover: 'Recover', repack: 'Repack', 'enc-open': 'Open encrypted save', 'enc-export': 'Export encrypted save', redecrypt: 'Decrypt again'};
+  const PIPE_WAITS = ['key_queue_wait', 'line_wait', 'key_gate', 'key_rate_wait', 'key_retry', 'pair_key_retry'];
+  const pipeIcon = st => `<span class="pl-pi pl-pi-${st}" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6"/>${PIPE_ICON[st]}</svg></span>`;
+  const pipeStateOf = job => job.status === 'error' ? 'failed' : job.status === 'done' ? 'passed'
+    : job.queue || PIPE_WAITS.includes(job.stage) ? 'pending' : 'running';
+  // the crypt service handling a save now, as a calm segmented rail that animates the hand-off when it switches
+  // (pipelineanim-166). state.job.crypto[key].at is a stable key from the engine (app.py crypt_service_key): 'garlic'
+  // GarlicSaves, 'velocity' the Velocity failover, 'pool'/'backup' a Save Garage console (the pool or the backup
+  // service), 'worker' the user's own PS5. GarlicSaves busy hands off to Velocity, then to Save Garage: the rail's
+  // marker slides from one node to the next so a viewer sees the move, and the active node is named. The service names
+  // are proper nouns, never translated (data-no-i18n); the line below the rail (cryptoLines) says, in words, which
+  // Save Garage console (pool or backup) and the rest. role="img" + aria-label names the active one without the
+  // screen reader reading every node. A redraw (every second, for the elapsed time) does not re-animate: only a real
+  // switch moves the marker, then it settles.
+  const PL_SVC_NAME = ['GarlicSaves', 'Velocity', 'Save Garage'];   // the rail's three nodes, in failover order
+  const PL_SVC_SEG = {garlic: 0, velocity: 1, pool: 2, backup: 2};  // where each service sits on the rail (pool and backup share Save Garage)
+  const PL_SVC_AT = {};             // the rail's last position per job+save, so a switch animates and a plain redraw does not
+  const PL_SVC_MS = 520;            // the hand-off window, a touch over the CSS slide: one switch animates, then it settles
+  const plSvcPos = i => `${((i + 0.5) / PL_SVC_NAME.length * 100).toFixed(2)}%`;   // a node's centre along the rail
+  function cryptoRail(key, at) {
+    if (at === 'worker') {          // the user's own PS5: its own calm chip, not the GarlicSaves -> Save Garage ladder
+      delete PL_SVC_AT[key];
+      return `<p class="pl-svc pl-svc-own" role="img" aria-label="${esc(T('Handling the save: {0}').replace('{0}', T('Your PS5')))}">
+        <span class="pl-svc-dot" aria-hidden="true"></span><span class="pl-svc-own-n">${esc(T('Your PS5'))}</span></p>`;
+    }
+    const to = PL_SVC_SEG[at];
+    if (to == null) return '';
+    const now = Date.now();
+    let rec = PL_SVC_AT[key];
+    if (!rec || rec.to !== to) rec = PL_SVC_AT[key] = {to, from: rec ? rec.to : to, since: now};
+    const moving = rec.from !== rec.to && now - rec.since < PL_SVC_MS;
+    const nodes = PL_SVC_NAME.map((n, i) => `<li class="pl-svc-n${i < to ? ' is-done' : i === to ? ' is-active' : ''}"${i === to ? ' aria-current="step"' : ''} data-no-i18n>${esc(n)}</li>`).join('');
+    const style = `--pl-to:${plSvcPos(to)};--pl-from:${plSvcPos(moving ? rec.from : to)}`;
+    return `<div class="pl-svc${moving ? ' is-moving' : ''}" role="img" style="${style}" aria-label="${esc(T('Handling the save: {0}').replace('{0}', PL_SVC_NAME[to]))}">
+      <span class="pl-svc-track" aria-hidden="true"><span class="pl-svc-fill"></span><span class="pl-svc-dot"></span></span>
+      <ol class="pl-svc-nodes">${nodes}</ol></div>`;
+  }
+  // the pipeline's header: its status badge, what it is, how long it has run
+  function pipeHead(job, stage) {
+    const st = pipeStateOf(job);
+    return `<div class="pl-head">${`<span class="pl-badge pl-b-${st}">${pipeIcon(st)}<span>${esc(PIPE_WORD[st])}</span></span>`}
+      ${PIPE_KIND[job.kind] ? `<span class="pl-kind">${esc(PIPE_KIND[job.kind])}</span>` : ''}
+      ${job.status === 'running' && job.elapsed != null ? `<span class="pl-time m">${esc(ago(job.elapsed))}</span>` : ''}
+      ${stage ? `<div class="stage">${esc(stage)}</div>` : ''}</div>`;
+  }
   function stageList(job) {
     const all = STAGES[job.kind], list = ['upload', 'send-prep'].includes(job.kind) && !job.encrypts ? all.filter(k => k !== 'encrypting') : all;
+    if (!list) return '';
     const where = job.stage === 'line_wait' ? (job.kind === 'upload' ? 'waiting_console' : 'connecting') : STAGE_AT[job.stage] || job.stage;
-    const at = list ? list.indexOf(where) : -1;
+    let at = list.indexOf(where);
+    if (job.status === 'done') at = list.length;
     if (at < 0) return '';
+    const now = pipeStateOf(job);
     // the step under way with how long it has taken so far (state.job.stageElapsed), so a long wait doesn't look frozen
-    const took = i => i === at && job.status === 'running' && job.stageElapsed != null ? ` <span class="m">${esc(ago(job.stageElapsed))}</span>` : '';
+    const took = i => i === at && job.status === 'running' && job.stageElapsed != null ? `<span class="m">${esc(ago(job.stageElapsed))}</span>` : '';
     const name = (k, i) => i > at && job.kind === 'upload' && STAGE_NEXT[k] ? STAGE_NEXT[k] : STAGE[k];
-    return `<ol class="stages">${list.map((k, i) => `<li${i < at ? ' class="done"' : i === at ? ' aria-current="step"' : ' class="next"'}>${esc(name(k, i))}${took(i)}</li>`).join('')}</ol>`;
+    const stOf = i => i < at ? 'passed' : i === at ? now : 'created';
+    return `<ol class="stages pl-pipe" aria-label="${esc(T('Steps'))}">${list.map((k, i) => {
+      const st = stOf(i);
+      return `<li class="pl-st pl-st-${st}${i < at ? ' done' : i > at ? ' next' : ''}"${i === at ? ' aria-current="step"' : ''} title="${esc(T(PIPE_WORD[st]))}">${pipeIcon(st)}<span class="pl-st-n">${esc(name(k, i))}</span>${took(i)}</li>`;
+    }).join('')}</ol>`;
   }
 
   // The Save Garage line (state.job.line): a job waiting for its turn before Save Garage asks GarlicSaves. Its place and
@@ -30871,6 +32537,7 @@
     const list = Object.entries(job.crypto || {});
     if (!list.length) return '';
     const rows = list.map(([key, c]) => {
+      if (!c) return '';   // defensive: the engine only ever writes a populated crypto entry, never null, but never let one break the job box
       const slot = list.length > 1 ? slotOf(key) : null;
       // state.job.crypto[key].by names which off-device service is working, so a community console in the pool reads
       // as such and not as the maintainer's own backup service (app.py crypto_kw)
@@ -30895,7 +32562,9 @@
         : 'Waiting in GarlicSaves’ queue';
       const where = waiting || c.service === 'backup' || c.service === 'worker' ? '' : c.position != null ? `Number ${c.position} in the queue`
         : c.eta != null ? `About ${ago(c.eta)} to go` : '';
-      return `<div class="detail crypto">${slot ? `${slotTag(slot)} ` : ''}<span>${esc(who)}</span>${where ? ` · <span>${esc(where)}</span>` : ''} · <span class="m">${esc(ago(c.elapsed || 0))}</span>${c.service === 'both' && !waiting ? `<div><strong>${esc(tryingWho)}</strong> <span>The first good result is used.</span></div>` : ''}${waiting && busyAgain ? `<div>${esc(busyAgain)}</div>` : ''}${waiting ? `<div><span>The first good result is used.</span> <span>${esc(waitLimitNote())}</span></div>` : ''}${c.service === 'bothWorker' ? `<div><strong>Trying your PS5 too</strong> <span>The first good result is used.</span></div>` : ''}</div>`;
+      // the service rail (pipelineanim-166): which crypt service has it now, and the hand-off animated when it switches
+      const rail = cryptoRail((job.id ?? '') + ':' + key, c.at);
+      return `<div class="detail crypto">${rail}${slot ? `${slotTag(slot)} ` : ''}<span>${esc(who)}</span>${where ? ` · <span>${esc(where)}</span>` : ''} · <span class="m">${esc(ago(c.elapsed || 0))}</span>${c.service === 'both' && !waiting ? `<div><strong>${esc(tryingWho)}</strong> <span>The first good result is used.</span></div>` : ''}${waiting && busyAgain ? `<div>${esc(busyAgain)}</div>` : ''}${waiting ? `${cycleNote(c.wait && c.wait.services)}<div><span>The first good result is used.</span> <span>${esc(waitLimitNote())}</span></div>` : ''}${c.service === 'bothWorker' ? `<div><strong>Trying your PS5 too</strong> <span>The first good result is used.</span></div>` : ''}</div>`;
     }).join('');
     // GitHub #253: a save that has waited a while in GarlicSaves' queue: whose wait it is, and that it keeps its place
     const long = list.some(([, c]) => (c.wait || ['queued', 'pending', 'limited'].includes(c.status) && c.service !== 'backup' && c.service !== 'worker')
@@ -31201,7 +32870,8 @@
           e.profile != null && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: e.profile},
           e.profileLevel != null && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: e.profileLevel},
           e.profileForce && {label: `Criminal profile level (${name})`, value: c?.profileLevel ?? '', newValue: P?.profileForceLevel ?? 0},
-          e.profileForce && e.profile == null && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: 4},
+          // the override alone sets the score to Professional (+4); a score there already isn't changed (player.py logs only the level)
+          e.profileForce && e.profile == null && Math.fround(c?.profile) !== Math.fround(4) && {label: `Criminal profile (${name})`, value: c?.profile ?? '', newValue: 4},
           e.vest && {label: `Vest (${name})`, value: c?.vest?.armour ?? '', newValue: P?.vestArmour ?? 150},
           e.wearVest && {label: `Wear the vest (${name})`, value: '', newValue: 'on'},
           e.removeVest && {label: `Remove body armour (${name})`, value: c?.vest?.vests ?? '', newValue: 'removed'}];
@@ -31255,6 +32925,7 @@
     const itemList = ['lucia', 'jason'].map(k => [k, Object.values(d.items || {}).filter(p => p.owner === k).length]).filter(([, n]) => n)
       .map(([k, n]) => ({label: k === 'lucia' ? 'Items added (Lucia)' : 'Items added (Jason)', value: '', newValue: n}))
       .concat(d.fixVariants && S.items[s.file]?.variantStates?.count !== 0 ? [{label: 'Weapon variants made equippable', value: '', newValue: S.items[s.file]?.variantStates?.count || 'all'}] : [])
+      .concat((Array.isArray(d.giveTools) ? d.giveTools : []).map(k => ({label: 'Tool given early (experimental)', value: '', newValue: GT_NAMES[k] || k})))
       .concat(rmReview(d.removeItems), rcReview(d.removeClothes, s.file), scReview(d.slotsCleanup, s.file), ggReview(d.gunGear))
       .concat(shReview(d.storyHair, s.file))
       .concat(ttReview(d.tattoos, s.file))
@@ -31263,7 +32934,10 @@
       .concat(clReview(d.charLooks, s.file))
       .concat(lpReview(d.lookPiercings))
       .concat(ndReview(d.npcDress))
+      .concat(nwReview(d.npcWear))
       .concat(nlReview(d.nails, s.file))
+      .concat(eyeReview(d.eyeColour, s.file))
+      .concat(fsReview(d.fursuit))
       .concat((d.fixInventory || []).map(k => { const R = S.items[s.file]?.invRepair?.characters?.find(x => x.key === k);
         return {label: k === 'lucia' ? 'Inventory fixed (Lucia)' : 'Inventory fixed (Jason)', value: '', newValue: R?.changes ? R.changes.rows + R.changes.items + (R.changes.orphans || 0) + (R.changes.reparented || 0) : 'yes'}; }))
       .concat(d.fixVariants && S.items[s.file]?.variantStates?.garments ? [{label: 'Owned garments shown in the wardrobe', value: '', newValue: S.items[s.file].variantStates.garments}] : [])
@@ -31599,7 +33273,7 @@
         .catch(e => problemToast(e, {title: PB_SETTING})).finally(() => { S.updAuto = null; renderUpdate(); updRender(); });
       return;
     }
-    if (a === 'tip' || a === 'vip') {           // a link to savegarage.dev (a tip, or VIP): it opens in the browser as it is
+    if (a === 'tip' || a === 'vip' || a === 'roles') {   // a link to savegarage.dev (a tip, VIP, or a custom role): it opens in the browser as it is
       supportSeen();
       if (b.closest('dialog')) setTimeout(supportClose);
       return;
@@ -31607,6 +33281,23 @@
     if (b.tagName === 'A') return;
     e.preventDefault();
     if (a === 'support') { openSupport('panel', b); return; }   // the masthead pill, the footer link, Help's button
+    if (a === 'fork-donate') { openForkDonate(); return; }
+    if (a === 'fork-donate-close') { if (forkDonateDlg?.open) forkDonateDlg.close(); return; }
+    if (a === 'fork-copy-addr') {
+      const addr = b.dataset.addr || '';
+      if (!addr) return;
+      copyTextFallback(addr, () => {
+        const lbl = b.querySelector('span');
+        if (lbl) {
+          const prev = lbl.textContent;
+          lbl.textContent = 'Copied!';
+          b.classList.add('is-copied');
+          setTimeout(() => { lbl.textContent = prev; b.classList.remove('is-copied'); }, 1800);
+        }
+      });
+      return;
+    }
+    if (a === 'jb-pc-export') { jbPcExport(b.dataset.target, b.dataset.mode); return; }
     if (a === 'support-open') { supportPanel(); return; }       // the question's Support Save Garage: the tip choices
     if (a === 'support-later' || a === 'support-close') { supportClose(); return; }
     if (a === 'support-nudge-dismiss') { const v = S.state?.version; if (v) savePrefs({...prefs(), nudged: v}); b.closest('.support-nudge')?.remove(); return; }
@@ -31769,6 +33460,7 @@
     if (a === 'retry-decrypt') { if (b.dataset.id || b.closest('[data-job-for]')) retryBackup(b); else act('/api/retry-decrypt'); return; }
     if (a === 'choose-account') { act('/api/choose-account', {owner: b.dataset.owner, ...(b.dataset.title ? {title: b.dataset.title} : {})}); return; }
     if (a === 'cancel') { act('/api/cancel'); return; }
+    if (a === 'job-alerts') { jobAlertsSet(b.dataset.on === '1'); return; }
     if (a === 'line-skip') { act('/api/line/skip'); return; }    // leave the Save Garage line: a fallback does the job
     if (a === 'update-check') {                 // checks now, and the prompt shows what it finds
       if (!updDlg) openUpdate(false, b);
@@ -31833,8 +33525,25 @@
       })();
       return;
     }
+    if (a === 'stash-originals') {               // keepedits: the edits kept in a copy of this download, then the originals put back to send
+      if (running() || !confirm(T('Send the saves as they were downloaded? Save Garage first keeps a copy of this download with your edits, so you can open it and send them later.'))) return;
+      b.disabled = true;
+      api('/api/stash-edits', {}).then(r => {
+        toast(T('Your edits are kept in a copy of this download. Putting the originals back to send…'), 'ok');
+        S.manualView = 'send';
+        act('/api/restore', {selectionId: S.state.selectionId}, () => { S.drafts = {}; });
+      }, e => { b.disabled = false; problemNear(b, {code: e.code || 'internal', detail: e.detail || ''}); });
+      return;
+    }
     if (a === 'restore') {
-      if (confirm(T('Put the original saves back? Every edit you saved here is undone. You still need to send the save to the PS5 afterwards.'))) act('/api/restore', {selectionId: S.state.selectionId}, () => { S.drafts = {}; });
+      if (!confirm(T('Put the original saves back? Every edit you saved here is undone. You still need to send the save to the PS5 afterwards.'))) return;
+      // keepedits: a copy with the edits is kept first (stash-edits), so undoing never loses them for good. If that
+      // copy cannot be made, the edits are left in place and the undo does NOT run, so nothing is lost silently.
+      const undo = () => act('/api/restore', {selectionId: S.state.selectionId}, () => { S.drafts = {}; });
+      if ((S.state.slots || []).some(x => x.modified) && !S.state.localEdit)
+        api('/api/stash-edits', {}).then(() => { toast(T('A copy with your edits is kept in your downloads.'), 'ok'); undo(); },
+          e => problemNear(b, {code: e.code || 'internal', detail: e.detail || ''}));
+      else undo();
       return;
     }
     if (a === 'oe-goto' || a === 'oe-allow-goto') {   // from a refused save: that outfit, open in the Outfit editor (1.52.0), its allow switch on (1.54.0)
@@ -32291,7 +34000,7 @@
       if (a === 'wd-who') { W.who = b.dataset.who; W.limit = WD_PAGE; W.q = ''; W.partKind = ''; wdRender(true); return; }
       if (a === 'wd-sub') {
         const sub = b.dataset.sub;
-        if (['clothing', 'weapons', 'outfits', 'editor', 'barber', 'tools'].includes(sub)) {
+        if (['clothing', 'weapons', 'outfits', 'editor', 'fursuit', 'barber', 'tools'].includes(sub)) {
           W.sub = sub; W.limit = WD_PAGE; wdRender(true); $(`#wd-tab-${sub}`)?.focus({preventScroll: true});
         }
         return;
@@ -32352,6 +34061,14 @@
       if (a === 'wd-fix-variants') {              // stage or unstage making the owned weapon variants equippable
         if (d.fixVariants) delete d.fixVariants; else d.fixVariants = true;
         wdRender(true);
+        return;
+      }
+      if (a === 'wd-give-tool') {
+        const k = b.dataset.tool, cur = new Set(d.giveTools || []);
+        if (cur.has(k)) cur.delete(k); else cur.add(k);
+        if (cur.size) d.giveTools = [...cur]; else delete d.giveTools;
+        wdRender(true);
+        $(`[data-act="wd-give-tool"][data-tool="${CSS.escape(k)}"]`)?.focus({preventScroll: true});
         return;
       }
       if (a === 'wd-fix-inventory') {             // stage or unstage repairing a character's inventory (invrepair.py)
@@ -32421,6 +34138,15 @@
           .then(r => { if (S.ga.unownPreview?.file === file) { S.ga.unownPreview = {file, result: r}; gaRender(); } });
         return;
       }
+      if (a === 'ga-recover-preview') {        // RECOVERY (#544): what the out-of-order-safehouse recovery would change, on a copy
+        const pids = Object.keys(g.recover || {}), file = s.file;
+        if (!pids.length) return;
+        S.ga.recoverPreview = {file, busy: true}; gaRender();
+        api('/api/garage/recover-preview', {file, properties: pids})
+          .then(r => ({...r}), e => ({ok: false, refused: e.code || 'request_failed', detail: e.detail || ''}))
+          .then(r => { if (S.ga.recoverPreview?.file === file) { S.ga.recoverPreview = {file, result: r}; gaRender(); } });
+        return;
+      }
       if (a === 'ga-standout-room') {          // #186: a car picked in a standard garage's spot moves, so a standout fits
         if (!gaStandoutMakeRoom(s.file)) return;
         S.ga.standoutGarage = ''; S.ga.standoutSpot = '';
@@ -32465,6 +34191,12 @@
           return;
         }
         if (!gaAdd(s.file, b.dataset.id, b.dataset.police === '1', b.dataset.variant || '', b.dataset.pspec === '1')) toast('No free spot. Give a garage under Garages and properties first.'); gaRender(); return;
+      }
+      if (a === 'ga-fuel-fill') {               // CONDITION: the "Fill up" affordance sets the fuel level to 100%
+        if (!gaExpOn(s.file)) return;
+        const k = b.dataset.key, v = (G.vehicles || []).find(x => x.key === k);
+        if (v?.conditionEdit && v.condition?.fuel != null) { gaCondFuelSet(s.file, k, 1); gaTidy(s.file); gaRender(b); }
+        return;
       }
       if (a === 'ga-lmore') {                   // VEHICLE STATS and CONDITION of a car not in a garage: open or close
         const rid = b.dataset.rid, ok = `${s.file}:${rid}`;
@@ -32521,6 +34253,12 @@
       }
       if (a === 'ga-plate-reset') {
         delete g.plates[b.dataset.key];
+        gaTidy(s.file); gaRender();
+        return;
+      }
+      if (a === 'ga-plate-blank') {                   // CLEAR PLATE: stage the blank plate (Experimental, auto-flagged by gaSig)
+        const key = b.dataset.key;
+        g.plates[key] = {key, from: b.dataset.from || '', to: GA_BLANK};
         gaTidy(s.file); gaRender();
         return;
       }
@@ -32718,7 +34456,11 @@
       else if (what === 'news') { if (a === 'world-fill') d.news = {read: 'all'}; else delete d.news; }   // newsapp.py
       else if (what === 'fogLeave') { const r = $('#w-fog-leave')?.value; if (r) d.fog = {leave: r}; }   // fog.py's leave-one choice
       else if (what === 'teleport') { delete d.teleport; const st = tpx(s.file); st.m = st.res = st.problem = st.mode = st.raw = null; }
-      else if (what === 'relationshipForce') { if (a === 'world-fill') d.relationshipForce = true; else delete d.relationshipForce; }
+      else if (what === 'relationshipForce') {
+        const R = w.player?.relationship, lvl = w.player?.relationshipForceLevel ?? 4;
+        const maxed = R && !R.disabled && R.value != null && R.cap != null && R.level != null && R.value >= R.cap && R.level >= lvl;
+        if (a === 'world-fill' && !maxed) d.relationshipForce = true; else delete d.relationshipForce;
+      }
       else if (what === 'health') d.health = w.healthMax;
       else if (a === 'world-fill') d.armour = 'full';
       else delete d.armour;
@@ -32908,8 +34650,8 @@
     if (running()) { saveRefused('busy', STAGE[S.state.job.stage] || S.state.job.stage || ''); return false; }
     S.saveAsk = null;
     const d = draftList(draftOf(s.file));
-    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.gunGear && !d.fixVariants && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !d.mmChar
-      && !d.charLooks && !d.lookPiercings && !d.npcDress && !d.nails && !d.slotsCleanup;   // 1.58.0: a Character look, nails or a bank cleanup alone is an edit too (Discord
+    const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns) && !d.items?.add?.length && !d.removeItems?.remove?.length && !d.removeClothing && !d.gunGear && !d.fixVariants && !d.giveTools && !d.fixInventory && !d.garage && !d.consumables && !d.missingAmmo && !d.outfits && !d.equip && !d.outfitEditor && !d.storyHair && !ttCount(d.tattoos) && !bbCount(d.barber) && !d.mmChar
+      && !d.charLooks && !d.lookPiercings && !d.npcDress && !d.npcWear && !d.nails && !eyeCount(d.eyeColour) && !d.fursuit && !d.slotsCleanup;   // 1.58.0: a Character look, nails or a bank cleanup alone is an edit too (Discord
     // 1580835771663908890, Xbox, 1.57.0: a look picked on an untouched save was refused as no_change, on any console)
     if (none && !s.modified) { saveRefused('no_change'); return false; }          // was a silent return
     if (none) {                                // this save's original only: the other saves keep their edits, saved or not
@@ -33002,6 +34744,7 @@
     mast.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !motionOK()) return; const r = mast.getBoundingClientRect(); aim((.5 - (e.clientX - r.left) / r.width) * 16); });
     mast.addEventListener('pointerleave', () => aim(0));
   })();
+  lanQr();
   $('#quit').addEventListener('click', () => {
     if (!confirm(T('Quit Save Garage? Edits you haven\u2019t saved here are lost.'))) return;
     dkFlush(false).then(() => api('/api/quit', {})).then(() => { document.body.innerHTML = '<main id="main"><section class="title-card"><h1>Save Garage has closed</h1><p>You can close this tab.</p></section></main>'; })
@@ -33229,8 +34972,8 @@
     if (el.hasAttribute('data-jb-keys') && el.files?.[0]) {
       const f = el.files[0]; el.value = '';
       keysSend('file', f).then(async () => {
-        onState(await api('/api/state')); jbState().msg = 'GTA VI save keys installed.'; jbRedrawCard();
-      }).catch(e => { jbState().err = e.detail || e.error || e.code || 'Invalid key file'; jbRedrawCard(); });
+        onState(await api('/api/state')); jbState().msg = 'GTA VI save keys installed.'; jbRedrawCard(); S.mainKey = ''; renderMain();
+      }).catch(e => { jbState().err = e.detail || e.error || e.code || 'Invalid key file'; jbRedrawCard(); S.mainKey = ''; renderMain(); });
       return;
     }
     if (el.hasAttribute('data-flamingo-state')) { filterFlamingos(el); return; }
@@ -33276,10 +35019,22 @@
     }
     if (el.dataset.bb !== undefined && el.type === 'radio') onBarber(el);   // the Barber
     if (el.dataset.nl !== undefined && el.type === 'radio') onNails('nl-pick', el);   // the nail salon
+    if (el.dataset.eyeWho !== undefined && el.type === 'radio') onEyes(el);   // eye colour (1.66.0)
     if (el.dataset.ndModel !== undefined) ndPick(el.dataset.who, el.value);   // 1.60.0 (npcdress): the Outfit editor's model picker
     if (el.dataset.clPart !== undefined && el.type === 'checkbox') onCharLooksPart(el);   // Character looks: which parts
     if (el.dataset.clOwnskin !== undefined && el.type === 'checkbox') onCharLooksOwnSkin(el);   // Character looks: keep the own skin (1.60.0)
     if (el.dataset.clAddpieces !== undefined && el.type === 'checkbox') onCharLooksAddPieces(el);   // Character looks: a whole look's added pieces (1.62.0)
+    if (el.dataset.clMandyDecals !== undefined && el.type === 'checkbox') {
+      const s = slotOf(S.slot);
+      if (!s) return;
+      const d = draftOf(s.file), pick = d.charLooks?.lucia;
+      if (pick?.preset !== 'mandy') return;
+      if (el.checked) pick.omitMandyDecals = true;
+      else delete pick.omitMandyDecals;
+      wdRender(true);
+      $('[data-cl-mandy-decals]')?.focus({preventScroll: true});
+    }
+    if (el.dataset.clRedraw !== undefined && el.type === 'checkbox') onCharLooksRedraw(el);   // Character looks: EXPERIMENTAL first-zone redraw (vickiredraw2-164)
     if (el.dataset.clSlider !== undefined && el.type === 'range') onCharLooksSlider(el, true);   // Character looks: a body slider let go
     if (el.dataset.consQ !== undefined) { onConsCount(el, true); return; }   // a consumable's count (1.58.x), left: as typed, or back
     if (el.dataset.consExp !== undefined) {        // the Consumables tab's Experimental switch (this browser): never-seen pocket items
@@ -33379,7 +35134,8 @@
         || el.dataset.gaSeen !== undefined || el.dataset.gaUp !== undefined || el.dataset.gaBulletproof !== undefined || el.dataset.gaCond !== undefined || el.dataset.gaTracker !== undefined || el.dataset.gaSirenBar !== undefined || el.dataset.gaSirenLivery !== undefined
         || el.dataset.gaSirenLights !== undefined || el.dataset.gaSirenSound !== undefined || el.dataset.gaOwner !== undefined || el.dataset.gaPickOwner !== undefined
         || el.dataset.gaCall !== undefined || el.dataset.gaCallSlot !== undefined || el.dataset.gaArmed !== undefined || el.dataset.gaMove !== undefined || el.dataset.gaPspec !== undefined
-        || el.dataset.gaUnown !== undefined || el.dataset.gaUntrackBox !== undefined) onGarage(el);   // 1.60.0: Remove a garage's and Also remove its tracker's boxes reached nothing
+        || el.dataset.gaUnown !== undefined || el.dataset.gaUntrackBox !== undefined
+        || el.dataset.gaGiveStory !== undefined || el.dataset.gaRecover !== undefined || el.dataset.gaPickPspec !== undefined || el.dataset.gaFuel !== undefined) onGarage(el);   // 1.60.0: Remove a garage's and Also remove its tracker's boxes reached nothing; 1.67.0: the story-safehouse give (#544) and the out-of-order-give recovery boxes reached nothing either, so ticking a safehouse never staged (menezesphc, .ve.), and the police-spec pick on an added car (#523) was unreachable the same way
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
     if (el.dataset.edit && el.type === 'checkbox') onEdit(el);
     if (el.dataset.raw && el.type === 'checkbox') onRaw(el);
@@ -33457,4 +35213,5 @@
   api('/api/network', {}).catch(() => {});
   poll();
   openHash();
+  setTimeout(maybeOpenForkDonateOnStart, 250);
 })();

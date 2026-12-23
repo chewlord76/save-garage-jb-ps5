@@ -255,7 +255,7 @@ const src = js.slice(js.indexOf("  // ---- EXPCODES' FORK: CHARACTER GLITCHES"),
 const store = {}, calls = [];
 const box = {value: ''};
 const ctx = {
-  S: {items: {f: {charLooks: R}}, wd: {who: 'lucia', exp: false}, slot: 'f', tab: 'npcswap'}, esc: v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])),
+  S: {items: {f: {charLooks: R}}, wd: {who: 'lucia', exp: false}, slot: 'f', tab: 'npcswap', keep: {}}, esc: v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])),
   ic: n => `<i:${n}>`, T: s => s, nf: new Intl.NumberFormat('en-US'), riskTag: r => `<risk:${r}>`, isAuto: () => false, testedBadge: k => `<tested:${k}>`, expMark: () => '<exp>', sign: k => `<sign:${k}>`,
   wd3Fold: (k, s, b) => `<fold ${s}>${b}</fold>`, wd3Problem: x => `<problem ${x.title}>`, ERR: {}, D: {}, draftOf: f => ctx.D,
   mdFreeSlot: () => '9dc7a0b3', ofLeft: () => 3, slotOf: () => ({file: 'f', applied: null}), toast: m => { ctx.last = m; },
@@ -384,7 +384,7 @@ class Strings(unittest.TestCase):
 
     def test_every_language(self):
         names = [s['name'] for s in L.SLIDERS if not s['name'].startswith('Other: ')]
-        self.assertEqual(len(names), 32)
+        self.assertEqual(len(names), 35)
         intro = [k for k in json.loads((ROOT / 'ui' / 'i18n' / 'de.json').read_text('utf-8')) if k.startswith('The game’s own body controls for ')]
         self.assertEqual(len(intro), 2)
         for code in LANGS:

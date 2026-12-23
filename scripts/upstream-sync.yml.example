@@ -1,0 +1,59 @@
+name: Check upstream Save Garage releases
+
+on:
+  schedule:
+    # Check once a week (Mondays 09:00 UTC) so we only release when upstream actually ships something new
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compare latest upstream tag against fork
+        id: cmp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/NotHGM/save-garage.git || true
+          git fetch --tags upstream --quiet
+          LATEST_UPSTREAM="$(git tag -l 'v*' --sort=-v:refname --merged upstream/main | head -n1)"
+          if [ -z "$LATEST_UPSTREAM" ]; then
+            LATEST_UPSTREAM="$(gh release view --repo NotHGM/save-garage --json tagName --jq '.tagName' 2>/dev/null || true)"
+          fi
+          CURRENT_VER="$(python3 -c "import re;print(re.search(r\"VERSION = '([^']+)'\", open('engine/app.py').read()).group(1))")"
+          echo "latest_upstream=$LATEST_UPSTREAM" >> "$GITHUB_OUTPUT"
+          echo "current_ver=v$CURRENT_VER" >> "$GITHUB_OUTPUT"
+          echo "Fork base version: v$CURRENT_VER | Latest upstream tag: $LATEST_UPSTREAM"
+          if [ -n "$LATEST_UPSTREAM" ] && [ "$LATEST_UPSTREAM" != "v$CURRENT_VER" ]; then
+            echo "needs_sync=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_sync=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open tracking issue if a newer upstream tag exists
+        if: steps.cmp.outputs.needs_sync == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.cmp.outputs.latest_upstream }}"
+          CUR="${{ steps.cmp.outputs.current_ver }}"
+          TITLE="Upstream update available: $TAG (fork base: $CUR)"
+          EXISTING="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            echo "Issue #$EXISTING already tracks $TAG"
+            exit 0
+          fi
+          BODY="$(printf 'A new upstream release of **NotHGM/save-garage** is available: **%s** (this fork is currently on base **%s**).\n\n### To sync locally\n```powershell\n./scripts/sync_upstream.ps1 -Tag %s\n```\n\nThen review editor-only updates, run tests, rebuild `SaveGarage.exe`, and cut a new JB-PS5 release tag `%s-jb-ps5.1`.' "$TAG" "$CUR" "$TAG" "$TAG")"
+          gh issue create --title "$TITLE" --body "$BODY"
