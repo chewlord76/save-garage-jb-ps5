@@ -832,11 +832,11 @@
   // clicks handle), or {go: {...}, label} (anywhere Find a feature can go: a step, a section, a Help answer), or
   // {retry: true} (the action that failed, from ctx.kind).
   const PB_UNKNOWN_STEPS = ['Try again.', 'If it happens again, close Save Garage and start it again.',
-    'Still stuck? Choose Copy details below and send them to us on Discord or GitHub.'];
+    'Still stuck? Choose Copy details below and open an issue on GitHub.'];
   const PB_SAFE = 'Your save is safe: nothing was changed.';
   const SLOW_WHY = 'It didn’t answer in time. It is usually still working: a slow or busy drive (an antivirus scan, a cloud-synced folder, many downloads) can hold it up. Nothing in your saves was changed.';
   const SLOW_STEPS = ['Wait a moment, then try again.', 'If it keeps happening, close Save Garage completely and start it again.',
-    'Still stuck? Choose Copy details below and send them to us on Discord or GitHub.'];
+    'Still stuck? Choose Copy details below and open an issue on GitHub.'];
   // Xbox (1.57.0, fxtment: "How can I keep any downloaded copies when the tool doesn't even recognise my profile?")
   const PB_KEPT = ['Downloads you already made stay on this PC.', 'Save Garage never deletes them. Sign in with the account they came from, and Download shows its last one.'];
   // Xbox privacy settings that hide the game and app history (achievements) keep GTA VI out of the account's Title Hub
@@ -857,8 +857,8 @@
   const PB_WAIT_TRY = ['Wait a few minutes.', 'Try again.'];
   const PB_KEPT_STEP = 'GarlicSaves may still finish this job. Press Try again: Save Garage checks that job first instead of sending a new one.';
   const PB_QUEUE_CAP = ['Try again later, when GarlicSaves is less busy.', 'Or let Save Garage wait longer: Sign in step, Advanced options.'];
-  const PB_SUPPORT = 'If it happens again, choose Copy details below and send them to us on Discord or GitHub.';
-  const PB_SEND = 'Choose Copy details below and send them to us on Discord or GitHub.';
+  const PB_SUPPORT = 'If it happens again, choose Copy details below and open an issue on GitHub.';
+  const PB_SEND = 'Choose Copy details below and open an issue on GitHub.';
   const PB_NETWORK = 'Connect the PS5 and this computer to the same home network. Not a guest Wi-Fi.';
   // 1.60.0 (GitHub #333, Windows only): "Let Save Garage reach out to the PS5" (Experimental, off by default; engine
   // reach_out_after, state.reachOut). The pairing's and the send-back's card offer it when no PS5 search or connection
@@ -2075,7 +2075,7 @@
 
   // views outside the steps, opened from the masthead, the footer or a Help link; the steps stay as they are under them
   // (1.62.0, discordtab-162: Join Discord, from its pill in the masthead and Find a feature)
-  const SIDE = ['credits', 'help', 'usage', 'discord'];
+  const SIDE = ['credits', 'help', 'usage'];
   // the screen to show: Credits or Help when one was opened, else the step the flow is at
   // the Xbox cloud transfer (pull request #120, ui/xbox-download.js): only on Windows, once chosen there;
   // everywhere else this is false and the steps below are the PS5's, as before
@@ -2472,7 +2472,6 @@
     const st = S.state;
     if (!st) return;
     setAttr($('#help-pill'), 'aria-current', viewFor(st) === 'help' ? 'page' : 'false');
-    setAttr($('#discord-pill'), 'aria-current', viewFor(st) === 'discord' ? 'page' : 'false');
     const view = flowView(st);
     const steps = stepsOf(st);
     if (xboxUI()) { window.SGXboxFlow.renderRoute(routeEl); placeSun(); mastArt(view); return; }
@@ -2489,15 +2488,8 @@
       ol.innerHTML = html; ol.dataset.html = html; ol.style.setProperty('--count', steps.length);
       for (const li of ol.children) sunWatch.observe(li);
     }
-    // 1.67.0: when the flow moves forward a step, give the Support and VIP pills one subtle hop (reduced-motion safe)
+    // Keep step transition marker up to date without upstream Support/VIP hops.
     if (idx >= 0) {
-      const prevStep = ol.dataset.step === undefined ? null : +ol.dataset.step;
-      if (prevStep !== null && idx > prevStep) {
-        for (const sel of ['#support-pill', '#vip-pill']) {
-          const el = $(sel);
-          if (el) { el.classList.remove('nudge-hop'); void el.offsetWidth; el.classList.add('nudge-hop'); }
-        }
-      }
       ol.dataset.step = idx;
     }
     placeSun();
@@ -2808,7 +2800,7 @@
     }
     const job = st.job || {};
     const s = slotOf(S.slot);
-    const key = view === 'help' || view === 'discord' ? view : [view, view === 'credits' ? flowView(st) : '', jbModeOn(st) ? 'jb' : 'rt', st.localEdit ? 1 : 0, st.console?.host, st.paired, st.pairingStatus, st.rememberPairing, st.hasSession, S.sig, st.readyToUpload,   // Help and Join Discord never change (Help's open answers stay open)
+    const key = view === 'help' ? view : [view, view === 'credits' ? flowView(st) : '', jbModeOn(st) ? 'jb' : 'rt', st.localEdit ? 1 : 0, st.console?.host, st.paired, st.pairingStatus, st.rememberPairing, st.hasSession, S.sig, st.readyToUpload,   // Help never changes (its open answers stay open)
       view === 'edit' ? [S.slot, S.tab, job.kind === 'recover' && job.status === 'done', st.reuseSummary?.localGroup && st.reuseSummary.sourceDate, S.detail[S.slot] ? 1 : 0, S.stats[S.slot] ? 1 : 0, S.items[S.slot] ? 1 : 0, S.catalog ? 1 : 0, S.garage[S.slot] ? 1 : 0, s?.modified, JSON.stringify(s?.applied || null), s?.decrypt || '', s?.decryptError?.code || '', s?.decryptStale ? 1 : 0,
         (st.slots || []).map(x => x.decrypt || '').join('')].join(',') : '',
       view === 'connect' ? [S.searching, JSON.stringify(S.consoles)].join(',') : '',
@@ -2833,7 +2825,7 @@
       ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     S.mainKey = key; S.shownView = view;
     const scroll = window.scrollY, inner = keepScrolls(), editor = view === 'edit' ? keepEditor(newView) : null;
-    main.innerHTML = (xboxUI() && view === 'edit' ? window.SGXboxFlow.editorNav() : '') + ({connect: viewConnect, signin: viewSignin, pair: viewPair, download: viewDownload, edit: viewEdit, send: viewSend, credits: viewCredits, help: viewHelp, usage: viewUsage, discord: viewDiscord})[view]();
+    main.innerHTML = (xboxUI() && view === 'edit' ? window.SGXboxFlow.editorNav() : '') + ({connect: viewConnect, signin: viewSignin, pair: viewPair, download: viewDownload, edit: viewEdit, send: viewSend, credits: viewCredits, help: viewHelp, usage: viewUsage})[view]();
     if (xboxUI() && view === 'edit') main.insertAdjacentHTML('beforeend', window.SGXboxFlow.editorSend());
     const kept = editor ? editor() : false;      // the wardrobe editor: the same elements, patched (keepEditor), before anything mounts in it
     const recent = main.querySelector('[data-local-recent]');
@@ -14964,7 +14956,7 @@
   // the Save Garage Discord invite (README), whose outfit showcase shows every outfit. The URL comes from discord-invite.js
   // (window.SGDiscord): the vanity invite, with a failover to the older permanent invite when the vanity can't be resolved.
   // Links are tagged data-sg-discord so SGDiscord updates them in place once the check returns.
-  const dcInvite = () => (window.SGDiscord ? window.SGDiscord.url() : 'https://discord.gg/savegarage');
+  const dcInvite = () => '';
   const ofLimit = file => ofData(file)?.limit || 10;   // the most saved outfits the game lists a character
   const ofData = file => { const R = S.items[file]; return R && !R.failed ? R.outfits || null : null; };
   // the outfit slot the character wears directly (outfits.py THE OUTFIT BEING WORN): never removed or replaced
@@ -15299,7 +15291,6 @@
         <p class="wd3-lead">Put ready-made or story outfits into the character’s outfit slots. Each one goes into a free slot when you save.</p>
         ${wd3Fold('wd3-of-about', 'How it works', `<p>Copies ready-made saved outfits into Lucia’s and Jason’s outfit slots: the outfits of two finished saves from other players, and ${nf.format(ps5('lucia') || 18)} of Lucia’s and ${nf.format(ps5('jason') || 7)} of Jason’s that were tested on a PS5. Each outfit goes into an empty outfit slot, up to the ${nf.format(lim)} the game shows, and a slot you already use can be emptied or replaced with any of them below.</p>
         <p class="note">Add an outfit to a car trunk (Add to trunk) to keep props like goggles, tanks, masks and bandanas.</p>
-        <p class="note"><a href="${esc(dcInvite())}" data-sg-discord target="_blank" rel="noopener noreferrer">See every outfit in the Discord’s outfit showcase.${ic('external', 1)}</a></p>
         <p class="note of-limit">The game shows ${nf.format(lim)} saved outfits per character (“${nf.format(lim)}/${nf.format(lim)} outfits created”), so Save Garage fills ${nf.format(lim)} of the ${nf.format(O?.slots || 11)} outfit slots at most, starting from the first empty one.</p>`)}</div>`;
     if (!O) return head + '<div class="callout">This part of the save can’t be read yet.</div>';
     const c = O.characters.find(x => x.key === who);
@@ -30204,10 +30195,7 @@
     const skip = p?.available && !p.keys ? `<div class="wait-skip"><strong>Skip the free queue</strong>
       <p>You don’t have to wait on GarlicSaves. The Save Garage pool sends only the pairing handshake to a community volunteer’s PS5, never your save, your account or your sign-in.</p>
       <label class="toggle small"><input type="checkbox" role="switch" data-act="pool-keys" ${p.keys ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Use the Save Garage pool for transfer keys</label></div>` : '';
-    return `<div class="wait-extra">${skip}<div class="wait-support"><p>Save Garage is free and made by a very small team. If it helps you, a tip or VIP keeps it going.</p>
-      <div class="row"><button class="btn small quiet" type="button" data-act="support" aria-haspopup="dialog">${ic('heart')}Support the project</button>
-        <a class="btn small quiet" href="${VIP_URL}" ${LINK_OUT} data-act="vip">${ic('gem')}Get VIP</a></div>
-      <p class="wait-support-note">VIP is Discord perks and a custom role. It does not speed up the queue or give priority.</p></div></div>`;
+    return skip ? `<div class="wait-extra">${skip}</div>` : '';
   }
   function keyBusyCard(k, during) {
     const wait = k.seconds ? `<p data-key-wait>Save Garage asks GarlicSaves again in ${ago(k.seconds)}.</p>` : '';
@@ -30360,7 +30348,7 @@
             </article>`;
           }).join('')}
         </div>
-        <p class="fd-disclaimer"><strong>Independent fork notice:</strong> Donations on this screen go directly to the maintainer of <code>chewlord76/save-garage-jb-ps5</code> — not to NotHGM or the upstream Save Garage project. This fork is unofficial and is not made, checked, or supported by NotHGM. To support the upstream editor itself, visit <a href="https://savegarage.dev/support" target="_blank" rel="noopener noreferrer">savegarage.dev/support</a>.</p>
+        <p class="fd-disclaimer"><strong>Independent fork notice:</strong> Donations on this screen go directly to the maintainer of <code>chewlord76/save-garage-jb-ps5</code> — not to NotHGM or the upstream Save Garage project. This fork is unofficial and is not made, checked, or supported by NotHGM.</p>
         <div class="fd-foot">
           <label class="fd-hide-lbl"><input type="checkbox" data-fork-donate-hide ${forkDonateHideGet() ? 'checked' : ''}><span>Don’t show automatically on startup</span></label>
           <button class="btn primary fd-go" type="button" data-act="fork-donate-close"><span>Continue to App</span>${ic('arrow-right')}</button>
@@ -30643,9 +30631,8 @@
     const people = PEOPLE.map(([name, where, what]) => `<li><b data-no-i18n>${esc(name)}</b>${where ? ` <span>${where}</span>` : ''}<span class="what">${what}</span></li>`).join('');
     return `${sideBack(S.state)}
       <section class="title-card"><h1>Credits</h1>
-        <p data-no-i18n><strong>SaveGarage JB-PS5</strong> is an unofficial modified version of Save Garage adding direct-LAN Jailbroken PS5 integration, and is not made, checked or supported by NotHGM. Based on Save Garage by NotHGM (<a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener noreferrer">https://github.com/NotHGM/save-garage</a>) · <a href="https://savegarage.dev/support" target="_blank" rel="noopener noreferrer">Support the original project</a>.</p>
-        <p>Save Garage builds on the work of the projects and people below.</p>
-        <p class="note">Come say hello in the Save Garage community: <a href="${esc(dcInvite())}" data-sg-discord target="_blank" rel="noopener noreferrer">${esc('Join our Discord')}</a></p></section>
+        <p data-no-i18n><strong>SaveGarage JB-PS5</strong> is an unofficial modified version of Save Garage adding direct-LAN Jailbroken PS5 integration, and is not made, checked or supported by NotHGM. Based on Save Garage by NotHGM (<a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noopener noreferrer">https://github.com/NotHGM/save-garage</a>).</p>
+        <p>Save Garage builds on the work of the projects and people below.</p></section>
       <div class="credits">
         <section aria-labelledby="cr-code"><h2 id="cr-code">Built on</h2>
           <ul class="made">${made}</ul></section>
@@ -30688,22 +30675,7 @@
     ['help', 'Need help?', '#general-support', 'Post in the support channels: this one for the app itself, or the one for your topic, like cars or outfits. Say what you tried and what you see.'],
     ['sparkles', 'Have an idea?', '#feature-requests', 'Ask for a feature there, and see what others have asked for.'],
     ['gauge', 'Is something down?', '#service-status', 'The status channel shows live whether GarlicSaves and Save Garage’s own services are up.']];
-  function viewDiscord() {
-    const places = DC_PLACES.map(([icon, h, chan, p]) => `<li class="dc-place">
-          <span class="porthole" aria-hidden="true">${ic(icon, icon === 'help')}</span>
-          <div class="dc-place-b"><h3>${h}</h3><p class="dc-chan" data-no-i18n>${esc(chan)}</p><p>${p}</p></div></li>`).join('');
-    return `${sideBack(S.state)}
-      <section class="title-card dc-head" aria-labelledby="dc-h"><span class="chip">${ic('discord')}Community</span><h1 id="dc-h">Join the Save Garage Discord</h1>
-        <p>The Save Garage community: get help, share outfits, cars and saves, ask for features, and see updates and the live status channel.</p>
-        <div class="row dc-join"><a class="btn primary" href="${esc(dcInvite())}" data-sg-discord target="_blank" rel="noopener noreferrer">${ic('discord')}<span>Join the Discord</span>${ic('external', 1)}</a>
-          <span class="note">Opens in your browser.</span></div></section>
-      <div class="stack dc-body">
-        <section aria-labelledby="dc-where"><h2 id="dc-where" class="h3">Where to go</h2>
-          <ul class="dc-places" role="list">${places}</ul></section>
-        <div class="callout danger dc-safe"><strong>Stay safe.</strong> <span>Save Garage staff never DM you first asking for money or logins, and never ask you to paste commands. Anyone who does isn’t staff: don’t reply, and tell a moderator.</span></div>
-        <div class="row"><button class="btn" data-act="go" data-view="back">Continue${ic('arrow-right', 1)}</button></div>
-      </div>`;
-  }
+  function viewDiscord() { return ''; }
   // ---- end Join Discord
 
   // ---- Help (issue #31): answers for every step, built into the page, so they work offline and in every language (from
@@ -30905,17 +30877,7 @@
         () => para('The 3D views (View in 3D, the Outfit editor and Saved outfits, the Garage’s 3D editor) use Save Garage’s own 3D models, exported from the game’s files and hosted at savegarage.dev/assets3d/. The page asks savegarage.dev for a model when you open one, with nothing about you or your save, and your browser may keep it in its cache. Nothing is asked of any other site.')
           + para('The models are for official Save Garage releases: before the first one, Save Garage asks savegarage.dev for a pass that shows it is one. The pass lasts a day or two, is the same for every copy of Save Garage, and carries nothing about you, this computer or your save.')
           + para('An item without a model is marked “No 3D model yet”. Without the models (no internet, or a browser without WebGL) an outfit shows as a list.')
-          + (S.models3d?.error ? `<p class="note m3d-fail">${m3dFailNote('m3d-fail-line')}</p>` : '')]]],
-    ['support', 'Supporting Save Garage', 'heart', 0, [
-      ['tips', 'How can I support Save Garage?',
-        para('Save Garage is made and run by HGM, with the contributors who open pull requests. It is a lot of work for a very small team, and donations are what keep it going and free.',
-          'To leave a tip, click Support at the top of the page or the button below. Each choice opens savegarage.dev in your browser.',
-          'You can also get VIP on the Save Garage Discord, £15 paid once, with Get VIP below. It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.',
-          'Or get a custom role on the Save Garage Discord, £10 paid once, with Get a custom role below: your own name and colour, cosmetic only with no extra permissions. It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.')
-        + `<div class="row"><button class="btn small" type="button" data-act="support" aria-haspopup="dialog">${ic('heart')}Support Save Garage</button>`
-        + `<a class="btn small" href="https://savegarage.dev/vip" target="_blank" rel="noopener noreferrer" data-act="vip">${ic('gem')}Get VIP</a>`
-        + `<a class="btn small" href="https://savegarage.dev/custom-roles" target="_blank" rel="noopener noreferrer" data-act="roles">${ic('palette')}Get a custom role</a></div>`
-        + para('Tipping is up to you, and every feature stays free. Reporting a problem or telling a friend about Save Garage helps too.')]]]];
+          + (S.models3d?.error ? `<p class="note m3d-fail">${m3dFailNote('m3d-fail-line')}</p>` : '')]]]];
 
   // Usage view (owner tool, not linked anywhere): open #usage in the address bar. Shows how the decryption service is
   // answering and, when a personal worker is set, how often it has stepped in. Reads state only; no controls.
@@ -30964,11 +30926,10 @@
     return `${sideBack(S.state)}
       <section class="title-card st3-head"><h1>Help</h1>
         <p>Find the message or the problem you see. When a step fails, Show details lists what happened.</p>
-        <div class="row"><button type="button" class="btn small" data-act="find-open">${ic('search')}Find a feature</button><button type="button" class="btn small quiet" data-act="go" data-view="discord">${ic('discord')}Join Discord</button></div></section>
+        <div class="row"><button type="button" class="btn small" data-act="find-open">${ic('search')}Find a feature</button></div></section>
       <div class="help">
         <nav class="help-toc" aria-label="Help"><ol>${toc}</ol></nav>
         <div class="help-groups">${groups}
-          <p class="note help-more">More answers are on the Save Garage website: <a href="https://savegarage.dev/guide#troubleshooting" target="_blank" rel="noopener noreferrer" data-no-i18n>savegarage.dev</a></p>
           <div class="row"><button class="btn primary" data-act="go" data-view="back">Continue${ic('arrow-right', 1)}</button></div>
         </div>
       </div>`;
@@ -31006,7 +30967,7 @@
     'ce-120064': '/faq#ce-120064-3', garlicsaves: '/guides/send-back#garlicsaves', 'item-limit': '/guides/money#limits',
     'not-jsav': '/guide#troubleshooting', xbox: '/guide#xbox', 'xbox-changed': '/faq#xbox-cloud-changed',
     backups: '/safety#backups', troubleshooting: '/guide#troubleshooting'};
-  const guideUrl = topic => GUIDE[topic] ? GUIDE_SITE + GUIDE[topic] : '';
+  const guideUrl = () => '';
   // the "More help" an error card links out to, by its code (families and aliases keyed by their raw code)
   const GUIDE_ERR = {
     pair_failed: 'ce-112025', console_not_found: 'ce-112025', console_timeout: 'troubleshooting',
@@ -31074,13 +31035,9 @@
     ['Put the originals back', ['Send back'], 'undo restore original revert backup', {view: 'send'}],
     ['Help', [], 'faq troubleshooting problems questions', {view: 'help'}],
     ['Where my saves and data folder are', ['Help'], 'where are my saves data files folder file location downloads backups kept on this computer open the folder path appdata find my save files save location where does save garage keep', {help: ['send', 'where']}],
-    ['Does VIP or paying make transfers faster?', ['Help'], 'vip priority faster speed up queue skip pay paid donate buy worth it supporter role discord garlicsaves transfer slow waiting line 5 dollars', {help: ['signin', 'vip-priority']}],
     ['No game sound after sending the save back', ['Help'], 'no sound audio missing sounds silent party chat headset headphones all audio after transfer console settings', {help: ['send', 'no-sound']}],
     ['3D quality', ['Help'], '3d quality simple normal high detail slow memory phone graphics model viewer reload crash', {help: ['edit', '3d-quality']}],
     ['Credits', [], 'contributors thanks image credits', {view: 'credits'}],
-    // 1.62.0 (discordtab-162): the Discord page, by what people come to it for (its words are translated, DC_WORDS)
-    ['Join Discord', [], DC_WORDS, {view: 'discord'}],
-    ['Ask for help on Discord', [], DC_WORDS, {view: 'discord'}],
     ['Language', [], 'language translate deutsch français español português italiano polski русский العربية 日本語 한국어 中文', {lang: true}],
     ['Check for updates', [], 'update version new release automatically', {foot: '[data-act="update-check"], #update'}],
     // Edit: the sections, then what is inside them
@@ -31429,7 +31386,7 @@
   // and the Help answer open the Support dialog; the Done screen after a send-back shows a quiet card; and after a
   // send-back this page saw succeed, the dialog asks, not while a job runs. It keeps a little in this browser's
   // localStorage, as the language is kept (save-garage-support: {"since": first seen, "asked": the version last seen}).
-  const SUPPORT_URL = 'https://savegarage.dev/support';
+  const SUPPORT_URL = '';
   const TIPS = [1, 3, 5, 10, 20];                  // the website’s ?a= amounts, in pounds: "£5" in every language
   const TIP_MIN = 1, TIP_MAX = 1000;               // the typed custom amount’s bounds, in pounds
   const SUPPORT_KEY = 'save-garage-support';
@@ -31454,7 +31411,7 @@
   // ... and a Save Garage that has just installed an update ran here before
   const firstRun = () => FIRST_RUN && !S.state?.update?.installed;
   // the dialog may ask whenever this browser keeps its settings (it only comes up after a send-back this page saw succeed)
-  const supportMay = () => !!prefs();
+  const supportMay = () => false;
   // the player has seen it in this version (opened Support, or followed a tip link), so the dialog won't ask in it
   const supportSeen = () => { const v = S.state?.version, p = prefs(); if (v && p && p.asked !== v) savePrefs({...p, asked: v}); };
 
@@ -31478,89 +31435,30 @@
   // VIP (1.60.0): the VIP role on the Save Garage Discord, sold on savegarage.dev/vip, under the tips as another way to
   // support. A link like the tips (it opens in the player's browser, and counts as following one); it unlocks nothing
   // here and speeds nothing up, and the block says so. The wording is the site's VIP page's.
-  const VIP_URL = 'https://savegarage.dev/vip';
-  const vipChoice = id => `<div class="vip-pick" role="group" aria-labelledby="${id}"><p class="tip-label" id="${id}">Or get VIP</p>
-      <p class="vip-text">VIP on the Save Garage Discord: the VIP role with its own icon, GIFs in chat and an exclusive VIP chat. £15, paid once.</p>
-      <p class="vip-text">It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.</p>
-      <div class="row"><a class="btn small vip-get" href="${VIP_URL}" ${LINK_OUT} data-act="vip">${ic('gem')}Get VIP</a></div></div>`;
+  const VIP_URL = '';
+  const vipChoice = () => '';
   // Custom Roles (1.64.0): a custom role on the Save Garage Discord, sold on savegarage.dev/custom-roles, a third way to
   // support alongside the tips and VIP. A link like the tips and VIP (it opens in the player's browser, and counts as
   // following one); it is cosmetic only, unlocks nothing here and speeds nothing up, and the block says so.
-  const ROLES_URL = 'https://savegarage.dev/custom-roles';
-  const rolesChoice = id => `<div class="roles-pick" role="group" aria-labelledby="${id}"><p class="tip-label" id="${id}">Or get a custom role</p>
-      <p class="vip-text">A custom role on the Save Garage Discord: your own name and colour, cosmetic only with no extra permissions. £10, paid once.</p>
-      <p class="vip-text">It’s a way to support Save Garage: it doesn’t speed up decryption or change any queue.</p>
-      <div class="row"><a class="btn small vip-get" href="${ROLES_URL}" ${LINK_OUT} data-act="roles">${ic('palette')}Get a custom role</a></div></div>`;
+  const ROLES_URL = '';
+  const rolesChoice = () => '';
   const SUPPORT_LEAD = 'Save Garage is made and run by HGM, with the contributors who open pull requests. It is a lot of work for a very small team, and donations are what keep it going and free.';
-  // the Done screen's card, under the success message: quiet (no primary button, nothing lit), and it blocks nothing
-  const supportCard = () => `<section class="panel support-card" aria-labelledby="support-card-h">
-      <div class="support-head">${heartMark}<div class="support-text"><h2 class="h3" id="support-card-h">Support Save Garage</h2>
-        <p class="detail">Save Garage is made and run by HGM, with the contributors who open pull requests. If it helped you, a tip keeps it going.</p></div></div>
-      ${tipChoices('tip-label-card')}${vipChoice('vip-label-card')}${rolesChoice('roles-label-card')}</section>`;
-  // an occasional, dismissible line on the Edit home: shown to a returning player at most once per version, never on a
-  // first run, never while a job runs, and not in a version whose send-back question has already come up. Opening
-  // Support, or Dismiss, settles it for this version. It blocks nothing and interrupts no edit or transfer.
-  const supportNudgeShow = () => { const v = S.state?.version, p = prefs(); return !!(v && p && !firstRun() && !running() && p.nudged !== v && p.asked !== v); };
-  const supportNudge = () => supportNudgeShow() ? `<div class="support-nudge" role="note">${heartMark}
-      <p class="support-nudge-text"><strong>Support Save Garage</strong> <span>Save Garage is made and run by HGM, with the contributors who open pull requests. If it helped you, a tip keeps it going.</span></p>
-      <button class="btn small quiet" type="button" data-act="support" aria-haspopup="dialog">${ic('heart')}Support</button>
-      <button class="btn small quiet support-nudge-x" type="button" data-act="support-nudge-dismiss" aria-label="Dismiss">${ic('x')}</button></div>` : '';
-  // a VIP bar under the support bar on the Edit home: shown together with it (same gate, same Dismiss), a second quiet
-  // way to support. It opens savegarage.dev/vip in the player's browser and speeds nothing up.
-  const vipNudge = () => supportNudgeShow() ? `<div class="support-nudge vip-nudge" role="note"><span class="porthole heart vip-ph" aria-hidden="true">${ic('gem')}</span>
-      <p class="support-nudge-text"><strong>Get VIP</strong> <span>VIP on the Save Garage Discord: your own role and icon, GIFs in chat and an exclusive VIP chat, £15 paid once. A way to support Save Garage; it doesn’t speed up decryption or change any queue.</span></p>
-      <a class="btn small quiet vip-get" href="${VIP_URL}" ${LINK_OUT} data-act="vip">${ic('gem')}Get VIP</a>
-      <button class="btn small quiet support-nudge-x" type="button" data-act="support-nudge-dismiss" aria-label="Dismiss">${ic('x')}</button></div>` : '';
+  // Upstream Support/VIP/Custom Roles prompts removed in JB-PS5 fork (fork donations remain separate).
+  const supportCard = () => '';
+  const supportNudgeShow = () => false;
+  const supportNudge = () => '';
+  const vipNudge = () => '';
   // the dialog's content: 'panel', the tip choices (from the pill, the footer and Help), or 'ask', the once-per-version
   // question after a send-back, whose Support Save Garage turns it into the panel and whose Get VIP opens
   // savegarage.dev/vip in the browser (and closes it, as a tip link does). data-first: where the keyboard starts
   // ("Not now" when it asks, so a stray Enter only closes it)
-  function supportBody(mode) {
-    const head = `<div class="support-head">${heartMark}<h2 id="support-title" tabindex="-1"${mode === 'panel' ? ' data-first' : ''}>Support Save Garage</h2></div>
-        <p class="support-lead" id="support-lead">${SUPPORT_LEAD}</p>`;
-    if (mode === 'ask') return `<div class="dialog-box">
-        <p class="support-done">${ic('check-circle')}<span>Your save is back on the PS5</span></p>${head}
-        <div class="dialog-actions"><button class="btn primary" type="button" data-act="support-open">${ic('heart')}Support Save Garage</button>
-          <a class="btn" href="${VIP_URL}" ${LINK_OUT} data-act="vip">${ic('gem')}Get VIP</a>
-          <button class="btn" type="button" data-act="support-later" data-first>Not now</button></div></div>`;
-    return `<div class="dialog-box">${head}${tipChoices('tip-label-dialog')}${vipChoice('vip-label-dialog')}${rolesChoice('roles-label-dialog')}
-        <div class="dialog-actions"><button class="btn" type="button" data-act="support-close">Close</button></div></div>`;
-  }
+  function supportBody() { return ''; }
   // the dialog is in the page only while it is open (a <dialog> at the end of <body>), so nothing of it is left closed
   let supportDlg = null;
   let supportFrom = null;                          // what opened it: the keyboard goes back there when it closes
   const supportFocus = () => supportDlg?.querySelector('[data-first]')?.focus();
   const supportClose = () => supportDlg?.close();
-  function openSupport(mode, from) {
-    if (supportDlg) { if (mode === 'panel') supportPanel(); return; }
-    supportFrom = from || (document.activeElement !== document.body ? document.activeElement : null);
-    const d = supportDlg = document.createElement('dialog');
-    d.className = 'dialog'; d.id = 'support'; d.dataset.mode = mode;
-    d.setAttribute('aria-labelledby', 'support-title');
-    d.setAttribute('aria-describedby', 'support-lead');
-    d.innerHTML = supportBody(mode);
-    // however it closes (Close, Not now, Escape, a click outside it, a tip link): gone, and the keyboard back where it was
-    d.addEventListener('close', () => {
-      const back = supportFrom;
-      supportFrom = null; supportDlg = null;
-      d.remove();
-      if (back?.isConnected) back.focus({preventScroll: true});
-    });
-    d.addEventListener('click', e => { if (e.target === d && mode !== 'ask') d.close(); });   // the backdrop closes it, except the send-back ask, so a tap outside doesn't miss it
-    // Tab and Shift+Tab go round the dialog's controls, never out of it
-    d.addEventListener('keydown', e => {
-      if (e.key !== 'Tab') return;
-      const stops = $$('a[href], button:not(:disabled)', d);
-      if (!stops.length) return;
-      const i = stops.indexOf(document.activeElement);
-      if (e.shiftKey && i <= 0) { e.preventDefault(); stops[stops.length - 1].focus(); }
-      else if (!e.shiftKey && i === stops.length - 1) { e.preventDefault(); stops[0].focus(); }
-    });
-    document.body.append(d);
-    d.showModal();                                 // modal: the page under it is inert
-    supportFocus();
-    if (mode === 'panel') supportSeen();
-  }
+  function openSupport() { return; }
   function supportPanel() {
     const d = supportDlg;
     if (!d) return;
@@ -33298,14 +33196,9 @@
         .catch(e => problemToast(e, {title: PB_SETTING})).finally(() => { S.updAuto = null; renderUpdate(); updRender(); });
       return;
     }
-    if (a === 'tip' || a === 'vip' || a === 'roles') {   // a link to savegarage.dev (a tip, VIP, or a custom role): it opens in the browser as it is
-      supportSeen();
-      if (b.closest('dialog')) setTimeout(supportClose);
-      return;
-    }
+    if (a === 'tip' || a === 'vip' || a === 'roles' || a === 'support') { e.preventDefault(); return; }
     if (b.tagName === 'A') return;
     e.preventDefault();
-    if (a === 'support') { openSupport('panel', b); return; }   // the masthead pill, the footer link, Help's button
     if (a === 'fork-donate') { openForkDonate(); return; }
     if (a === 'fork-donate-close') { if (forkDonateDlg?.open) forkDonateDlg.close(); return; }
     if (a === 'fork-copy-addr') {
@@ -33323,7 +33216,7 @@
       return;
     }
     if (a === 'jb-pc-export') { jbPcExport(b.dataset.target, b.dataset.mode); return; }
-    if (a === 'support-open') { supportPanel(); return; }       // the question's Support Save Garage: the tip choices
+    if (a === 'support-open') { return; }
     if (a === 'support-later' || a === 'support-close') { supportClose(); return; }
     if (a === 'support-nudge-dismiss') { const v = S.state?.version; if (v) savePrefs({...prefs(), nudged: v}); b.closest('.support-nudge')?.remove(); return; }
     if (a === 'tip-custom') { supportTip(b); return; }

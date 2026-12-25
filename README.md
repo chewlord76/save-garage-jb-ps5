@@ -215,4 +215,4 @@ Found this useful? **[Grab the latest release](https://github.com/chewlord76/sav
 
 Licensed under **GNU GPL v3.0** — see [LICENSE](LICENSE), [NOTICE](NOTICE), and [CREDITS.md](CREDITS.md). Game artwork and data are `(c) Rockstar Games / Take-Two Interactive` (fan-made tool, not endorsed).
 
-Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage) · [savegarage.dev/support](https://savegarage.dev/support). This is an unofficial modified version built for direct-LAN jailbroken PS5 consoles and is not made, checked, or supported by NotHGM.
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). This is an unofficial modified version built for direct-LAN jailbroken PS5 consoles and is not made, checked, or supported by NotHGM.
