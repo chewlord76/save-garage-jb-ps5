@@ -33,7 +33,7 @@ import xboxsave
 DEFAULT_PORT = 9024
 DEFAULT_ELFLDR_PORT = 9021
 DEFAULT_PLDMGR_PORT = 8084
-PAYLOAD_VERSION = '1.68.5'
+PAYLOAD_VERSION = '1.68.6'
 CONNECT_TIMEOUT = 5
 PULL_TIMEOUT = 120
 PUSH_TIMEOUT = 240
@@ -240,20 +240,83 @@ def send_elfldr(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, jb_port=DEFAULT
     return _wait_for_health(host, jb_port, unreachable_msg='Payload sent to :%d, but port %d did not respond yet' % (port, jb_port))
 
 
+def _pldmgr_slug(filename):
+    """Mirror itsPLK/ps5-payload-manager src/slot.c slot_local_key() slugging."""
+    base = filename.rsplit('/', 1)[-1]
+    clean = re.sub(r'\.(?:elf|bin)$', '', base, flags=re.I)
+    clean = re.sub(r'[_\-. ]v?\d.*$', '', clean, flags=re.I)
+    clean = re.sub(r'[-_. ]ps[45]$', '', clean, flags=re.I)
+    if not clean:
+        clean = re.sub(r'\.[^.]+$', '', base)
+    return re.sub(r'[^A-Za-z0-9._-]+', '_', clean).strip('._-') or 'payload'
+
+
 def _find_pldmgr_slot(list_doc, filename):
     want = filename.lower()
-    items = list_doc if isinstance(list_doc, list) else (list_doc.get('payloads') if isinstance(list_doc, dict) else None)
+    want_slug = _pldmgr_slug(filename).lower()
+    items = (
+        list_doc
+        if isinstance(list_doc, list)
+        else (
+            list_doc.get('items')
+            if isinstance(list_doc, dict) and isinstance(list_doc.get('items'), list)
+            else (list_doc.get('payloads') if isinstance(list_doc, dict) else None)
+        )
+    )
     if isinstance(items, list):
         for item in items:
             if not isinstance(item, dict):
                 continue
             fname = str(item.get('filename') or item.get('name') or '').lower()
-            slot = item.get('slot_key') or item.get('slot') or item.get('path') or ''
+            slot = item.get('slot') or item.get('slot_key') or item.get('path') or ''
             if fname == want and isinstance(slot, str) and slot:
                 return slot
-            if isinstance(slot, str) and slot.lower().endswith('/' + want[:-4]):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            slot = item.get('slot') or item.get('slot_key') or ''
+            if isinstance(slot, str) and (
+                slot.lower() == 'local/' + want_slug
+                or slot.lower().startswith('local/' + want_slug + '-')
+                or slot.lower().endswith('/' + want[:-4])
+            ):
                 return slot
-    return 'local/' + filename.rsplit('.', 1)[0]
+    return 'local/' + _pldmgr_slug(filename)
+
+
+def _stop_old_pldmgr_process(base, filename):
+    """Stop any already-running SaveGarage payload process via Payload Manager before launching the replacement."""
+    stem = _pldmgr_slug(filename).lower()
+    full_stem = re.sub(r'\.(?:elf|bin)$', '', filename, flags=re.I).lower()
+    names = {filename.lower(), full_stem, stem, stem + '.elf'}
+    try:
+        _, raw_procs = _request('GET', base + '/processes_list', timeout=4)
+        doc = json.loads(raw_procs.decode('utf-8', 'replace'))
+    except (JbPs5Error, ValueError):
+        return
+    procs = doc.get('processes') if isinstance(doc, dict) else None
+    if not isinstance(procs, list):
+        return
+    killed = False
+    for proc in procs:
+        if not isinstance(proc, dict):
+            continue
+        pid = proc.get('pid')
+        pname = str(proc.get('name') or '').strip().rsplit('/', 1)[-1].lower()
+        if isinstance(pid, int) and pid > 0 and pname in names:
+            try:
+                _request(
+                    'POST',
+                    base + '/process_kill?' + urllib.parse.urlencode({'pid': str(pid)}),
+                    body=b'',
+                    headers={'X-PLDMGR-Request': '1', 'Content-Length': '0'},
+                    timeout=5,
+                )
+                killed = True
+            except JbPs5Error:
+                pass
+    if killed:
+        time.sleep(0.6)
 
 
 def send_pldmgr(host, elf_path, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT_PORT):
@@ -297,15 +360,28 @@ def send_pldmgr(host, elf_path, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT
         list_doc = json.loads(raw_after.decode('utf-8', 'replace'))
     except (JbPs5Error, ValueError):
         pass
+    _stop_old_pldmgr_process(base, fname)
     slot = _find_pldmgr_slot(list_doc, fname)
-    launch_url = base + '/loadpayload:' + urllib.parse.quote(slot, safe='')
-    _request(
-        'POST',
-        launch_url,
-        body=b'',
-        headers={'X-PLDMGR-Request': '1', 'Content-Length': '0'},
-        timeout=15,
-    )
+    candidates = [slot]
+    if fname not in candidates:
+        candidates.append(fname)
+    last_err = None
+    for cand in candidates:
+        launch_url = base + '/loadpayload:' + urllib.parse.quote(cand, safe='/')
+        try:
+            _request(
+                'POST',
+                launch_url,
+                body=b'',
+                headers={'X-PLDMGR-Request': '1', 'Content-Length': '0'},
+                timeout=15,
+            )
+            last_err = None
+            break
+        except JbPs5Error as e:
+            last_err = e
+    if last_err is not None:
+        raise last_err
     return _wait_for_health(host, jb_port, unreachable_msg='Launched via Payload Manager (:%d), but port %d did not respond yet' % (port, jb_port))
 
 

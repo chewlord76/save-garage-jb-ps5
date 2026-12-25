@@ -458,7 +458,29 @@ class JbPs5Tests(unittest.TestCase):
 
             def do_GET(self):
                 if self.path == '/list_payloads':
-                    body = json.dumps([{'filename': 'savegarage-jb-ps5.elf', 'slot_key': 'local/savegarage-jb-ps5'}]).encode()
+                    # Mirror real itsPLK/ps5-payload-manager JSON schema (items[], slot stripped of trailing -ps5).
+                    body = json.dumps({
+                        'self': {'id': 'pldmgr', 'running_version': '1.0', 'pending_version': ''},
+                        'items': [{
+                            'slot': 'local/savegarage-jb',
+                            'path': '/data/pldmgr/payloads/local/savegarage-jb/savegarage-jb-ps5.elf',
+                            'kind': 'local',
+                            'filename': 'savegarage-jb-ps5.elf',
+                        }],
+                    }).encode()
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if self.path == '/processes_list':
+                    body = json.dumps({
+                        'processes': [
+                            {'pid': 42, 'name': 'savegarage-jb-ps5.elf', 'memory': 1.2, 'is_daemon': False},
+                            {'pid': 99, 'name': 'kstuff.elf', 'memory': 5.0, 'is_daemon': True},
+                        ]
+                    }).encode()
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
                     self.send_header('Content-Length', str(len(body)))
@@ -478,7 +500,25 @@ class JbPs5Tests(unittest.TestCase):
                     self.end_headers()
                     self.wfile.write(b'OK')
                     return
+                if self.path.startswith('/process_kill?'):
+                    uploaded.setdefault('killed', []).append(self.path)
+                    body = b'{"ok":true,"message":"Killed"}'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 if self.path.startswith('/loadpayload:'):
+                    arg = urllib.parse.unquote(self.path[len('/loadpayload:'):])
+                    if arg != 'local/savegarage-jb' and arg != 'savegarage-jb-ps5.elf':
+                        err = b'Invalid payload name\n'
+                        self.send_response(400)
+                        self.send_header('Content-Type', 'text/plain')
+                        self.send_header('Content-Length', str(len(err)))
+                        self.end_headers()
+                        self.wfile.write(err)
+                        return
                     uploaded['launch'] = self.path
                     uploaded['launch_marker'] = self.headers.get('X-PLDMGR-Request')
                     self.send_response(200)
@@ -506,8 +546,11 @@ class JbPs5Tests(unittest.TestCase):
         self.assertIn('filename=savegarage-jb-ps5.elf', uploaded['query'])
         self.assertIn('mode=replace', uploaded['query'])
         self.assertEqual(uploaded['data'], elf_path.read_bytes())
-        self.assertEqual(uploaded['launch'], '/loadpayload:local%2Fsavegarage-jb-ps5')
+        self.assertEqual(uploaded.get('killed'), ['/process_kill?pid=42'])
+        self.assertEqual(uploaded['launch'], '/loadpayload:local/savegarage-jb')
         self.assertEqual(uploaded['launch_marker'], '1')
+        self.assertEqual(jbps5._pldmgr_slug('savegarage-jb-ps5.elf'), 'savegarage-jb')
+        self.assertEqual(jbps5._find_pldmgr_slot({}, 'savegarage-jb-ps5.elf'), 'local/savegarage-jb')
 
     def test_release_versions_stay_in_sync_and_detect_outdated_elf(self):
         import re

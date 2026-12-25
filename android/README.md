@@ -4,7 +4,7 @@ Adapted from **[Billyym1/savegarage-apk.](https://github.com/Billyym1/savegarage
 
 ## Additions in this fork
 - Bundles the latest **`savegarage-jb-ps5.elf`** (`≤ 13.60` + `14.00–14.42`) inside `sg.zip`.
-- **Auto-starts the ELF after Payload Manager (`:8084`) or `elfldr` (`:9021`) starts** when clicking **Connect & Scan Saves**.
+- **Auto-starts and upgrades the ELF via Payload Manager (`:8084`) or `elfldr` (`:9021`)** when clicking **Connect & Scan Saves** or **Send Updated Payload** (reads `items[].slot` + `slot_slug()` rules and stops any older `savegarage-jb` process via `/processes_list` + `/process_kill`).
 - Sets `SAVEGARAGE_HTTP=python` in `boot.py` so `engine/curlshim.py` handles `keys.json` downloads and read-only startup update checks on Android without `curl`.
 - Adds a WebView `DownloadListener` so PC-port ZIP exports, raw `JSAV`, and ELF downloads also save to `Downloads/SaveGarage/`.
 - Hides the PC-only Step 1 **Local saves & backups / Retail / FTP / VODKA** collapsible section on Android (`window.SG`), while keeping it intact on Windows `SaveGarage.exe`.
