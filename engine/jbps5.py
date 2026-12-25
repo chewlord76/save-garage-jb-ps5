@@ -32,6 +32,7 @@ import xboxsave
 
 DEFAULT_PORT = 9024
 DEFAULT_ELFLDR_PORT = 9021
+PAYLOAD_VERSION = '1.68.1'
 CONNECT_TIMEOUT = 5
 PULL_TIMEOUT = 120
 PUSH_TIMEOUT = 240
@@ -41,6 +42,27 @@ HOST_LABEL = r'[A-Za-z0-9_](?:[A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?'
 HOST_RE = re.compile(r'(?=.{1,253}$)%s(?:\.%s)*' % (HOST_LABEL, HOST_LABEL))
 PS5_PATH_RE = re.compile(r'^/user/home/[0-9a-fA-F]{1,16}/savedata_prospero/[A-Za-z0-9_-]{1,32}/sdimg_[A-Za-z0-9_.-]+$')
 ACCOUNT_RE = re.compile(r'^[0-9a-fA-F]{16}$')
+PAYLOAD_VER_RE = re.compile(r'^([0-9]+)\.([0-9]+)\.([0-9]+)(?:-jb-ps5\.([0-9]+))?$')
+
+
+def parse_payload_version(version):
+    if not isinstance(version, str):
+        return None
+    m = PAYLOAD_VER_RE.fullmatch(version.strip())
+    if not m:
+        return None
+    return tuple(int(m.group(i) or 0) for i in (1, 2, 3, 4))
+
+
+def payload_outdated(health_doc, expected=PAYLOAD_VERSION):
+    """True when the connected PS5 payload reports a version older than expected."""
+    if not isinstance(health_doc, dict):
+        return False
+    have = parse_payload_version(health_doc.get('version'))
+    want = parse_payload_version(expected)
+    if want is None:
+        return False
+    return have is None or have < want
 
 
 class JbPs5Error(Exception):

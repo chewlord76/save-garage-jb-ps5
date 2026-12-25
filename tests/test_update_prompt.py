@@ -411,5 +411,44 @@ class Endpoints(unittest.TestCase):
         self.assertEqual(self.config(), {'skipVersion': NEXT, 'autoUpdate': True})
 
 
+class ForkUpdatePrompt(unittest.TestCase):
+    def test_parses_legacy_jb_ps5_tags_and_plain_semver(self):
+        self.assertTrue(updater.newer('1.68.1', '1.68.0-jb-ps5.2'))
+        self.assertTrue(updater.newer('1.68.0-jb-ps5.3', '1.68.0-jb-ps5.2'))
+        self.assertTrue(updater.newer('1.68.0-jb-ps5.2', '1.68.0'))
+        self.assertFalse(updater.newer('1.68.0-jb-ps5.2', '1.68.1'))
+        self.assertEqual(updater.parse_version('1.68.1'), (1, 68, 1, 0))
+        self.assertEqual(updater.parse_version('1.68.0-jb-ps5.2'), (1, 68, 0, 2))
+
+    def test_startup_check_runs_read_only_even_when_auto_is_off(self):
+        with tempfile.TemporaryDirectory() as td:
+            u = updater.Updater('1.68.0', TmpLayout(td, mode='notify', why='unknown'), auto=False,
+                                fetch=Fetch(release(version='1.68.1')))
+            called = []
+            orig_wait = u.wake.wait
+
+            def stop_after_first(timeout=None):
+                if len(called) >= 1:
+                    raise SystemExit
+                return False
+
+            def fake_stage(*a, **kw):
+                raise AssertionError('stage() must never run when auto=False')
+
+            def record_check(manual=False):
+                called.append(manual)
+                return updater.Updater.check(u, manual)
+
+            with mock.patch.object(u.wake, 'wait', stop_after_first), \
+                    mock.patch.object(u, 'check', record_check), \
+                    mock.patch.object(updater, 'stage', fake_stage):
+                with self.assertRaises(SystemExit):
+                    u._loop()
+            self.assertEqual(called, [False])
+            self.assertEqual((u.public()['status'], u.public()['latest'], u.public()['action']),
+                             ('available', '1.68.1', 'download'))
+            self.assertIsNotNone(orig_wait)
+
+
 if __name__ == '__main__':
     unittest.main()

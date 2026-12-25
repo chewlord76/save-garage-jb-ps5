@@ -443,6 +443,40 @@ class JbPs5Tests(unittest.TestCase):
         self.assertTrue(health['ok'])
         self.assertEqual(received[0], elf_path.read_bytes())
 
+    def test_release_versions_stay_in_sync_and_detect_outdated_elf(self):
+        import re
+        main_c = (ROOT / 'ps5-payload' / 'src' / 'main.c').read_text('utf-8')
+        m = re.search(r'#define\s+JB_PAYLOAD_VERSION\s+"([^"]+)"', main_c)
+        self.assertIsNotNone(m)
+        self.assertEqual(app.FORK_VERSION, jbps5.PAYLOAD_VERSION)
+        self.assertEqual(m.group(1), jbps5.PAYLOAD_VERSION)
+        self.assertTrue(jbps5.payload_outdated({'version': '1.0.0'}))
+        self.assertTrue(jbps5.payload_outdated({'version': '1.68.0-jb-ps5.2'}))
+        self.assertTrue(jbps5.payload_outdated({'version': 'unknown'}))
+        self.assertFalse(jbps5.payload_outdated({'version': jbps5.PAYLOAD_VERSION}))
+
+    def test_list_saves_flags_outdated_ps5_payload(self):
+        raw_img, bundle = make_ps5_bundle()
+        mock_ps5 = MockPs5Payload(raw_img, bundle)
+        mock_ps5.start()
+        self.addCleanup(mock_ps5.stop)
+        orig_cfg = dict(app.CFG)
+        orig_health = dict(app.JB_LAST_HEALTH)
+        try:
+            app.CFG['jbPs5'] = {'host': '127.0.0.1', 'port': mock_ps5.port, 'elfldrPort': 9021}
+            res = app.jb_list_saves('127.0.0.1', mock_ps5.port)
+            self.assertEqual(res['ps5PayloadVersion'], '1.0.0')
+            self.assertTrue(res['ps5PayloadOutdated'])
+            st = app.jb_status_public()
+            self.assertEqual(st['payloadVersion'], jbps5.PAYLOAD_VERSION)
+            self.assertEqual(st['ps5PayloadVersion'], '1.0.0')
+            self.assertTrue(st['ps5PayloadOutdated'])
+        finally:
+            app.CFG.clear()
+            app.CFG.update(orig_cfg)
+            app.JB_LAST_HEALTH.clear()
+            app.JB_LAST_HEALTH.update(orig_health)
+
 
 if __name__ == '__main__':
     unittest.main()

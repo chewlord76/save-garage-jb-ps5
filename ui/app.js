@@ -4013,6 +4013,13 @@
         ${keysOk ? '' : `<div class="callout signin-first"><span>GTA VI save keys (<span class="fn" data-no-i18n>keys.json</span>) are needed once to decode ASAV save data locally.</span>
           <div class="row"><button class="btn small primary" type="button" data-act="jb-keys-dl" ${off}>${ic('download')}Download key file</button>
           <label class="btn small file-btn">${ic('upload')}<span>Load key file</span><input type="file" data-jb-keys ${off}></label></div></div>`}
+        ${cfg.ps5PayloadOutdated ? `<div class="callout warn" role="alert">
+          <div><strong>PS5 payload update available:</strong> Your PS5 is running <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> <strong>v${esc(cfg.ps5PayloadVersion || '1.0.0')}</strong>, and this app includes <strong>v${esc(cfg.payloadVersion || '')}</strong>. Update the ELF on your PS5 for the latest firmware support and fixes.</div>
+          <div class="row" style="margin-top:var(--sg-space-2)">
+            <a class="btn small primary" href="${esc(RELEASES + '/latest/download/savegarage-jb-ps5.elf')}" target="_blank" rel="noopener noreferrer">${ic('download')}Download Latest ELF</a>
+            ${cfg.elfReady ? `<button class="btn small" type="button" data-act="jb-deploy" ${off}>${ic('send')}Send Updated Payload (:${esc(String(v.elfldrPort))})</button>` : ''}
+          </div>
+        </div>` : ''}
         ${J.err ? `<div class="callout danger" role="alert"><div>${esc(J.err)}</div>${errHint}</div>` : ''}
         ${J.msg ? `<div class="callout info" role="status">${esc(J.msg)}</div>` : ''}
         <div data-jb-box>${listHtml}</div>
@@ -4039,9 +4046,11 @@
         await api('/api/jb-ps5/settings', v);
         if (kind === 'deploy') {
           const res = await api('/api/jb-ps5/deploy', v);
-          J.msg = `Payload active on ${res.host}:${res.port} (pprCreate: ${res.health?.pprCreate ? 'yes' : 'no'}). Click Connect & Scan Saves.`;
+          onState(await api('/api/state'));
+          J.msg = `Payload v${res.health?.version || '?'} active on ${res.host}:${res.port} (pprCreate: ${res.health?.pprCreate ? 'yes' : 'no'}). Click Connect & Scan Saves.`;
         } else if (kind === 'scan' || kind === 'refresh-slots') {
           const res = await api('/api/jb-ps5/saves?' + new URLSearchParams({host: v.host, port: String(v.port)}));
+          onState(await api('/api/state'));
           J.saves = res.saves || [];
           const missingSub = J.saves.some(x => x.isGta && x.isStory && !x.subtitle);
           if (kind === 'refresh-slots' && missingSub) {

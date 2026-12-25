@@ -86,7 +86,7 @@ EXECUTABLE = sys.executable
 FROZEN = bool(getattr(sys, 'frozen', False))
 
 _V = r'(?:0|[1-9][0-9]{0,5})'
-VERSION_RE = re.compile(r'(%s)\.(%s)\.(%s)' % (_V, _V, _V))
+VERSION_RE = re.compile(r'(%s)\.(%s)\.(%s)(?:-jb-ps5\.(%s))?' % (_V, _V, _V, _V))
 SUMS_LINE = re.compile(r'([0-9a-f]{64}) [ *](SaveGarage-(%s\.%s\.%s)-[A-Za-z0-9][A-Za-z0-9._-]{0,80})' % (_V, _V, _V))
 NAME_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._ -]{0,63}')          # an item of build.json's "files" and "top"
 BUNDLE_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._ -]{0,63}')        # a top-level name of the Linux folder
@@ -109,11 +109,13 @@ class UpdateError(Exception):
 # ---------------------------------------------------------------- versions
 def parse_version(s):
     m = VERSION_RE.fullmatch(s) if isinstance(s, str) else None
-    return tuple(int(x) for x in m.groups()) if m else None
+    if not m:
+        return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0))
 
 
 def newer(a, b):
-    """Whether version a is newer than version b. False when either isn't a plain x.y.z version."""
+    """Whether version a is newer than version b. Supports x.y.z and x.y.z-jb-ps5.n."""
     pa, pb = parse_version(a), parse_version(b)
     return pa is not None and pb is not None and pa > pb
 
@@ -1073,10 +1075,15 @@ class Updater:
     def _loop(self):
         self.wake.wait(FIRST_CHECK)
         due = time.monotonic()
+        startup_check_done = False
         while True:
             with self.lock:
                 manual, self.manual = self.manual, False
-            if manual or (self.auto and time.monotonic() >= due):
+            # Always run one read-only release check on startup so users are prompted when a
+            # newer version exists; with auto=False, check() never downloads or installs anything.
+            run_startup = not startup_check_done
+            startup_check_done = True
+            if manual or run_startup or (self.auto and time.monotonic() >= due):
                 try:
                     self.check(manual)
                 except Exception as e:          # never let the thread die

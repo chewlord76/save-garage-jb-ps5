@@ -43,4 +43,4 @@ if (-not $Apply) {
 $branch = "sync/$Tag"
 git checkout -b $branch
 git merge --no-ff --no-commit $Tag
-Write-Host "`nMerge started on branch '$branch'. Resolve any conflicts (usually only README.md, ui/index.html, build scripts), run tests, rebuild SaveGarage.exe, and commit." -ForegroundColor Cyan
+Write-Host "`nMerge started on branch '$branch'. Resolve any conflicts (usually only README.md, ui/index.html, build scripts), bump FORK_VERSION (engine/app.py), PAYLOAD_VERSION (engine/jbps5.py), and JB_PAYLOAD_VERSION (ps5-payload/src/main.c) together, tag releases as plain vX.Y.Z so old EXEs detect updates, run tests, rebuild ELF + SaveGarage.exe, and commit." -ForegroundColor Cyan

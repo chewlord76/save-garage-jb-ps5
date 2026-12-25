@@ -57,6 +57,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 VERSION = '1.68.0'
+FORK_VERSION = '1.68.1'
 # the 3D models' grant (engine/assetgrant.py, 1.57.0): asked of savegarage.dev's relay when the page first wants them
 ASSET_GRANTS = assetgrant.Grants(version=VERSION)
 # The ports the PS5's Data Transfer is offered when it pairs and when a save is sent back: TCP 1004 (control), TCP 1005
@@ -1162,7 +1163,7 @@ def load_signin():
 
 # Updates (engine/updater.py): separated from upstream NotHGM releases (checks chewlord76/save-garage-jb-ps5 only,
 # and off by default unless autoUpdate is explicitly enabled or the user clicks Check for updates).
-UPDATER = updater.Updater(VERSION, updater.detect(ROOT, VERSION, DESKTOP), proxy=G.proxy,
+UPDATER = updater.Updater(FORK_VERSION, updater.detect(ROOT, FORK_VERSION, DESKTOP), proxy=G.proxy,
                           busy=lambda: JOB['status'] == 'running', auto=CFG.get('autoUpdate', False) is True,
                           skip=CFG.get('skipVersion'))
 RESTART = threading.Event()                                 # set by /api/update/restart: main() starts Save Garage again
@@ -10436,6 +10437,14 @@ import jbps5
 JB_SETTING = 'jbPs5'
 JB_DIR = 'jbps5'
 JB_TRANSIENT = ('work', 'export')
+JB_LAST_HEALTH = {'host': None, 'port': None, 'version': None, 'outdated': False}
+
+
+def _jb_record_health(host, port, info):
+    ver = str(info.get('version') or '') if isinstance(info, dict) else ''
+    outdated = jbps5.payload_outdated(info)
+    JB_LAST_HEALTH.update(host=host, port=port, version=ver or None, outdated=outdated)
+    return {'version': ver or None, 'outdated': outdated}
 
 
 def jb_elf_path():
@@ -10488,6 +10497,7 @@ def jb_cfg():
 
 def jb_status_public():
     c = jb_cfg()
+    same = JB_LAST_HEALTH.get('host') == c['host'] and JB_LAST_HEALTH.get('port') == c['port']
     return {
         'host': c['host'],
         'port': c['port'],
@@ -10495,6 +10505,9 @@ def jb_status_public():
         'keysReady': xbox_keys() is not None,
         'elfReady': jb_elf_path().is_file(),
         'backupsDir': str(jb_backups_root()),
+        'payloadVersion': jbps5.PAYLOAD_VERSION,
+        'ps5PayloadVersion': JB_LAST_HEALTH.get('version') if same else None,
+        'ps5PayloadOutdated': bool(JB_LAST_HEALTH.get('outdated')) if same else False,
     }
 
 
@@ -10572,7 +10585,9 @@ def jb_test(body):
     if not cfg['host']:
         raise Fail('jb_bad_host', 'Enter your jailbroken PS5 IP address')
     info = jbps5.health(cfg['host'], cfg['port'])
-    return {'ok': True, 'health': info, 'host': cfg['host'], 'port': cfg['port']}
+    hp = _jb_record_health(cfg['host'], cfg['port'], info)
+    return {'ok': True, 'health': info, 'host': cfg['host'], 'port': cfg['port'],
+            'ps5PayloadVersion': hp['version'], 'ps5PayloadOutdated': hp['outdated']}
 
 
 def jb_deploy(body):
@@ -10580,9 +10595,11 @@ def jb_deploy(body):
     if not cfg['host']:
         raise Fail('jb_bad_host', 'Enter your jailbroken PS5 IP address')
     info = jbps5.send_elfldr(cfg['host'], jb_elf_path(), elfldr_port=cfg['elfldrPort'], jb_port=cfg['port'])
+    hp = _jb_record_health(cfg['host'], cfg['port'], info)
     with LOCK:
         save_config(**{JB_SETTING: cfg})
-    return {'ok': True, 'health': info, 'host': cfg['host'], 'port': cfg['port']}
+    return {'ok': True, 'health': info, 'host': cfg['host'], 'port': cfg['port'],
+            'ps5PayloadVersion': hp['version'], 'ps5PayloadOutdated': hp['outdated']}
 
 
 def jb_list_saves(host=None, port=None):
@@ -10592,6 +10609,11 @@ def jb_list_saves(host=None, port=None):
     if not h:
         raise Fail('jb_bad_host', 'Enter your jailbroken PS5 IP address')
     raw_saves = jbps5.list_saves(h, p)
+    hp = {'version': None, 'outdated': False}
+    try:
+        hp = _jb_record_health(h, p, jbps5.health(h, p))
+    except jbps5.JbPs5Error:
+        pass
     gta_set = set(GTA_TITLES)
     saves = []
     for s in raw_saves:
@@ -10613,7 +10635,10 @@ def jb_list_saves(host=None, port=None):
         })
     _jb_enrich_saves(saves, _jb_meta_load())
     saves.sort(key=lambda x: (not x['isGta'], not x['isStory'], x['uid'], x['titleId'], x['isAutosave'], -(x['mtime'] or 0), x['saveName']))
-    return {'ok': True, 'host': h, 'port': p, 'saves': saves}
+    return {'ok': True, 'host': h, 'port': p, 'saves': saves,
+            'payloadVersion': jbps5.PAYLOAD_VERSION,
+            'ps5PayloadVersion': hp['version'],
+            'ps5PayloadOutdated': hp['outdated']}
 
 
 def jb_peek_saves(body):

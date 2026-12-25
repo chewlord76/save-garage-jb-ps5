@@ -14,7 +14,7 @@
   <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest/download/SaveGarage-JB-PS5-windows-x64.zip"><img alt="Windows ZIP" src="https://img.shields.io/badge/Windows_10%2F11-x64_ZIP-35c26d?style=flat-square&labelColor=302b50"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-7d2569?style=flat-square&labelColor=302b50"></a>
   <img alt="100% Local LAN" src="https://img.shields.io/badge/Network-100%25_Local_LAN-35c26d?style=flat-square&labelColor=302b50">
-  <img alt="PS5 Firmware" src="https://img.shields.io/badge/PS5_FW-%E2%89%A413.60_%2B_14.00%E2%80%9314.23-ff943c?style=flat-square&labelColor=302b50">
+  <img alt="PS5 Firmware" src="https://img.shields.io/badge/PS5_FW-%E2%89%A413.60_%2B_14.00%E2%80%9314.42-ff943c?style=flat-square&labelColor=302b50">
   <a href="#donations"><img alt="Support chewlord76" src="https://img.shields.io/badge/Support_JB--PS5_Maintainer-Crypto_Donations-f7931a?style=flat-square&labelColor=302b50"></a>
 </p>
 
@@ -40,7 +40,7 @@
 
 ### 1. Run `savegarage-jb-ps5.elf` on Your PS5
 - Launch **`savegarage-jb-ps5.elf`** on your jailbroken PS5 with **Payload Manager** *(keep PS5 and PC on the same Wi-Fi / LAN — no `elfldr` needed)*.
-- **One universal ELF** supports **FW `≤ 13.60` and `14.00–14.23`** *(`14.23` community-reported; `13.60` & earlier paths unchanged)*.
+- **One universal ELF** supports **FW `≤ 13.60` and `14.00–14.42`** *(built with official `ps5-payload-dev/sdk` `dfcd88c5` + `clang-18`; `13.60` & earlier paths unchanged; `14.23–14.42` not yet console-tested by the maintainer — works with [ElNino](https://github.com/BreadJS/elnino) on `14.00–14.42` with no `kstuff` or ShadowMount needed)*.
 - *(Optional)* Prefer pushing the ELF from your PC? Start **`elfldr`** in Payload Manager and use the optional `:9021` toggle inside the app.
 
 ### 2. Connect & Open a Save
@@ -150,7 +150,7 @@ Step 3 includes **"DO YOU WANT TO DOWNLOAD THIS SAVE ON YOUR PC?"**, letting you
 - **Read-only scanning & pulling:** Listing slots, peeking mission names, and opening saves **never touch** `/user/home/.../savedata_prospero/`. Mounting uses temporary copies under `/data/savegarage/tmp` only.
 - **Automatic PC backups:** Every opened save writes an immutable timestamped ZIP (raw `sdimg_*` + decrypted bundle + SHA-256) on your PC first.
 - **Guarded writes & PS5 backup:** Pushing requires explicit confirmation (`confirm_overwrite=1`), backs up the target slot to `/data/savegarage/backups/` on the PS5, rebuilds the PFS container, **remount-verifies** it, and swaps atomically via `rename()`.
-- **Offline updates:** Auto-update defaults **off** and points only at `chewlord76/save-garage-jb-ps5`.
+- **Offline-safe update prompts:** Auto-download stays **off** by default. On startup the app performs a single read-only release check against `chewlord76/save-garage-jb-ps5` (plain `vX.Y.Z` tags so older EXEs detect updates too), and Step 1 flags outdated `savegarage-jb-ps5.elf` payloads running on the PS5.
 
 <details>
 <summary><b>Architecture & PS5 Payload HTTP API (port 9024)</b></summary>
@@ -190,8 +190,11 @@ python engine/main.py --open
 scripts\build_windows.bat          # Windows → build_out/dist/SaveGarage/SaveGarage.exe
 ./scripts/build_linux.sh           # Linux
 
-# Build PS5 payload (requires PS5 Payload SDK)
-cd ps5-payload && make && python3 patch_fw_1423.py savegarage-jb-ps5.elf && cp savegarage-jb-ps5.elf ../assets/ps5/
+# Build PS5 payload (build ps5-payload-dev/sdk >= dfcd88c5 with clang-18 / lld-18)
+git clone https://github.com/ps5-payload-dev/sdk.git /tmp/ps5-sdk-src
+git -C /tmp/ps5-sdk-src checkout --detach dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+make -C /tmp/ps5-sdk-src LLVM_CONFIG=llvm-config-18 DESTDIR=/tmp/ps5-payload-sdk install
+cd ps5-payload && make PS5_PAYLOAD_SDK=/tmp/ps5-payload-sdk && python3 patch_fw_1423.py savegarage-jb-ps5.elf && cp savegarage-jb-ps5.elf ../assets/ps5/
 
 # Quick tests & static check
 python -m unittest tests.test_jb_ps5 -v
