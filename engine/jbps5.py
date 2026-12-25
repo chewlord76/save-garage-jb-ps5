@@ -32,7 +32,8 @@ import xboxsave
 
 DEFAULT_PORT = 9024
 DEFAULT_ELFLDR_PORT = 9021
-PAYLOAD_VERSION = '1.68.1'
+DEFAULT_PLDMGR_PORT = 8084
+PAYLOAD_VERSION = '1.68.2'
 CONNECT_TIMEOUT = 5
 PULL_TIMEOUT = 120
 PUSH_TIMEOUT = 240
@@ -94,7 +95,7 @@ def check_port(port, default=DEFAULT_PORT):
 
 def normalize_cfg(cfg):
     if not isinstance(cfg, dict):
-        return {'host': '', 'port': DEFAULT_PORT, 'elfldrPort': DEFAULT_ELFLDR_PORT}
+        return {'host': '', 'port': DEFAULT_PORT, 'elfldrPort': DEFAULT_ELFLDR_PORT, 'pldmgrPort': DEFAULT_PLDMGR_PORT}
     host = str(cfg.get('host') or '').strip()
     if host and not valid_host(host):
         raise ValueError('invalid PS5 IP address or hostname')
@@ -102,6 +103,7 @@ def normalize_cfg(cfg):
         'host': host,
         'port': check_port(cfg.get('port'), DEFAULT_PORT),
         'elfldrPort': check_port(cfg.get('elfldrPort'), DEFAULT_ELFLDR_PORT),
+        'pldmgrPort': check_port(cfg.get('pldmgrPort'), DEFAULT_PLDMGR_PORT),
     }
 
 
@@ -206,6 +208,18 @@ def push_bundle(host, port, target_path, zip_bytes, account_hex=None, confirm_ov
     return doc
 
 
+def _wait_for_health(host, jb_port, timeout_s=8.0, unreachable_msg=None):
+    deadline = time.monotonic() + timeout_s
+    last_err = None
+    while time.monotonic() < deadline:
+        time.sleep(0.6)
+        try:
+            return health(host.strip(), jb_port)
+        except JbPs5Error as e:
+            last_err = e
+    raise last_err or JbPs5Error('jb_unreachable', unreachable_msg or ('Port %d did not respond yet' % jb_port))
+
+
 def send_elfldr(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, jb_port=DEFAULT_PORT):
     """Send savegarage-jb-ps5.elf directly to elfldr on TCP port 9021 and wait for health."""
     if not valid_host(host):
@@ -218,21 +232,101 @@ def send_elfldr(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, jb_port=DEFAULT
         raise JbPs5Error('jb_elf_invalid', 'Payload is not a valid ELF binary')
     port = check_port(elfldr_port, DEFAULT_ELFLDR_PORT)
     try:
-        with socket.create_connection((host.strip(), port), timeout=10) as sock:
+        with socket.create_connection((host.strip(), port), timeout=5) as sock:
             sock.settimeout(30)
             sock.sendall(data)
     except OSError as e:
         raise JbPs5Error('jb_elfldr_unreachable', 'Cannot connect to elfldr on %s:%d (%s)' % (host.strip(), port, e)) from None
+    return _wait_for_health(host, jb_port, unreachable_msg='Payload sent to :%d, but port %d did not respond yet' % (port, jb_port))
 
-    deadline = time.monotonic() + 8.0
-    last_err = None
-    while time.monotonic() < deadline:
-        time.sleep(0.6)
-        try:
-            return health(host.strip(), jb_port)
-        except JbPs5Error as e:
-            last_err = e
-    raise last_err or JbPs5Error('jb_unreachable', 'Payload sent to :%d, but port %d did not respond yet' % (port, jb_port))
+
+def _find_pldmgr_slot(list_doc, filename):
+    want = filename.lower()
+    items = list_doc if isinstance(list_doc, list) else (list_doc.get('payloads') if isinstance(list_doc, dict) else None)
+    if isinstance(items, list):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            fname = str(item.get('filename') or item.get('name') or '').lower()
+            slot = item.get('slot_key') or item.get('slot') or item.get('path') or ''
+            if fname == want and isinstance(slot, str) and slot:
+                return slot
+            if isinstance(slot, str) and slot.lower().endswith('/' + want[:-4]):
+                return slot
+    return 'local/' + filename.rsplit('.', 1)[0]
+
+
+def send_pldmgr(host, elf_path, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT_PORT):
+    """Upload and launch savegarage-jb-ps5.elf via itsPLK PS5 Payload Manager HTTP API (:8084)."""
+    if not valid_host(host):
+        raise JbPs5Error('jb_bad_host', 'Enter a valid PS5 IP address or hostname')
+    p = Path(elf_path)
+    if not p.is_file():
+        raise JbPs5Error('jb_elf_missing', 'PS5 payload ELF not found: %s' % p)
+    data = p.read_bytes()
+    if len(data) < 64 or data[:4] != b'\x7fELF':
+        raise JbPs5Error('jb_elf_invalid', 'Payload is not a valid ELF binary')
+    port = check_port(pldmgr_port, DEFAULT_PLDMGR_PORT)
+    base = _base_url(host, port)
+    try:
+        _, raw_list = _request('GET', base + '/list_payloads', timeout=4)
+    except JbPs5Error as e:
+        raise JbPs5Error('jb_pldmgr_unreachable', 'Cannot reach Payload Manager on %s:%d (%s)' % (host.strip(), port, e.detail or e.code)) from None
+    try:
+        list_doc = json.loads(raw_list.decode('utf-8', 'replace'))
+    except ValueError:
+        raise JbPs5Error('jb_pldmgr_unreachable', 'Port %d did not answer as Payload Manager' % port) from None
+    if not isinstance(list_doc, (list, dict)):
+        raise JbPs5Error('jb_pldmgr_unreachable', 'Port %d did not answer as Payload Manager' % port)
+
+    fname = p.name if p.name.endswith('.elf') else 'savegarage-jb-ps5.elf'
+    up_url = base + '/manage:upload?' + urllib.parse.urlencode({'filename': fname, 'mode': 'replace'})
+    _request(
+        'POST',
+        up_url,
+        body=data,
+        headers={
+            'X-PLDMGR-Request': '1',
+            'Content-Type': 'application/octet-stream',
+            'Content-Length': str(len(data)),
+        },
+        timeout=30,
+    )
+    try:
+        _, raw_after = _request('GET', base + '/list_payloads', timeout=5)
+        list_doc = json.loads(raw_after.decode('utf-8', 'replace'))
+    except (JbPs5Error, ValueError):
+        pass
+    slot = _find_pldmgr_slot(list_doc, fname)
+    launch_url = base + '/loadpayload:' + urllib.parse.quote(slot, safe='')
+    _request(
+        'POST',
+        launch_url,
+        body=b'',
+        headers={'X-PLDMGR-Request': '1', 'Content-Length': '0'},
+        timeout=15,
+    )
+    return _wait_for_health(host, jb_port, unreachable_msg='Launched via Payload Manager (:%d), but port %d did not respond yet' % (port, jb_port))
+
+
+def auto_deploy(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT_PORT):
+    """Automatically push and start savegarage-jb-ps5.elf via elfldr (:9021) or Payload Manager (:8084)."""
+    errors = []
+    try:
+        doc = send_elfldr(host, elf_path, elfldr_port=elfldr_port, jb_port=jb_port)
+        return {'health': doc, 'method': 'elfldr', 'port': check_port(elfldr_port, DEFAULT_ELFLDR_PORT)}
+    except JbPs5Error as e:
+        if e.code in ('jb_bad_host', 'jb_elf_missing', 'jb_elf_invalid'):
+            raise
+        errors.append('elfldr :%d (%s)' % (check_port(elfldr_port, DEFAULT_ELFLDR_PORT), e.detail or e.code))
+    try:
+        doc = send_pldmgr(host, elf_path, pldmgr_port=pldmgr_port, jb_port=jb_port)
+        return {'health': doc, 'method': 'pldmgr', 'port': check_port(pldmgr_port, DEFAULT_PLDMGR_PORT)}
+    except JbPs5Error as e:
+        if e.code in ('jb_bad_host', 'jb_elf_missing', 'jb_elf_invalid'):
+            raise
+        errors.append('Payload Manager :%d (%s)' % (check_port(pldmgr_port, DEFAULT_PLDMGR_PORT), e.detail or e.code))
+    raise JbPs5Error('jb_auto_deploy_unavailable', 'Could not auto-start payload via ' + '; '.join(errors))
 
 
 def save_immutable_backup(backup_root, host, uid, title_id, save_name, raw_image_bytes, bundle_bytes):

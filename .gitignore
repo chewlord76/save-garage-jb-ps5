@@ -23,3 +23,9 @@ mm-hq*.zip
 # compiled C objects & duplicate payload binary (prebuilt ELF lives at assets/ps5/savegarage-jb-ps5.elf)
 *.o
 ps5-payload/*.elf
+# Android Gradle build outputs & generated asset bundle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/sg.zip

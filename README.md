@@ -5,8 +5,9 @@
 <p><strong>No PS5 Data Transfer · No Cloud Queues · No Manual FTP · No <code>elfldr</code> Required</strong></p>
 
 <p>
-  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><img alt="Download Latest Release" src="https://img.shields.io/badge/⬇_DOWNLOAD_LATEST_RELEASE-Windows_%2B_PS5_ELF-fa2889?style=for-the-badge&labelColor=302b50"></a>
+  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><img alt="Download Latest Release" src="https://img.shields.io/badge/⬇_DOWNLOAD_LATEST_RELEASE-Windows_%2B_Android_%2B_ELF-fa2889?style=for-the-badge&labelColor=302b50"></a>
   <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest/download/savegarage-jb-ps5.elf"><img alt="Download PS5 ELF" src="https://img.shields.io/badge/⬇_PS5_PAYLOAD-savegarage--jb--ps5.elf-ff943c?style=for-the-badge&labelColor=302b50"></a>
+  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest/download/SaveGarage-JB-PS5-android-arm64.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/⬇_ANDROID_APK-arm64--v8a-35c26d?style=for-the-badge&labelColor=302b50"></a>
   <a href="#donations"><img alt="Donate to JB-PS5 Fork" src="https://img.shields.io/badge/♥_DONATE_TO_JB--PS5_FORK-BTC_%2F_SOL-f7931a?style=for-the-badge&labelColor=302b50"></a>
 </p>
 
@@ -38,15 +39,14 @@
 
 ## 3-Step Setup
 
-### 1. Run `savegarage-jb-ps5.elf` on Your PS5
-- Launch **`savegarage-jb-ps5.elf`** on your jailbroken PS5 with **Payload Manager** *(keep PS5 and PC on the same Wi-Fi / LAN — no `elfldr` needed)*.
+### 1. Start Payload Manager (or `elfldr`) on Your PS5
+- **Auto-starts the ELF for you:** Just start **Payload Manager** (`:8084`) or **`elfldr`** (`:9021`) on your jailbroken PS5 — when you click **`Connect & Scan Saves`** in **Windows (`SaveGarage.exe`)** or **Android (`SaveGarage-JB-PS5-android-arm64.apk`)**, the app **automatically uploads and starts `savegarage-jb-ps5.elf`** if port `:9024` isn't running yet. *(You can still launch `savegarage-jb-ps5.elf` manually if you prefer.)*
 - **One universal ELF** supports **FW `≤ 13.60` and `14.00–14.42`** *(built with official `ps5-payload-dev/sdk` `dfcd88c5` + `clang-18`; `13.60` & earlier paths unchanged; `14.23–14.42` not yet console-tested by the maintainer — works with [ElNino](https://github.com/BreadJS/elnino) on `14.00–14.42` with no `kstuff` or ShadowMount needed)*.
-- *(Optional)* Prefer pushing the ELF from your PC? Start **`elfldr`** in Payload Manager and use the optional `:9021` toggle inside the app.
 
 ### 2. Connect & Open a Save
-- Unzip **`SaveGarage-JB-PS5-windows-x64.zip`** and open **`SaveGarage.exe`**. It launches straight into **`1. Get save from PS5`**.
+- **Windows:** Unzip **`SaveGarage-JB-PS5-windows-x64.zip`** and open **`SaveGarage.exe`**. **Android:** Install **`SaveGarage-JB-PS5-android-arm64.apk`** *(ported from [Billyym1/savegarage-apk.](https://github.com/Billyym1/savegarage-apk.) — full credit to Billyym1! Android build has not yet been tested on a physical phone by the maintainer)*.
 - Enter your **PS5 IP** *(PS5 → Settings → Network → Connection Status)* and click **`Connect & Scan Saves`**.
-- Click **`Load mission names`** *(load your GTA VI `keys.json` once if prompted)*, then click any slot. Your original save is **backed up to your PC automatically** before opening.
+- Click **`Load mission names`** *(load your GTA VI `keys.json` once if prompted)*, then click any slot. Your original save is **backed up automatically** before opening.
 
 ### 3. Edit & Send Back (or Export for PC)
 - Edit money, cars, outfits, weapons, stats, cheats, missions, or teleport location.
@@ -195,6 +195,9 @@ git clone https://github.com/ps5-payload-dev/sdk.git /tmp/ps5-sdk-src
 git -C /tmp/ps5-sdk-src checkout --detach dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
 make -C /tmp/ps5-sdk-src LLVM_CONFIG=llvm-config-18 DESTDIR=/tmp/ps5-payload-sdk install
 cd ps5-payload && make PS5_PAYLOAD_SDK=/tmp/ps5-payload-sdk && python3 patch_fw_1423.py savegarage-jb-ps5.elf && cp savegarage-jb-ps5.elf ../assets/ps5/
+
+# Build Android APK (credit: Billyym1/savegarage-apk.; requires JDK 17, Android SDK 34, Gradle 8.7)
+python android/prepare_assets.py && cd android && gradle --no-daemon assembleDebug
 
 # Quick tests & static check
 python -m unittest tests.test_jb_ps5 -v

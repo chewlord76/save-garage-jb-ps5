@@ -57,7 +57,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 VERSION = '1.68.0'
-FORK_VERSION = '1.68.1'
+FORK_VERSION = '1.68.2'
 # the 3D models' grant (engine/assetgrant.py, 1.57.0): asked of savegarage.dev's relay when the page first wants them
 ASSET_GRANTS = assetgrant.Grants(version=VERSION)
 # The ports the PS5's Data Transfer is offered when it pairs and when a save is sent back: TCP 1004 (control), TCP 1005
@@ -10492,7 +10492,8 @@ def jb_cfg():
     try:
         return jbps5.normalize_cfg(CFG.get(JB_SETTING))
     except ValueError:
-        return {'host': '', 'port': jbps5.DEFAULT_PORT, 'elfldrPort': jbps5.DEFAULT_ELFLDR_PORT}
+        return {'host': '', 'port': jbps5.DEFAULT_PORT, 'elfldrPort': jbps5.DEFAULT_ELFLDR_PORT,
+                'pldmgrPort': jbps5.DEFAULT_PLDMGR_PORT}
 
 
 def jb_status_public():
@@ -10502,6 +10503,7 @@ def jb_status_public():
         'host': c['host'],
         'port': c['port'],
         'elfldrPort': c['elfldrPort'],
+        'pldmgrPort': c['pldmgrPort'],
         'keysReady': xbox_keys() is not None,
         'elfReady': jb_elf_path().is_file(),
         'backupsDir': str(jb_backups_root()),
@@ -10594,11 +10596,19 @@ def jb_deploy(body):
     cfg = jbps5.normalize_cfg(body if isinstance(body, dict) and body.get('host') else jb_cfg())
     if not cfg['host']:
         raise Fail('jb_bad_host', 'Enter your jailbroken PS5 IP address')
-    info = jbps5.send_elfldr(cfg['host'], jb_elf_path(), elfldr_port=cfg['elfldrPort'], jb_port=cfg['port'])
+    res = jbps5.auto_deploy(
+        cfg['host'],
+        jb_elf_path(),
+        elfldr_port=cfg['elfldrPort'],
+        pldmgr_port=cfg['pldmgrPort'],
+        jb_port=cfg['port'],
+    )
+    info = res['health']
     hp = _jb_record_health(cfg['host'], cfg['port'], info)
     with LOCK:
         save_config(**{JB_SETTING: cfg})
-    return {'ok': True, 'health': info, 'host': cfg['host'], 'port': cfg['port'],
+    return {'ok': True, 'health': info, 'method': res['method'], 'deployPort': res['port'],
+            'host': cfg['host'], 'port': cfg['port'],
             'ps5PayloadVersion': hp['version'], 'ps5PayloadOutdated': hp['outdated']}
 
 

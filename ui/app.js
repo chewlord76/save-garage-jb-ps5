@@ -3922,13 +3922,14 @@
   }
 
   // ---- direct jailbroken PS5 bridge (engine/jbps5.py + savegarage-jb-ps5.elf) ----
-  const jbState = () => S.jb || (S.jb = {host: null, port: null, elfldrPort: null, busy: null, msg: null, err: null, saves: null, showAll: false, account: null, sel: null, confirmOverwrite: false, targetPath: null});
+  const jbState = () => S.jb || (S.jb = {host: null, port: null, elfldrPort: null, pldmgrPort: null, busy: null, msg: null, err: null, saves: null, showAll: false, account: null, sel: null, confirmOverwrite: false, targetPath: null});
   const jbVals = st => {
     const cfg = st?.jbPs5Status || {}, jb = st?.jbPs5 || {}, J = jbState();
     return {
       host: (J.host ?? cfg.host ?? jb.host ?? '').trim(),
       port: Number(J.port ?? cfg.port ?? jb.port ?? 9024) || 9024,
       elfldrPort: Number(J.elfldrPort ?? cfg.elfldrPort ?? 9021) || 9021,
+      pldmgrPort: Number(J.pldmgrPort ?? cfg.pldmgrPort ?? 8084) || 8084,
     };
   };
   function jbSlotWhen(sv) {
@@ -3983,30 +3984,31 @@
             ${saved(x._iso, newest, x.savedAt ? 'Saved' : 'File date')}
             <span class="jb-submeta" data-no-i18n>${esc(x.titleId)} · ${(x.size / 1048576).toFixed(1)} MiB · User ${esc(x.uid)}</span>
           </button>`).join('')}</div>`;
-    const errHint = J.errCode === 'jb_elfldr_unreachable'
-      ? `<p class="note"><strong>Why this happens:</strong> Nothing is listening on port ${esc(String(v.elfldrPort))} (<code>elfldr</code>) on your PS5. <strong>WebKit AutoLoader does not start <code>elfldr</code> by default — and you don’t need it!</strong> Either run <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> directly in <strong>Payload Manager</strong> or add it to <strong>WebKit AutoLoader</strong> (<span class="fn" data-no-i18n>autoload.txt</span>) and click <strong>Connect &amp; Scan Saves</strong>, or download and start <code>elfldr</code> inside the <strong>Payload Manager</strong> app if you want 1-click push from this PC.</p>`
+    const errHint = J.errCode === 'jb_auto_deploy_unavailable' || J.errCode === 'jb_elfldr_unreachable' || J.errCode === 'jb_pldmgr_unreachable'
+      ? `<p class="note"><strong>Why this happens:</strong> Save Garage tried starting <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> automatically via <code>elfldr</code> (:${esc(String(v.elfldrPort))}) and <strong>Payload Manager</strong> (:${esc(String(v.pldmgrPort))}), but neither answered on your PS5. Start <strong>Payload Manager</strong> (or <code>elfldr</code>) on your PS5, verify the IP address, and click <strong>Connect &amp; Scan Saves</strong> again — or launch the ELF manually.</p>`
       : J.errCode === 'jb_unreachable'
-        ? `<p class="note"><strong>Why this happens:</strong> <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> isn’t running on port ${esc(String(v.port))} on your PS5 yet. Run <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> via <strong>Payload Manager</strong> or <strong>WebKit AutoLoader</strong> (<span class="fn" data-no-i18n>/data/ps5_autoloader/</span> or USB <span class="fn" data-no-i18n>autoload.txt</span>) and click <strong>Connect &amp; Scan Saves</strong> — no <code>elfldr</code> required. (Or open <em>Optional: Send ELF over LAN</em> below if you downloaded <code>elfldr</code> from Payload Manager.)</p>`
+        ? `<p class="note"><strong>Why this happens:</strong> <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> isn’t answering on port ${esc(String(v.port))} on your PS5 yet. Just start <strong>Payload Manager</strong> (:${esc(String(v.pldmgrPort))}) or <code>elfldr</code> (:${esc(String(v.elfldrPort))}) and click <strong>Connect &amp; Scan Saves</strong> — Save Garage will upload and launch the ELF for you automatically.</p>`
         : '';
-    const elfldrOpen = S.keep.jbElfldr || J.errCode === 'jb_elfldr_unreachable';
+    const elfldrOpen = S.keep.jbElfldr || ['jb_elfldr_unreachable', 'jb_pldmgr_unreachable', 'jb_auto_deploy_unavailable'].includes(J.errCode);
     return `<div class="file-pick enc-pick jb-pick" id="jb-ps5-card"><span class="porthole" aria-hidden="true">${ic('console')}</span>
-      <div class="fp-text"><strong>Jailbroken PS5 (Direct LAN — No Data Transfer)</strong>
-        <p class="note">Connect directly to <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> on your jailbroken PS5 (run it from <strong>Payload Manager</strong> or <strong>WebKit AutoLoader</strong> — no <code>elfldr</code> needed). Opening a save never modifies your console save and always keeps an immutable backup on this PC first.</p></div>
+      <div class="fp-text"><strong>Jailbroken PS5 (Direct LAN — Auto-Starts Payload)</strong>
+        <p class="note">Just start <strong>Payload Manager</strong> (:${esc(String(v.pldmgrPort))}) or <code>elfldr</code> (:${esc(String(v.elfldrPort))}) on your PS5 and click <strong>Connect &amp; Scan Saves</strong> — Save Garage automatically uploads and starts <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> for you. Opening a save never modifies your console save and always keeps an immutable backup first.</p></div>
       <div class="fp-slots">
         <div class="jb-form">
           <label><span>PS5 IP</span><input class="ip" id="jb-host" type="text" placeholder="192.168.1.50" value="${esc(v.host)}" data-jb-host ${off}></label>
           <label class="jb-port-lbl"><span>Port</span><input class="ip" id="jb-port" type="number" min="1" max="65535" value="${esc(String(v.port))}" data-jb-port ${off}></label>
         </div>
         <div class="row jb-acts">
-          <button class="btn small primary" type="button" data-act="jb-scan" ${off}>${ic('search')}${J.busy === 'scan' ? 'Scanning…' : 'Connect &amp; Scan Saves'}</button>
+          <button class="btn small primary" type="button" data-act="jb-scan" ${off}>${ic('search')}${J.busy === 'scan' ? 'Connecting…' : 'Connect &amp; Scan Saves'}</button>
           ${saves.length ? `<label class="jb-toggle"><input type="checkbox" data-jb-all ${J.showAll ? 'checked' : ''}> Show all PS5 titles (${saves.length})</label>` : ''}
         </div>
-        ${cfg.elfReady ? `<details class="other-save" data-keep="jbElfldr" ${elfldrOpen ? 'open' : ''}><summary>${ic('chevron-down')}Optional: Send ELF over LAN with elfldr (not needed for Payload Manager / AutoLoader)</summary>
+        ${cfg.elfReady ? `<details class="other-save" data-keep="jbElfldr" ${elfldrOpen ? 'open' : ''}><summary>${ic('chevron-down')}Optional: Auto-send loader ports (elfldr :${esc(String(v.elfldrPort))} / Payload Manager :${esc(String(v.pldmgrPort))})</summary>
           <div class="stack" style="margin-top:var(--sg-space-2)">
-            <p class="note">Most WebKit AutoLoader setups don’t run <code>elfldr</code> by default. Only use this if you downloaded and started <code>elfldr</code> from the <strong>Payload Manager</strong> app on your PS5.</p>
+            <p class="note">Connect &amp; Scan Saves automatically pushes <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> via <code>elfldr</code> or <strong>Payload Manager</strong> if port ${esc(String(v.port))} isn’t running yet. Change ports here only if you customized them.</p>
             <div class="row jb-acts">
               <label class="jb-port-lbl"><span>elfldr port</span><input class="ip" id="jb-elfldr" type="number" min="1" max="65535" value="${esc(String(v.elfldrPort))}" data-jb-elfldr ${off}></label>
-              <button class="btn small" type="button" data-act="jb-deploy" ${off}>${ic('send')}${J.busy === 'deploy' ? 'Sending ELF…' : `Send Payload (:${esc(String(v.elfldrPort))})`}</button>
+              <label class="jb-port-lbl"><span>Payload Mgr</span><input class="ip" id="jb-pldmgr" type="number" min="1" max="65535" value="${esc(String(v.pldmgrPort))}" data-jb-pldmgr ${off}></label>
+              <button class="btn small" type="button" data-act="jb-deploy" ${off}>${ic('send')}${J.busy === 'deploy' ? 'Sending ELF…' : 'Send Payload (Auto)'}</button>
               <button class="btn small quiet" type="button" data-act="jb-elf-folder" ${off}>${ic('folder')}Open ELF folder</button>
             </div>
           </div></details>` : ''}
@@ -4017,7 +4019,7 @@
           <div><strong>PS5 payload update available:</strong> Your PS5 is running <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> <strong>v${esc(cfg.ps5PayloadVersion || '1.0.0')}</strong>, and this app includes <strong>v${esc(cfg.payloadVersion || '')}</strong>. Update the ELF on your PS5 for the latest firmware support and fixes.</div>
           <div class="row" style="margin-top:var(--sg-space-2)">
             <a class="btn small primary" href="${esc(RELEASES + '/latest/download/savegarage-jb-ps5.elf')}" target="_blank" rel="noopener noreferrer">${ic('download')}Download Latest ELF</a>
-            ${cfg.elfReady ? `<button class="btn small" type="button" data-act="jb-deploy" ${off}>${ic('send')}Send Updated Payload (:${esc(String(v.elfldrPort))})</button>` : ''}
+            ${cfg.elfReady ? `<button class="btn small" type="button" data-act="jb-deploy" ${off}>${ic('send')}Send Updated Payload</button>` : ''}
           </div>
         </div>` : ''}
         ${J.err ? `<div class="callout danger" role="alert"><div>${esc(J.err)}</div>${errHint}</div>` : ''}
@@ -4047,9 +4049,23 @@
         if (kind === 'deploy') {
           const res = await api('/api/jb-ps5/deploy', v);
           onState(await api('/api/state'));
-          J.msg = `Payload v${res.health?.version || '?'} active on ${res.host}:${res.port} (pprCreate: ${res.health?.pprCreate ? 'yes' : 'no'}). Click Connect & Scan Saves.`;
+          const via = res.method === 'pldmgr' ? `Payload Manager (:${res.deployPort})` : `elfldr (:${res.deployPort})`;
+          J.msg = res.ps5PayloadOutdated
+            ? `Sent via ${via}, but an older ELF (v${res.ps5PayloadVersion || '?'}) is still listening on :${res.port}. Stop the old savegarage-jb-ps5 process in Payload Manager (or reboot the PS5) and click Connect & Scan Saves.`
+            : `Payload v${res.health?.version || '?'} started via ${via} on ${res.host}:${res.port} (pprCreate: ${res.health?.pprCreate ? 'yes' : 'no'}). Click Connect & Scan Saves.`;
         } else if (kind === 'scan' || kind === 'refresh-slots') {
-          const res = await api('/api/jb-ps5/saves?' + new URLSearchParams({host: v.host, port: String(v.port)}));
+          let res, autoNote = '';
+          try {
+            res = await api('/api/jb-ps5/saves?' + new URLSearchParams({host: v.host, port: String(v.port)}));
+          } catch (scanErr) {
+            if (scanErr.code !== 'jb_unreachable' || !st?.jbPs5Status?.elfReady) throw scanErr;
+            J.msg = `Payload not running on :${v.port} — auto-sending savegarage-jb-ps5.elf via elfldr (:${v.elfldrPort}) / Payload Manager (:${v.pldmgrPort})…`;
+            jbRedrawCard();
+            const dep = await api('/api/jb-ps5/deploy', v);
+            const via = dep.method === 'pldmgr' ? `Payload Manager (:${dep.deployPort})` : `elfldr (:${dep.deployPort})`;
+            autoNote = ` Auto-started payload v${dep.health?.version || '?'} via ${via}.`;
+            res = await api('/api/jb-ps5/saves?' + new URLSearchParams({host: v.host, port: String(v.port)}));
+          }
           onState(await api('/api/state'));
           J.saves = res.saves || [];
           const missingSub = J.saves.some(x => x.isGta && x.isStory && !x.subtitle);
@@ -4060,9 +4076,9 @@
             } catch { /* keep scanned list even if peek fails */ }
           }
           const withSub = J.saves.filter(x => x.isGta && x.isStory && x.subtitle).length;
-          J.msg = kind === 'refresh-slots'
+          J.msg = (kind === 'refresh-slots'
             ? `Refreshed ${J.saves.length} PS5 save(s).`
-            : `Connected to ${res.host}:${res.port} — found ${J.saves.length} PS5 save(s).` + (withSub ? '' : ' Click Load mission names to read GTA VI mission titles from each slot (read-only).');
+            : `Connected to ${res.host}:${res.port} — found ${J.saves.length} PS5 save(s).` + (withSub ? '' : ' Click Load mission names to read GTA VI mission titles from each slot (read-only).')) + autoNote;
           if (kind === 'refresh-slots') { S.mainKey = ''; renderMain(); }
         } else if (kind === 'peek') {
           const res = await api('/api/jb-ps5/peek', {host: v.host, port: v.port});
@@ -34899,6 +34915,7 @@
     if (el.hasAttribute('data-jb-host')) { jbState().host = el.value; }
     if (el.hasAttribute('data-jb-port')) { jbState().port = el.value; }
     if (el.hasAttribute('data-jb-elfldr')) { jbState().elfldrPort = el.value; }
+    if (el.hasAttribute('data-jb-pldmgr')) { jbState().pldmgrPort = el.value; }
     if (el.hasAttribute('data-jb-account')) {
       jbState().account = el.value;
       const ok = /^[0-9a-fA-F]{16}$/.test(el.value.trim());

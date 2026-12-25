@@ -443,6 +443,72 @@ class JbPs5Tests(unittest.TestCase):
         self.assertTrue(health['ok'])
         self.assertEqual(received[0], elf_path.read_bytes())
 
+    def test_auto_deploy_falls_back_to_payload_manager_api(self):
+        elf_path = ROOT / 'assets' / 'ps5' / 'savegarage-jb-ps5.elf'
+        raw_img, bundle = make_ps5_bundle()
+        mock_ps5 = MockPs5Payload(raw_img, bundle)
+        mock_ps5.start()
+        self.addCleanup(mock_ps5.stop)
+
+        uploaded = {}
+
+        class MockPldMgr(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.path == '/list_payloads':
+                    body = json.dumps([{'filename': 'savegarage-jb-ps5.elf', 'slot_key': 'local/savegarage-jb-ps5'}]).encode()
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+            def do_POST(self):
+                if self.path.startswith('/manage:upload?'):
+                    uploaded['marker'] = self.headers.get('X-PLDMGR-Request')
+                    uploaded['query'] = self.path
+                    n = int(self.headers.get('Content-Length') or 0)
+                    uploaded['data'] = self.rfile.read(n)
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b'OK')
+                    return
+                if self.path.startswith('/loadpayload:'):
+                    uploaded['launch'] = self.path
+                    uploaded['launch_marker'] = self.headers.get('X-PLDMGR-Request')
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b'OK')
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+        pm = ThreadingHTTPServer(('127.0.0.1', 0), MockPldMgr)
+        pm_port = pm.server_address[1]
+        threading.Thread(target=pm.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (pm.shutdown(), pm.server_close()))
+
+        # Pick an unused local port for elfldr so auto_deploy cleanly falls back to Payload Manager.
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.bind(('127.0.0.1', 0))
+        dead_elfldr_port = s.getsockname()[1]
+        s.close()
+
+        res = jbps5.auto_deploy('127.0.0.1', elf_path, elfldr_port=dead_elfldr_port, pldmgr_port=pm_port, jb_port=mock_ps5.port)
+        self.assertEqual(res['method'], 'pldmgr')
+        self.assertEqual(res['port'], pm_port)
+        self.assertEqual(uploaded['marker'], '1')
+        self.assertIn('filename=savegarage-jb-ps5.elf', uploaded['query'])
+        self.assertIn('mode=replace', uploaded['query'])
+        self.assertEqual(uploaded['data'], elf_path.read_bytes())
+        self.assertEqual(uploaded['launch'], '/loadpayload:local%2Fsavegarage-jb-ps5')
+        self.assertEqual(uploaded['launch_marker'], '1')
+
     def test_release_versions_stay_in_sync_and_detect_outdated_elf(self):
         import re
         main_c = (ROOT / 'ps5-payload' / 'src' / 'main.c').read_text('utf-8')

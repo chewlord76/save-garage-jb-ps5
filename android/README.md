@@ -1,0 +1,22 @@
+# SaveGarage JB-PS5 Android APK (`android/`)
+
+Adapted from **[Billyym1/savegarage-apk.](https://github.com/Billyym1/savegarage-apk.)** — full credit to **[Billyym1](https://github.com/Billyym1)** for the original Chaquopy Android port, mobile layout adjustments, `Downloads/SaveGarage/` export bridge, bottom progress bar, back/volume-down handlers, and adaptive launcher icon.
+
+## Additions in this fork
+- Bundles the latest **`savegarage-jb-ps5.elf`** (`≤ 13.60` + `14.00–14.42`) inside `sg.zip`.
+- **Auto-starts the ELF after Payload Manager (`:8084`) or `elfldr` (`:9021`) starts** when clicking **Connect & Scan Saves**.
+- Sets `SAVEGARAGE_HTTP=python` in `boot.py` so `engine/curlshim.py` handles `keys.json` downloads and read-only startup update checks on Android without `curl`.
+- Adds a WebView `DownloadListener` so PC-port ZIP exports, raw `JSAV`, and ELF downloads also save to `Downloads/SaveGarage/`.
+- Uses `android/prepare_assets.py` (clean Python build step instead of shell `sed`).
+
+## Build locally
+Requires **JDK 17**, **Android SDK 34** (`ANDROID_HOME`), and **Gradle 8.7**:
+
+```bash
+python android/prepare_assets.py
+cd android
+gradle --no-daemon assembleDebug
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Note: The maintainer has verified the Gradle build and bundled assets (`sg.zip`, `savegarage-jb-ps5.elf`, manifest), but has not yet tested this APK on a physical Android phone.
