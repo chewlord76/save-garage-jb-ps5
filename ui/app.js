@@ -4371,12 +4371,7 @@
 
   function viewLocalConnect() {
     const st = S.state, busy = running() ? 'disabled' : '';
-    return `
-      <section class="title-card st3-head"><h1>1. Get save from PS5</h1>
-        <p>Pick a save from your jailbroken PS5. A backup is saved automatically before opening.</p></section>
-      <div class="stack st3-body">
-        ${returnFile ? returnNote() : ''}
-        ${jbPick(S.searching || running() ? 'disabled' : '')}
+    const pcOnlyExtras = window.SG ? '' : `
         <details class="other-save" data-keep="localpcFold" ${S.keep.localpcFold ? 'open' : ''}><summary>${ic('chevron-down')}Or open a save file already on this PC / Other options</summary>
           <div class="stack" style="margin-top: var(--sg-space-3)">
             <section class="panel local-picker" aria-labelledby="lp-h">
@@ -4399,7 +4394,14 @@
             ${platGuides()}
             ${vodkaConnect()}
           </div>
-        </details>
+        </details>`;
+    return `
+      <section class="title-card st3-head"><h1>1. Get save from PS5</h1>
+        <p>Pick a save from your jailbroken PS5. A backup is saved automatically before opening.</p></section>
+      <div class="stack st3-body">
+        ${returnFile ? returnNote() : ''}
+        ${jbPick(S.searching || running() ? 'disabled' : '')}
+        ${pcOnlyExtras}
       </div>`;
   }
 

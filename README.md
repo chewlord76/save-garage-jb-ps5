@@ -44,7 +44,7 @@
 - **One universal ELF** supports **FW `≤ 13.60` and `14.00–14.42`** *(built with official `ps5-payload-dev/sdk` `dfcd88c5` + `clang-18`; `13.60` & earlier paths unchanged; `14.23–14.42` not yet console-tested by the maintainer — works with [ElNino](https://github.com/BreadJS/elnino) on `14.00–14.42` with no `kstuff` or ShadowMount needed)*.
 
 ### 2. Connect & Open a Save
-- **Windows:** Unzip **`SaveGarage-JB-PS5-windows-x64.zip`** and open **`SaveGarage.exe`**. **Android:** Install **`SaveGarage-JB-PS5-android-arm64.apk`** *(ported from [Billyym1/savegarage-apk.](https://github.com/Billyym1/savegarage-apk.) — full credit to Billyym1! Android build has not yet been tested on a physical phone by the maintainer)*.
+- **Windows:** Unzip **`SaveGarage-JB-PS5-windows-x64.zip`** and open **`SaveGarage.exe`**. **Android:** Install **`SaveGarage-JB-PS5-android-arm64.apk`** *(ported from [Billyym1/savegarage-apk.](https://github.com/Billyym1/savegarage-apk.) — full credit to Billyym1!)*.
 - Enter your **PS5 IP** *(PS5 → Settings → Network → Connection Status)* and click **`Connect & Scan Saves`**.
 - Click **`Load mission names`** *(load your GTA VI `keys.json` once if prompted)*, then click any slot. Your original save is **backed up automatically** before opening.
 

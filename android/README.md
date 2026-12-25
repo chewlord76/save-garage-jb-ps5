@@ -7,6 +7,7 @@ Adapted from **[Billyym1/savegarage-apk.](https://github.com/Billyym1/savegarage
 - **Auto-starts the ELF after Payload Manager (`:8084`) or `elfldr` (`:9021`) starts** when clicking **Connect & Scan Saves**.
 - Sets `SAVEGARAGE_HTTP=python` in `boot.py` so `engine/curlshim.py` handles `keys.json` downloads and read-only startup update checks on Android without `curl`.
 - Adds a WebView `DownloadListener` so PC-port ZIP exports, raw `JSAV`, and ELF downloads also save to `Downloads/SaveGarage/`.
+- Hides the PC-only Step 1 **Local saves & backups / Retail / FTP / VODKA** collapsible section on Android (`window.SG`), while keeping it intact on Windows `SaveGarage.exe`.
 - Uses `android/prepare_assets.py` (clean Python build step instead of shell `sed`).
 
 ## Build locally
