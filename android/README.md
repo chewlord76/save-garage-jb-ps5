@@ -8,6 +8,8 @@ Adapted from **[Billyym1/savegarage-apk.](https://github.com/Billyym1/savegarage
 - Sets `SAVEGARAGE_HTTP=python` in `boot.py` so `engine/curlshim.py` handles `keys.json` downloads and read-only startup update checks on Android without `curl`.
 - Adds a WebView `DownloadListener` so PC-port ZIP exports, raw `JSAV`, and ELF downloads also save to `Downloads/SaveGarage/`.
 - Hides the PC-only Step 1 **Local saves & backups / Retail / FTP / VODKA** collapsible section on Android (`window.SG`), while keeping it intact on Windows `SaveGarage.exe`.
+- Implements native Android `AlertDialog` handlers for `onJsAlert`, `onJsConfirm`, and `onJsPrompt` (plus `ERROR` console logging) in `MainActivity.java` so Step 3 **Send Save to PS5** and Step 2 confirmations work properly.
+- Repacks `charlookscache.py`, `charlookscachex.py` (12.25 MB of string literals), and `npcwearcache.py` (2.28 MB) as binary `.zlib` sidecars inside `sg.zip`, and stamps `sg/.stamp` in `boot.py` so compiled `.pyc` files persist across launches.
 - Uses `android/prepare_assets.py` (clean Python build step instead of shell `sed`).
 
 ## Build locally

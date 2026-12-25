@@ -1,4 +1,5 @@
 # Adapted from Billyym1/savegarage-apk. (https://github.com/Billyym1/savegarage-apk.)
+import hashlib
 import io
 import os
 import shutil
@@ -15,12 +16,31 @@ shutil._copyxattr = lambda *args, **kwargs: None
 upload = {"sent": 0, "total": 0}
 
 
+def _zip_sha256(zip_path):
+    h = hashlib.sha256()
+    with open(zip_path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def start(zip_path, files_dir):
     try:
         root = os.path.join(files_dir, "sg")
-        shutil.rmtree(root, ignore_errors=True)
-        with zipfile.ZipFile(zip_path) as z:
-            z.extractall(root)
+        stamp_file = os.path.join(root, ".stamp")
+        want_stamp = _zip_sha256(zip_path)
+        have_stamp = ""
+        try:
+            with open(stamp_file, "r", encoding="ascii") as f:
+                have_stamp = f.read().strip()
+        except OSError:
+            pass
+        if have_stamp != want_stamp or not os.path.isfile(os.path.join(root, "engine", "app.py")):
+            shutil.rmtree(root, ignore_errors=True)
+            with zipfile.ZipFile(zip_path) as z:
+                z.extractall(root)
+            with open(stamp_file, "w", encoding="ascii") as f:
+                f.write(want_stamp)
         os.environ["SAVEGARAGE_NETIFS"] = "1"
         os.environ["SAVEGARAGE_INPROC"] = "1"  # no child processes on a phone
         os.environ["SAVEGARAGE_NO_BROWSER"] = "1"

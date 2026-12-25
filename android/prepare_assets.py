@@ -4,6 +4,8 @@ Mobile CSS/JS adaptations credited to Billyym1 (https://github.com/Billyym1/save
 """
 from __future__ import annotations
 
+import ast
+import base64
 import pathlib
 import zipfile
 
@@ -62,6 +64,37 @@ PHONE_JS = """
 """
 
 
+CACHE_STUBS = {
+    'engine/charlookscache.py': ('entries', 'SKIPPED = {}\n', 'charlookscache.zlib'),
+    'engine/charlookscachex.py': ('entries', '', 'charlookscachex.zlib'),
+    'engine/npcwearcache.py': ('cache', 'SKIPPED = {}\n', 'npcwearcache.zlib'),
+}
+
+
+def pack_cache_stub(src: str, fn_name: str, extra: str, blob_name: str) -> tuple[str, bytes]:
+    tree = ast.parse(src)
+    z_text = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == '_Z' for t in node.targets):
+            z_text = ast.literal_eval(node.value)
+            break
+    if not isinstance(z_text, str):
+        raise RuntimeError(f'Could not extract _Z blob for {blob_name}')
+    raw_zlib = base64.b64decode(z_text)
+    stub = (
+        'import json, os, zlib\n'
+        + extra
+        + '_E = None\n\n'
+        + f'def {fn_name}():\n'
+        + '    global _E\n'
+        + '    if _E is None:\n'
+        + f"        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), {blob_name!r}), 'rb') as _f:\n"
+        + '            _E = json.loads(zlib.decompress(_f.read()))\n'
+        + '    return _E\n'
+    )
+    return stub, raw_zlib
+
+
 def patch_app_js(text: str) -> str:
     text = text.replace('AbortSignal.timeout(30000)', 'AbortSignal.timeout(120000)')
     text = text.replace('on this computer', 'on this phone')
@@ -109,6 +142,12 @@ def main() -> int:
                     zf.writestr(rel, patch_app_js(p.read_text('utf-8')).encode('utf-8'))
                 elif rel == 'ui/styles.css':
                     zf.writestr(rel, patch_styles_css(p.read_text('utf-8')).encode('utf-8'))
+                elif rel in CACHE_STUBS:
+                    fn_name, extra, blob_name = CACHE_STUBS[rel]
+                    stub, raw_zlib = pack_cache_stub(p.read_text('utf-8'), fn_name, extra, blob_name)
+                    zf.writestr(rel, stub.encode('utf-8'))
+                    zf.writestr('engine/' + blob_name, raw_zlib)
+                    count += 1
                 else:
                     zf.write(p, rel)
                 count += 1
@@ -117,6 +156,9 @@ def main() -> int:
         assert 'assets/ps5/savegarage-jb-ps5.elf' in zf.namelist(), 'ELF missing from sg.zip'
         assert 'window.SG.exportFile' in zf.read('ui/app.js').decode('utf-8'), 'Android export hook missing'
         assert 'AbortSignal.timeout(120000)' in zf.read('ui/app.js').decode('utf-8'), 'Android timeout patch missing'
+        for stub_path, (_, _, blob_name) in CACHE_STUBS.items():
+            assert zf.getinfo(stub_path).file_size < 1024, f'{stub_path} was not shrunk to a binary-backed stub'
+            assert 'engine/' + blob_name in zf.namelist(), f'{blob_name} missing from sg.zip'
 
     print(f'Wrote {OUT_ZIP} ({count} files, {OUT_ZIP.stat().st_size:,} bytes)')
     return 0

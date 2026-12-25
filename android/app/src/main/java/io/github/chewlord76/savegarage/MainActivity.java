@@ -2,12 +2,17 @@
 package io.github.chewlord76.savegarage;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -116,6 +121,44 @@ public class MainActivity extends Activity {
                 if (picker != null) picker.onReceiveValue(null);
                 picker = cb;
                 startActivityForResult(p.createIntent(), 1);
+                return true;
+            }
+            @Override public boolean onJsAlert(WebView v, String url, String message, JsResult result) {
+                if (isFinishing() || isDestroyed()) { result.cancel(); return true; }
+                new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message == null ? "" : message)
+                    .setPositiveButton("OK", (d, w) -> result.confirm())
+                    .setOnCancelListener(d -> result.cancel())
+                    .show();
+                return true;
+            }
+            @Override public boolean onJsConfirm(WebView v, String url, String message, JsResult result) {
+                if (isFinishing() || isDestroyed()) { result.cancel(); return true; }
+                new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message == null ? "" : message)
+                    .setPositiveButton("OK", (d, w) -> result.confirm())
+                    .setNegativeButton("Cancel", (d, w) -> result.cancel())
+                    .setOnCancelListener(d -> result.cancel())
+                    .show();
+                return true;
+            }
+            @Override public boolean onJsPrompt(WebView v, String url, String message, String def, JsPromptResult result) {
+                if (isFinishing() || isDestroyed()) { result.cancel(); return true; }
+                final android.widget.EditText input = new android.widget.EditText(MainActivity.this);
+                input.setText(def == null ? "" : def);
+                new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message == null ? "" : message)
+                    .setView(input)
+                    .setPositiveButton("OK", (d, w) -> result.confirm(input.getText().toString()))
+                    .setNegativeButton("Cancel", (d, w) -> result.cancel())
+                    .setOnCancelListener(d -> result.cancel())
+                    .show();
+                return true;
+            }
+            @Override public boolean onConsoleMessage(ConsoleMessage m) {
+                if (m != null && m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    Log.e("SaveGarageJS", m.sourceId() + ":" + m.lineNumber() + " " + m.message());
+                }
                 return true;
             }
         });
