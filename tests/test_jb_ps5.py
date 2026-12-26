@@ -586,6 +586,88 @@ class JbPs5Tests(unittest.TestCase):
             app.JB_LAST_HEALTH.clear()
             app.JB_LAST_HEALTH.update(orig_health)
 
+    def test_auto_deploy_upgrades_via_http_shutdown_without_reboot(self):
+        elf_path = ROOT / 'assets' / 'ps5' / 'savegarage-jb-ps5.elf'
+        old_ver = '1.69.0'
+        state = {'version': old_ver, 'pid': 101, 'nonce': 'old1', 'shutdowns': 0}
+
+        class SwitchingPs5Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _json(self, code, obj):
+                b = json.dumps(obj).encode('utf-8')
+                self.send_response(code)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def do_GET(self):
+                if self.path == '/api/jb/health':
+                    if state.get('down'):
+                        self.send_response(503)
+                        self.end_headers()
+                        return
+                    return self._json(200, {
+                        'ok': True,
+                        'service': 'savegarage-jb-ps5',
+                        'version': state['version'],
+                        'pid': state['pid'],
+                        'nonce': state['nonce'],
+                        'pprCreate': True,
+                    })
+                self._json(404, {'ok': False, 'error': 'not_found'})
+
+            def do_POST(self):
+                if self.path == '/api/jb/shutdown':
+                    state['shutdowns'] += 1
+                    state['version'] = None
+                    return self._json(200, {'ok': True, 'pid': state['pid'], 'stopping': True})
+                self._json(404, {'ok': False, 'error': 'not_found'})
+
+        srv = ThreadingHTTPServer(('127.0.0.1', 0), SwitchingPs5Handler)
+        jb_port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
+
+        elfldr_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        elfldr_sock.bind(('127.0.0.1', 0))
+        elfldr_sock.listen(1)
+        elfldr_port = elfldr_sock.getsockname()[1]
+        self.addCleanup(elfldr_sock.close)
+
+        def accept_new_elf():
+            conn, _ = elfldr_sock.accept()
+            while conn.recv(65536):
+                pass
+            conn.close()
+            state['version'] = jbps5.PAYLOAD_VERSION
+            state['pid'] = 202
+            state['nonce'] = 'new2'
+
+        threading.Thread(target=accept_new_elf, daemon=True).start()
+
+        # Override _wait_port_closed briefly after /api/jb/shutdown so mock simulates closed port when version is None.
+        orig_health = jbps5.health
+
+        def sim_health(h, p=jbps5.DEFAULT_PORT):
+            doc = orig_health(h, p)
+            if not doc.get('version'):
+                raise jbps5.JbPs5Error('jb_unreachable', 'stopped')
+            return doc
+
+        with patch.object(jbps5, 'health', side_effect=sim_health):
+            res = jbps5.auto_deploy('127.0.0.1', elf_path, elfldr_port=elfldr_port, pldmgr_port=1, jb_port=jb_port)
+        self.assertEqual(state['shutdowns'], 1)
+        self.assertEqual(res['method'], 'elfldr')
+        self.assertEqual(res['upgradedFrom'], old_ver)
+        self.assertEqual(res['health']['version'], jbps5.PAYLOAD_VERSION)
+        self.assertEqual(res['health']['pid'], 202)
+        main_c = (ROOT / 'ps5-payload' / 'src' / 'main.c').read_text('utf-8')
+        self.assertIn('/api/jb/shutdown', main_c)
+        self.assertIn('SYS_thr_set_name', main_c)
+
 
 if __name__ == '__main__':
     unittest.main()

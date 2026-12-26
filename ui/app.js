@@ -4033,7 +4033,7 @@
           <div class="row"><button class="btn small primary" type="button" data-act="jb-keys-dl" ${off}>${ic('download')}Download key file</button>
           <label class="btn small file-btn">${ic('upload')}<span>Load key file</span><input type="file" data-jb-keys ${off}></label></div></div>`}
         ${cfg.ps5PayloadOutdated ? `<div class="callout warn" role="alert">
-          <div><strong>PS5 payload update available:</strong> Your PS5 is running <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> <strong>v${esc(cfg.ps5PayloadVersion || '1.0.0')}</strong>, and this app includes <strong>v${esc(cfg.payloadVersion || '')}</strong>. Update the ELF on your PS5 for the latest firmware support and fixes.</div>
+          <div><strong>PS5 payload update available:</strong> Your PS5 is running <span class="fn" data-no-i18n>savegarage-jb-ps5.elf</span> <strong>v${esc(cfg.ps5PayloadVersion || '1.0.0')}</strong>, and this app includes <strong>v${esc(cfg.payloadVersion || '')}</strong>. Click <strong>Send Updated Payload</strong> (or <strong>Connect &amp; Scan Saves</strong>) to replace it over LAN without restarting your PS5.</div>
           <div class="row" style="margin-top:var(--sg-space-2)">
             <a class="btn small primary" href="${esc(RELEASES + '/latest/download/savegarage-jb-ps5.elf')}" target="_blank" rel="noopener noreferrer">${ic('download')}Download Latest ELF</a>
             ${cfg.elfReady ? `<button class="btn small" type="button" data-act="jb-deploy" ${off}>${ic('send')}Send Updated Payload</button>` : ''}
@@ -4068,9 +4068,11 @@
           onState(await api('/api/state'));
           const via = res.method === 'pldmgr' ? `Payload Manager (:${res.deployPort})` : `elfldr (:${res.deployPort})`;
           J.msg = res.ps5PayloadOutdated
-            ? `Sent via ${via}, but an older ELF (v${res.ps5PayloadVersion || '?'}) is still listening on :${res.port}. Stop the old savegarage-jb-ps5 process in Payload Manager (or reboot the PS5) and click Connect & Scan Saves.`
-            : `Payload v${res.health?.version || '?'} started via ${via} on ${res.host}:${res.port} (pprCreate: ${res.health?.pprCreate ? 'yes' : 'no'}). Click Connect & Scan Saves.`;
-          if (!res.ps5PayloadOutdated) promptForkDonate({eyebrow: 'PS5 Payload Started!', title: 'Payload Active Over LAN — Support JB-PS5', sub: 'Auto-deployed cleanly without manual ELF setup! Support ongoing PS5 & Android updates below.'});
+            ? `Sent via ${via}, but an older ELF (v${res.ps5PayloadVersion || '?'}) is still listening on :${res.port}. Stop it once in Payload Manager (or reboot once) — v1.69.3+ auto-replaces without rebooting.`
+            : res.upgradedFrom
+              ? `Auto-updated PS5 payload from v${res.upgradedFrom} to v${res.health?.version || '?'} via ${via} without restarting your PS5!`
+              : `Payload v${res.health?.version || '?'} started via ${via} on ${res.host}:${res.port} (pprCreate: ${res.health?.pprCreate ? 'yes' : 'no'}). Click Connect & Scan Saves.`;
+          if (!res.ps5PayloadOutdated) promptForkDonate({eyebrow: res.upgradedFrom ? 'PS5 Payload Auto-Updated!' : 'PS5 Payload Started!', title: 'Payload Active Over LAN — Support JB-PS5', sub: 'Updated cleanly without restarting your PS5! Support ongoing PS5 & Android updates below.'});
         } else if (kind === 'scan' || kind === 'refresh-slots') {
           let res, autoNote = '';
           try {
@@ -4083,6 +4085,24 @@
             const via = dep.method === 'pldmgr' ? `Payload Manager (:${dep.deployPort})` : `elfldr (:${dep.deployPort})`;
             autoNote = ` Auto-started payload v${dep.health?.version || '?'} via ${via}.`;
             res = await api('/api/jb-ps5/saves?' + new URLSearchParams({host: v.host, port: String(v.port)}));
+          }
+          if (res?.ps5PayloadOutdated && st?.jbPs5Status?.elfReady) {
+            const oldVer = res.ps5PayloadVersion || '?';
+            const wantVer = res.payloadVersion || st.jbPs5Status.payloadVersion || '';
+            J.msg = `Outdated PS5 payload v${oldVer} detected — auto-updating to v${wantVer} without restarting your PS5…`;
+            jbRedrawCard();
+            try {
+              const dep = await api('/api/jb-ps5/deploy', v);
+              const via = dep.method === 'pldmgr' ? `Payload Manager (:${dep.deployPort})` : `elfldr (:${dep.deployPort})`;
+              if (!dep.ps5PayloadOutdated) {
+                autoNote = ` Auto-updated payload v${oldVer} -> v${dep.health?.version || wantVer} via ${via} (no console restart needed).`;
+                res = await api('/api/jb-ps5/saves?' + new URLSearchParams({host: v.host, port: String(v.port)}));
+              } else {
+                autoNote = ` (Tried auto-update via ${via}, but older v${dep.ps5PayloadVersion || oldVer} kept port :${v.port} busy.)`;
+              }
+            } catch (upErr) {
+              autoNote = ` (Older ELF v${oldVer} kept running — start elfldr/Payload Manager to auto-update without reboot.)`;
+            }
           }
           onState(await api('/api/state'));
           J.saves = res.saves || [];

@@ -33,7 +33,7 @@ import xboxsave
 DEFAULT_PORT = 9024
 DEFAULT_ELFLDR_PORT = 9021
 DEFAULT_PLDMGR_PORT = 8084
-PAYLOAD_VERSION = '1.69.2'
+PAYLOAD_VERSION = '1.69.3'
 CONNECT_TIMEOUT = 5
 PULL_TIMEOUT = 120
 PUSH_TIMEOUT = 240
@@ -208,19 +208,57 @@ def push_bundle(host, port, target_path, zip_bytes, account_hex=None, confirm_ov
     return doc
 
 
-def _wait_for_health(host, jb_port, timeout_s=8.0, unreachable_msg=None):
+def _wait_port_closed(host, jb_port, timeout_s=3.5):
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        try:
+            health(host.strip(), jb_port)
+        except JbPs5Error:
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def shutdown_payload(host, port=DEFAULT_PORT):
+    """Ask a v1.69.3+ PS5 payload to flush, close :9024, and exit cleanly without rebooting."""
+    try:
+        _, raw = _request('POST', _base_url(host, port) + '/api/jb/shutdown', body=b'', timeout=CONNECT_TIMEOUT)
+        return json.loads(raw.decode('utf-8', 'replace'))
+    except (JbPs5Error, ValueError):
+        return None
+
+
+def _wait_for_health(host, jb_port, timeout_s=8.0, unreachable_msg=None, expected_version=None, prev_nonce=None, prev_pid=None, replace_wait_s=2.5):
     deadline = time.monotonic() + timeout_s
     last_err = None
+    last_doc = None
+    first_old_at = None
     while time.monotonic() < deadline:
-        time.sleep(0.6)
+        time.sleep(0.4)
         try:
-            return health(host.strip(), jb_port)
+            doc = health(host.strip(), jb_port)
         except JbPs5Error as e:
             last_err = e
+            continue
+        if expected_version is None and prev_nonce is None and prev_pid is None:
+            return doc
+        upgraded = expected_version is not None and not payload_outdated(doc, expected_version)
+        new_nonce = bool(prev_nonce and doc.get('nonce') and doc.get('nonce') != prev_nonce)
+        new_pid = bool(prev_pid and doc.get('pid') and doc.get('pid') != prev_pid)
+        if upgraded or new_nonce or new_pid:
+            return doc
+        last_doc = doc
+        now = time.monotonic()
+        if first_old_at is None:
+            first_old_at = now
+        elif now - first_old_at >= replace_wait_s:
+            return last_doc
+    if last_doc is not None:
+        return last_doc
     raise last_err or JbPs5Error('jb_unreachable', unreachable_msg or ('Port %d did not respond yet' % jb_port))
 
 
-def send_elfldr(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, jb_port=DEFAULT_PORT):
+def send_elfldr(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, jb_port=DEFAULT_PORT, expected_version=None, prev_nonce=None, prev_pid=None):
     """Send savegarage-jb-ps5.elf directly to elfldr on TCP port 9021 and wait for health."""
     if not valid_host(host):
         raise JbPs5Error('jb_bad_host', 'Enter a valid PS5 IP address or hostname')
@@ -237,7 +275,13 @@ def send_elfldr(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, jb_port=DEFAULT
             sock.sendall(data)
     except OSError as e:
         raise JbPs5Error('jb_elfldr_unreachable', 'Cannot connect to elfldr on %s:%d (%s)' % (host.strip(), port, e)) from None
-    return _wait_for_health(host, jb_port, unreachable_msg='Payload sent to :%d, but port %d did not respond yet' % (port, jb_port))
+    return _wait_for_health(
+        host, jb_port,
+        unreachable_msg='Payload sent to :%d, but port %d did not respond yet' % (port, jb_port),
+        expected_version=expected_version,
+        prev_nonce=prev_nonce,
+        prev_pid=prev_pid,
+    )
 
 
 def _pldmgr_slug(filename):
@@ -284,26 +328,28 @@ def _find_pldmgr_slot(list_doc, filename):
     return 'local/' + _pldmgr_slug(filename)
 
 
-def _stop_old_pldmgr_process(base, filename):
+def _stop_old_pldmgr_process(base, filename, pid_hint=None):
     """Stop any already-running SaveGarage payload process via Payload Manager before launching the replacement."""
     stem = _pldmgr_slug(filename).lower()
     full_stem = re.sub(r'\.(?:elf|bin)$', '', filename, flags=re.I).lower()
-    names = {filename.lower(), full_stem, stem, stem + '.elf'}
+    names = {filename.lower(), full_stem, stem, stem + '.elf', 'savegarage', 'savegarage.elf'}
     try:
         _, raw_procs = _request('GET', base + '/processes_list', timeout=4)
         doc = json.loads(raw_procs.decode('utf-8', 'replace'))
     except (JbPs5Error, ValueError):
-        return
+        return False
     procs = doc.get('processes') if isinstance(doc, dict) else None
     if not isinstance(procs, list):
-        return
+        return False
     killed = False
     for proc in procs:
         if not isinstance(proc, dict):
             continue
         pid = proc.get('pid')
         pname = str(proc.get('name') or '').strip().rsplit('/', 1)[-1].lower()
-        if isinstance(pid, int) and pid > 0 and pname in names:
+        match_name = pname in names or pname.startswith('savegarage')
+        match_pid = isinstance(pid_hint, int) and pid_hint > 1 and pid == pid_hint
+        if isinstance(pid, int) and pid > 0 and (match_name or match_pid):
             try:
                 _request(
                     'POST',
@@ -316,10 +362,32 @@ def _stop_old_pldmgr_process(base, filename):
             except JbPs5Error:
                 pass
     if killed:
-        time.sleep(0.6)
+        time.sleep(0.5)
+    return killed
 
 
-def send_pldmgr(host, elf_path, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT_PORT):
+def stop_running_payload(host, jb_port=DEFAULT_PORT, pldmgr_port=DEFAULT_PLDMGR_PORT, fname='savegarage-jb-ps5.elf'):
+    """Stop an active PS5 payload cleanly via HTTP shutdown (v1.69.3+) or Payload Manager before pushing a replacement."""
+    try:
+        prev = health(host.strip(), jb_port)
+    except JbPs5Error:
+        return {'was_running': False, 'prev_health': None, 'method': None}
+
+    if shutdown_payload(host.strip(), jb_port):
+        if _wait_port_closed(host.strip(), jb_port, timeout_s=3.5):
+            return {'was_running': True, 'prev_health': prev, 'method': 'shutdown'}
+
+    try:
+        pm_base = _base_url(host, check_port(pldmgr_port, DEFAULT_PLDMGR_PORT))
+        if _stop_old_pldmgr_process(pm_base, fname, pid_hint=prev.get('pid')):
+            _wait_port_closed(host.strip(), jb_port, timeout_s=2.5)
+            return {'was_running': True, 'prev_health': prev, 'method': 'pldmgr_kill'}
+    except JbPs5Error:
+        pass
+    return {'was_running': True, 'prev_health': prev, 'method': None}
+
+
+def send_pldmgr(host, elf_path, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT_PORT, expected_version=None, prev_nonce=None, prev_pid=None, stop_existing=True):
     """Upload and launch savegarage-jb-ps5.elf via itsPLK PS5 Payload Manager HTTP API (:8084)."""
     if not valid_host(host):
         raise JbPs5Error('jb_bad_host', 'Enter a valid PS5 IP address or hostname')
@@ -360,7 +428,8 @@ def send_pldmgr(host, elf_path, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT
         list_doc = json.loads(raw_after.decode('utf-8', 'replace'))
     except (JbPs5Error, ValueError):
         pass
-    _stop_old_pldmgr_process(base, fname)
+    if stop_existing:
+        _stop_old_pldmgr_process(base, fname, pid_hint=prev_pid)
     slot = _find_pldmgr_slot(list_doc, fname)
     candidates = [slot]
     if fname not in candidates:
@@ -382,26 +451,58 @@ def send_pldmgr(host, elf_path, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT
             last_err = e
     if last_err is not None:
         raise last_err
-    return _wait_for_health(host, jb_port, unreachable_msg='Launched via Payload Manager (:%d), but port %d did not respond yet' % (port, jb_port))
+    return _wait_for_health(
+        host, jb_port,
+        unreachable_msg='Launched via Payload Manager (:%d), but port %d did not respond yet' % (port, jb_port),
+        expected_version=expected_version,
+        prev_nonce=prev_nonce,
+        prev_pid=prev_pid,
+    )
 
 
 def auto_deploy(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, pldmgr_port=DEFAULT_PLDMGR_PORT, jb_port=DEFAULT_PORT):
-    """Automatically push and start savegarage-jb-ps5.elf via elfldr (:9021) or Payload Manager (:8084)."""
+    """Automatically stop any older SaveGarage ELF and push + start the current ELF via elfldr (:9021) or Payload Manager (:8084)."""
+    fname = Path(elf_path).name if str(elf_path).endswith('.elf') else 'savegarage-jb-ps5.elf'
+    stop_info = stop_running_payload(host, jb_port=jb_port, pldmgr_port=pldmgr_port, fname=fname)
+    prev = stop_info.get('prev_health') or {}
+    prev_ver = prev.get('version') if isinstance(prev, dict) else None
+    was_running = bool(stop_info.get('was_running'))
+    want_ver = PAYLOAD_VERSION if was_running else None
+    prev_nonce = prev.get('nonce') if was_running else None
+    prev_pid = prev.get('pid') if was_running else None
+
     errors = []
+    elfldr_doc = None
     try:
-        doc = send_elfldr(host, elf_path, elfldr_port=elfldr_port, jb_port=jb_port)
-        return {'health': doc, 'method': 'elfldr', 'port': check_port(elfldr_port, DEFAULT_ELFLDR_PORT)}
+        doc = send_elfldr(
+            host, elf_path,
+            elfldr_port=elfldr_port, jb_port=jb_port,
+            expected_version=want_ver, prev_nonce=prev_nonce, prev_pid=prev_pid,
+        )
+        if not was_running or not payload_outdated(doc, PAYLOAD_VERSION):
+            upgraded_from = prev_ver if prev_ver and not payload_outdated(doc, PAYLOAD_VERSION) else None
+            return {'health': doc, 'method': 'elfldr', 'port': check_port(elfldr_port, DEFAULT_ELFLDR_PORT), 'upgradedFrom': upgraded_from}
+        elfldr_doc = doc
+        errors.append('elfldr :%d still saw old v%s' % (check_port(elfldr_port, DEFAULT_ELFLDR_PORT), doc.get('version') or '?'))
     except JbPs5Error as e:
         if e.code in ('jb_bad_host', 'jb_elf_missing', 'jb_elf_invalid'):
             raise
         errors.append('elfldr :%d (%s)' % (check_port(elfldr_port, DEFAULT_ELFLDR_PORT), e.detail or e.code))
     try:
-        doc = send_pldmgr(host, elf_path, pldmgr_port=pldmgr_port, jb_port=jb_port)
-        return {'health': doc, 'method': 'pldmgr', 'port': check_port(pldmgr_port, DEFAULT_PLDMGR_PORT)}
+        doc = send_pldmgr(
+            host, elf_path,
+            pldmgr_port=pldmgr_port, jb_port=jb_port,
+            expected_version=want_ver, prev_nonce=prev_nonce, prev_pid=prev_pid,
+            stop_existing=(stop_info.get('method') != 'pldmgr_kill'),
+        )
+        upgraded_from = prev_ver if prev_ver and not payload_outdated(doc, PAYLOAD_VERSION) else None
+        return {'health': doc, 'method': 'pldmgr', 'port': check_port(pldmgr_port, DEFAULT_PLDMGR_PORT), 'upgradedFrom': upgraded_from}
     except JbPs5Error as e:
         if e.code in ('jb_bad_host', 'jb_elf_missing', 'jb_elf_invalid'):
             raise
         errors.append('Payload Manager :%d (%s)' % (check_port(pldmgr_port, DEFAULT_PLDMGR_PORT), e.detail or e.code))
+    if elfldr_doc is not None:
+        return {'health': elfldr_doc, 'method': 'elfldr', 'port': check_port(elfldr_port, DEFAULT_ELFLDR_PORT), 'upgradedFrom': None}
     raise JbPs5Error('jb_auto_deploy_unavailable', 'Could not auto-start payload via ' + '; '.join(errors))
 
 

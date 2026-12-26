@@ -62,7 +62,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 VERSION = '1.69.1'
-FORK_VERSION = '1.69.2'
+FORK_VERSION = '1.69.3'
 # the 3D models' grant (engine/assetgrant.py, 1.57.0): asked of savegarage.dev's relay when the page first wants them
 ASSET_GRANTS = assetgrant.Grants(version=VERSION)
 # The ports the PS5's Data Transfer is offered when it pairs and when a save is sent back: TCP 1004 (control), TCP 1005
@@ -10746,7 +10746,8 @@ def jb_deploy(body):
         save_config(**{JB_SETTING: cfg})
     return {'ok': True, 'health': info, 'method': res['method'], 'deployPort': res['port'],
             'host': cfg['host'], 'port': cfg['port'],
-            'ps5PayloadVersion': hp['version'], 'ps5PayloadOutdated': hp['outdated']}
+            'ps5PayloadVersion': hp['version'], 'ps5PayloadOutdated': hp['outdated'],
+            'upgradedFrom': res.get('upgradedFrom'), 'upgraded': bool(res.get('upgradedFrom')) and not hp['outdated']}
 
 
 def jb_list_saves(host=None, port=None):

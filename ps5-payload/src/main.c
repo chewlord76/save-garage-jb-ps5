@@ -25,10 +25,15 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <signal.h>
+#include <stdint.h>
 #include <time.h>
+#include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
+#include <sys/sysctl.h>
+#include <sys/user.h>
+#include <sys/syscall.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
@@ -49,14 +54,18 @@
 #include "CMP/upload_io.h"
 
 #define JB_PORT 9024
-#define JB_PAYLOAD_VERSION "1.69.2"
+#define JB_PAYLOAD_VERSION "1.69.3"
 #define MAX_PATH_LEN CMP_PATH_BYTES
 #define IO_BUF_SIZE (512 * 1024)
 #define MAX_ZIP_UPLOAD (96u * 1024u * 1024u)
 #define MAX_ZIP_ENTRIES 4096
 #define MOUNT_DIR "/data/mount_sd"
+#define STATE_DIR "/data/savegarage"
 #define TMP_DIR "/data/savegarage/tmp"
 #define BACKUP_DIR "/data/savegarage/backups"
+#define TAKEOVER_FILE "/data/savegarage/takeover"
+#define PID_FILE "/data/savegarage/pid.json"
+#define SG_PROC_NAME "savegarage.elf"
 
 /* ── PS5 SDK imports ────────────────────────────────────────────── */
 int sceFsInitMountSaveDataOpt(MountOpt *opt);
@@ -81,7 +90,9 @@ static int g_image_fresh = 0;
 static chives_geometry_t g_pfs_geometry;
 static int g_pfs_geometry_valid = 0;
 static pthread_mutex_t g_mtx = PTHREAD_MUTEX_INITIALIZER;
-static int g_srvfd = -1;
+static volatile int g_srvfd = -1;
+static volatile int g_shutdown = 0;
+static uint64_t g_nonce = 0;
 
 void logprintf(const char *fmt, ...) {
     va_list ap;
@@ -1032,16 +1043,291 @@ static int restore_legacy_sfo_from_zip(const uint8_t *data, size_t len, const ch
     return 0;
 }
 
+/* ── Zero-reboot process identity & predecessor takeover ────────── */
+/* Modeled on phantomptr/ps5upload (proc_identity / takeover / runtime):
+ * 1. Name main + worker threads "savegarage.elf" via SYS_thr_set_name so
+ *    Payload Manager and future SaveGarage payloads can find our process even
+ *    when launched raw over elfldr (:9021).
+ * 2. Expose POST /api/jb/shutdown and poll /data/savegarage/takeover so any
+ *    newer SaveGarage instance cleanly replaces this one without rebooting.
+ * 3. On EADDRINUSE at startup, wait for cooperative handover, then escalate to
+ *    targeted SIGKILL (boot-session pid record + savegarage* sysctl sweep). */
+static void sg_set_thread_name(const char *name) {
+#ifdef SYS_thr_set_name
+    (void)syscall(SYS_thr_set_name, -1, name ? name : SG_PROC_NAME);
+#else
+    (void)name;
+#endif
+}
+
+static int is_our_proc_name(const char *name) {
+    if (!name) return 0;
+    if (strncmp(name, "savegarage", 10) != 0) return 0;
+    char d = name[10];
+    return (d == '\0' || d == '.' || d == '-') ? 1 : 0;
+}
+
+static uint64_t sg_boottime_unix(void) {
+    int mib[2] = {CTL_KERN, KERN_BOOTTIME};
+    struct timeval bt;
+    size_t len = sizeof(bt);
+    memset(&bt, 0, sizeof(bt));
+    if (sysctl(mib, 2, &bt, &len, NULL, 0) != 0 || bt.tv_sec <= 0) return 0;
+    return (uint64_t)bt.tv_sec;
+}
+
+static int sg_proc_info_by_pid(int pid, char *td_out, char *comm_out, size_t cap, uint64_t *start_sec) {
+    if (pid <= 0 || !cap) return -1;
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
+    struct kinfo_proc ki;
+    size_t len = sizeof(ki);
+    memset(&ki, 0, sizeof(ki));
+    if (sysctl(mib, 4, &ki, &len, NULL, 0) != 0 || len < sizeof(int)) return -1;
+    if (td_out) {
+        size_t n = sizeof(ki.ki_tdname) < cap - 1 ? sizeof(ki.ki_tdname) : cap - 1;
+        memcpy(td_out, ki.ki_tdname, n);
+        td_out[n] = '\0';
+    }
+    if (comm_out) {
+        size_t n = sizeof(ki.ki_comm) < cap - 1 ? sizeof(ki.ki_comm) : cap - 1;
+        memcpy(comm_out, ki.ki_comm, n);
+        comm_out[n] = '\0';
+    }
+    if (start_sec) *start_sec = ki.ki_start.tv_sec > 0 ? (uint64_t)ki.ki_start.tv_sec : 0;
+    return 0;
+}
+
+static int sg_read_takeover(uint64_t *nonce_out) {
+    int fd = open(TAKEOVER_FILE, O_RDONLY);
+    if (fd < 0) return -1;
+    char buf[64];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return -1;
+    buf[n] = '\0';
+    unsigned long long val = 0;
+    if (sscanf(buf, "%llu", &val) != 1 || val == 0) return -1;
+    if (nonce_out) *nonce_out = (uint64_t)val;
+    return 0;
+}
+
+static void sg_write_takeover(uint64_t nonce) {
+    int fd = open(TAKEOVER_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return;
+    char buf[64];
+    int n = snprintf(buf, sizeof(buf), "%llu\n", (unsigned long long)nonce);
+    if (n > 0) (void)write(fd, buf, (size_t)n);
+    close(fd);
+}
+
+static int sg_read_pid_record(int *pid_out, uint64_t *boot_out, uint64_t *start_out, uint64_t *nonce_out) {
+    int fd = open(PID_FILE, O_RDONLY);
+    if (fd < 0) return -1;
+    char buf[256];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return -1;
+    buf[n] = '\0';
+    int pid = 0;
+    unsigned long long bt = 0, st = 0, nc = 0;
+    const char *p;
+    if ((p = strstr(buf, "\"pid\":")) != NULL) (void)sscanf(p + 6, "%d", &pid);
+    if ((p = strstr(buf, "\"boottime\":")) != NULL) (void)sscanf(p + 11, "%llu", &bt);
+    if ((p = strstr(buf, "\"started\":")) != NULL) (void)sscanf(p + 10, "%llu", &st);
+    if ((p = strstr(buf, "\"nonce\":")) != NULL) (void)sscanf(p + 8, "%llu", &nc);
+    if (pid <= 0) return -1;
+    if (pid_out) *pid_out = pid;
+    if (boot_out) *boot_out = (uint64_t)bt;
+    if (start_out) *start_out = (uint64_t)st;
+    if (nonce_out) *nonce_out = (uint64_t)nc;
+    return 0;
+}
+
+static void sg_write_pid_record(uint64_t nonce) {
+    uint64_t bt = sg_boottime_unix(), kstart = 0;
+    int me = (int)getpid();
+    (void)sg_proc_info_by_pid(me, NULL, NULL, 1, &kstart);
+    char tmp[256];
+    snprintf(tmp, sizeof(tmp), "%s.tmp.%d", PID_FILE, me);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return;
+    char body[256];
+    int n = snprintf(body, sizeof(body),
+        "{\"pid\":%d,\"boottime\":%llu,\"started\":%llu,\"nonce\":%llu,\"version\":\"%s\"}\n",
+        me, (unsigned long long)bt, (unsigned long long)kstart, (unsigned long long)nonce, JB_PAYLOAD_VERSION);
+    if (n > 0) (void)write(fd, body, (size_t)n);
+    close(fd);
+    (void)rename(tmp, PID_FILE);
+}
+
+static void sg_clear_own_pid_record(uint64_t nonce) {
+    int pid = 0;
+    uint64_t fnonce = 0;
+    if (sg_read_pid_record(&pid, NULL, NULL, &fnonce) == 0 && pid == (int)getpid() &&
+        (fnonce == 0 || fnonce == nonce)) {
+        unlink(PID_FILE);
+    }
+}
+
+static void sg_request_shutdown(void) {
+    g_shutdown = 1;
+    int fd = g_srvfd;
+    g_srvfd = -1;
+    if (fd >= 0) {
+        shutdown(fd, SHUT_RDWR);
+        close(fd);
+    }
+}
+
+static void *shutdown_defer_thread(void *arg) {
+    (void)arg;
+    sg_set_thread_name(SG_PROC_NAME);
+    usleep(150000);
+    sg_request_shutdown();
+    return NULL;
+}
+
+static void *takeover_poll_thread(void *arg) {
+    (void)arg;
+    sg_set_thread_name(SG_PROC_NAME);
+    while (!g_shutdown) {
+        usleep(200000);
+        uint64_t seen = 0;
+        if (sg_read_takeover(&seen) == 0 && seen != 0 && seen != g_nonce) {
+            printf("[SaveGaragePS5] Takeover requested (%llu -> %llu), shutting down cleanly\n",
+                   (unsigned long long)g_nonce, (unsigned long long)seen);
+            sg_request_shutdown();
+            break;
+        }
+    }
+    return NULL;
+}
+
+static int sg_sweep_our_processes(int me) {
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
+    size_t buf_size = 0;
+    if (sysctl(mib, 4, NULL, &buf_size, NULL, 0) != 0 || buf_size == 0) return 0;
+    buf_size += buf_size / 4;
+    uint8_t *buf = malloc(buf_size);
+    if (!buf) return 0;
+    if (sysctl(mib, 4, buf, &buf_size, NULL, 0) != 0) {
+        free(buf);
+        return 0;
+    }
+    int killed = 0;
+    size_t min_sz = offsetof(struct kinfo_proc, ki_comm) + sizeof(((struct kinfo_proc *)0)->ki_comm);
+    for (uint8_t *ptr = buf; ptr + sizeof(int) <= buf + buf_size;) {
+        int struct_sz = *(const int *)ptr;
+        if (struct_sz <= 0 || (size_t)(ptr - buf) + (size_t)struct_sz > buf_size) break;
+        if ((size_t)struct_sz >= min_sz) {
+            const struct kinfo_proc *ki = (const struct kinfo_proc *)ptr;
+            int pid = (int)ki->ki_pid;
+            if (pid > 1 && pid != me) {
+                char td[32], cm[32];
+                size_t tn = sizeof(ki->ki_tdname) < sizeof(td) - 1 ? sizeof(ki->ki_tdname) : sizeof(td) - 1;
+                size_t cn = sizeof(ki->ki_comm) < sizeof(cm) - 1 ? sizeof(ki->ki_comm) : sizeof(cm) - 1;
+                memcpy(td, ki->ki_tdname, tn); td[tn] = '\0';
+                memcpy(cm, ki->ki_comm, cn);   cm[cn] = '\0';
+                if (is_our_proc_name(td) || is_our_proc_name(cm)) {
+                    if (kill((pid_t)pid, SIGKILL) == 0) killed++;
+                }
+            }
+        }
+        ptr += struct_sz;
+    }
+    free(buf);
+    return killed;
+}
+
+static int try_bind_jb_port(void) {
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) return -1;
+    int opt = 1;
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = INADDR_ANY;
+    addr.sin_port = htons(JB_PORT);
+    if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0 || listen(fd, 16) < 0) {
+        int err = errno;
+        close(fd);
+        errno = err;
+        return -1;
+    }
+    return fd;
+}
+
+static int bind_jb_port_with_takeover(void) {
+    mkdir(STATE_DIR, 0755);
+    int me = (int)getpid();
+    g_nonce = ((uint64_t)time(NULL) << 20) ^ ((uint64_t)(uint32_t)me << 4) ^ (uint64_t)(uintptr_t)&g_nonce;
+    if (g_nonce == 0) g_nonce = 1;
+
+    int prior_pid = 0;
+    uint64_t prior_boot = 0, prior_start = 0;
+    int have_prior = (sg_read_pid_record(&prior_pid, &prior_boot, &prior_start, NULL) == 0);
+
+    sg_write_takeover(g_nonce);
+
+    int fd = try_bind_jb_port();
+    if (fd >= 0) return fd;
+
+    /* Cooperative takeover wait (~2.0s) so a v1.69.3+ predecessor exits gracefully first */
+    for (int i = 0; i < 20; i++) {
+        usleep(100000);
+        fd = try_bind_jb_port();
+        if (fd >= 0) return fd;
+    }
+
+    /* Escalate: kill recorded predecessor (same boot session only) */
+    uint64_t now_boot = sg_boottime_unix();
+    if (have_prior && prior_pid > 1 && prior_pid != me &&
+        now_boot != 0 && prior_boot == now_boot && kill((pid_t)prior_pid, 0) == 0) {
+        char td[32] = {0}, cm[32] = {0};
+        uint64_t kstart = 0;
+        if (sg_proc_info_by_pid(prior_pid, td, cm, sizeof(td), &kstart) == 0) {
+            int match_ours = is_our_proc_name(td) || is_our_proc_name(cm);
+            int match_elfldr = (strcmp(td, "payload.elf") == 0 || strcmp(cm, "payload.elf") == 0) &&
+                               (prior_start == 0 || kstart == prior_start);
+            if (match_ours || match_elfldr) {
+                (void)kill((pid_t)prior_pid, SIGKILL);
+            }
+        }
+    }
+
+    /* Prefix sweep for older/unrecorded savegarage* processes */
+    (void)sg_sweep_our_processes(me);
+
+    for (int i = 0; i < 50; i++) {
+        usleep(100000);
+        fd = try_bind_jb_port();
+        if (fd >= 0) return fd;
+    }
+    return -1;
+}
+
 /* ── Route handlers ─────────────────────────────────────────────── */
 static void handle_health(int sock) {
     int fg_uid = 0;
     sceUserServiceGetForegroundUser(&fg_uid);
-    char out[256];
+    char out[320];
     snprintf(out, sizeof(out),
         "{\"ok\":true,\"service\":\"savegarage-jb-ps5\",\"version\":\"" JB_PAYLOAD_VERSION "\","
-        "\"pprCreate\":%s,\"foregroundUser\":\"%x\"}",
-        g_pprCreate ? "true" : "false", (uint32_t)fg_uid);
+        "\"pid\":%d,\"nonce\":\"%llx\",\"pprCreate\":%s,\"foregroundUser\":\"%x\"}",
+        (int)getpid(), (unsigned long long)g_nonce, g_pprCreate ? "true" : "false", (uint32_t)fg_uid);
     http_json(sock, 200, "OK", out);
+}
+
+static void handle_shutdown(int sock) {
+    char out[128];
+    snprintf(out, sizeof(out), "{\"ok\":true,\"pid\":%d,\"stopping\":true}", (int)getpid());
+    http_json(sock, 200, "OK", out);
+    pthread_t tid;
+    if (pthread_create(&tid, NULL, shutdown_defer_thread, NULL) == 0)
+        pthread_detach(tid);
+    else
+        sg_request_shutdown();
 }
 
 static void handle_saves(int sock) {
@@ -1446,6 +1732,7 @@ static void handle_push(int sock, const char *url, const char *req, size_t hdr_b
 }
 
 static void *client_thread(void *arg) {
+    sg_set_thread_name(SG_PROC_NAME);
     int sock = *(int *)arg;
     free(arg);
     char *req = malloc(16384);
@@ -1476,6 +1763,8 @@ static void *client_thread(void *arg) {
         handle_pull(sock, url);
     } else if (!strcmp(method, "POST") && !strncmp(url, "/api/jb/push", 12)) {
         handle_push(sock, url, req, hdr_bytes, total);
+    } else if (!strcmp(method, "POST") && !strcmp(url, "/api/jb/shutdown")) {
+        handle_shutdown(sock);
     } else {
         http_err(sock, 404, "not_found", "Unknown endpoint");
     }
@@ -1486,6 +1775,7 @@ static void *client_thread(void *arg) {
 }
 
 int main(void) {
+    sg_set_thread_name(SG_PROC_NAME);
     umask(0);
     sceUserServiceInitialize(0);
     elevate_creds();
@@ -1497,6 +1787,13 @@ int main(void) {
     void *vsh = dlopen("libSceFsInternalForVsh.sprx", RTLD_LAZY);
     if (vsh) g_pprCreate = (PprCreateFn)dlsym(vsh, "sceFsCreatePprPfsSaveDataImage");
 
+    int srvfd = bind_jb_port_with_takeover();
+    if (srvfd < 0) {
+        notify("Save Garage PS5: port %d busy", JB_PORT);
+        return 1;
+    }
+    g_srvfd = srvfd;
+
     /* Release any stale mount from an earlier run */
     struct stat st0;
     if (stat(MOUNT_DIR, &st0) == 0) {
@@ -1506,34 +1803,25 @@ int main(void) {
         sceFsUmountSaveData(&u0, MOUNT_DIR, 0, 0);
     }
 
-    g_srvfd = socket(AF_INET, SOCK_STREAM, 0);
-    if (g_srvfd < 0) {
-        notify("Save Garage PS5: socket failed");
-        return 1;
-    }
-    int opt = 1;
-    setsockopt(g_srvfd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
-    struct sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_ANY;
-    addr.sin_port = htons(JB_PORT);
-    if (bind(g_srvfd, (struct sockaddr *)&addr, sizeof(addr)) < 0 || listen(g_srvfd, 16) < 0) {
-        notify("Save Garage PS5: port %d busy", JB_PORT);
-        close(g_srvfd);
-        return 1;
-    }
+    sg_write_pid_record(g_nonce);
+    pthread_t take_tid;
+    if (pthread_create(&take_tid, NULL, takeover_poll_thread, NULL) == 0)
+        pthread_detach(take_tid);
 
-    notify("Save Garage PS5 ready on port %d", JB_PORT);
-    printf("[SaveGaragePS5] Listening on port %d\n", JB_PORT);
+    notify("Save Garage PS5 v" JB_PAYLOAD_VERSION " ready on port %d", JB_PORT);
+    printf("[SaveGaragePS5] Listening on port %d (pid=%d)\n", JB_PORT, (int)getpid());
 
-    for (;;) {
+    while (!g_shutdown) {
+        int s = g_srvfd;
+        if (s < 0) break;
         struct sockaddr_in cli;
         socklen_t clen = sizeof(cli);
-        int cfd = accept(g_srvfd, (struct sockaddr *)&cli, &clen);
+        int cfd = accept(s, (struct sockaddr *)&cli, &clen);
         if (cfd < 0) {
+            if (g_shutdown) break;
             if (errno == EINTR) continue;
-            sleep(1);
+            if (errno == EBADF || errno == EINVAL) break;
+            usleep(100000);
             continue;
         }
         int *pfd = malloc(sizeof(int));
@@ -1549,5 +1837,12 @@ int main(void) {
             client_thread(pfd);
         pthread_attr_destroy(&attr);
     }
+
+    /* Wait briefly for any in-flight pull/push holding g_mtx before exiting cleanly */
+    pthread_mutex_lock(&g_mtx);
+    unmount_save();
+    pthread_mutex_unlock(&g_mtx);
+    sg_clear_own_pid_record(g_nonce);
+    printf("[SaveGaragePS5] Stopped cleanly (pid=%d)\n", (int)getpid());
     return 0;
 }
