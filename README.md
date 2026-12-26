@@ -8,7 +8,12 @@
   <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><img alt="Download Latest Release" src="https://img.shields.io/badge/⬇_DOWNLOAD_LATEST_RELEASE-Windows_%2B_Android_%2B_ELF-fa2889?style=for-the-badge&labelColor=302b50"></a>
   <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest/download/savegarage-jb-ps5.elf"><img alt="Download PS5 ELF" src="https://img.shields.io/badge/⬇_PS5_PAYLOAD-savegarage--jb--ps5.elf-ff943c?style=for-the-badge&labelColor=302b50"></a>
   <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest/download/SaveGarage-JB-PS5-android-arm64.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/⬇_ANDROID_APK-arm64--v8a-35c26d?style=for-the-badge&labelColor=302b50"></a>
-  <a href="#donations"><img alt="Donate to JB-PS5 Fork" src="https://img.shields.io/badge/♥_DONATE_TO_JB--PS5_FORK-BTC_%2F_SOL-f7931a?style=for-the-badge&labelColor=302b50"></a>
+</p>
+
+<p>
+  <a href="#donations"><img alt="Donate Bitcoin Taproot" src="https://img.shields.io/badge/₿_DONATE_BITCOIN_(TAPROOT)-bc1pheq3...cyeyz-f7931a?style=for-the-badge&labelColor=1e1b33"></a>
+  <a href="#donations"><img alt="Donate Bitcoin SegWit" src="https://img.shields.io/badge/₿_DONATE_BITCOIN_(SEGWIT)-bc1qfpx0...yz3q-f7931a?style=for-the-badge&labelColor=1e1b33"></a>
+  <a href="#donations"><img alt="Donate Solana" src="https://img.shields.io/badge/◎_DONATE_SOLANA_(SOL)-hR1Et7i2...Vqk6-14f195?style=for-the-badge&labelColor=1e1b33"></a>
 </p>
 
 <p>
@@ -33,7 +38,19 @@
 
 <p align="center"><img src="assets/screens/editor-overview.png" alt="SaveGarage JB-PS5 editor overview" width="88%"></p>
 
-> **Downloads:** Grab **`SaveGarage-JB-PS5-windows-x64.zip`** and **`savegarage-jb-ps5.elf`** from **[Releases](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest)**. Enjoying the direct-LAN PS5 workflow? Consider leaving a tip in **[#donations](#donations)**.
+> **Downloads:** Grab **`SaveGarage-JB-PS5-windows-x64.zip`**, **`SaveGarage-JB-PS5-android-arm64.apk`**, and **`savegarage-jb-ps5.elf`** from **[Releases](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest)**.  
+> **♥ Support the Fork (`chewlord76/save-garage-jb-ps5`):** Every feature is 100% free with zero paywalls. If this project saved you hours of FTP/transfer setup, consider tipping via **BTC** or **Solana** in **[#donations](#donations)**!
+
+<details open>
+<summary><b>♥ Quick Crypto Donations (BTC Taproot · BTC SegWit · Solana SOL)</b></summary>
+
+```text
+Bitcoin (Taproot):       bc1pheq3zy87g4lygwwmesyzc7muzk9wtrd3fne6u80sd94g4pr3kfgs9cyeyz
+Bitcoin (Native SegWit): bc1qfpx0ufs4tkq5nlkcc9map69ytmtzztl96fyz3q
+Solana (SOL):            hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6
+```
+
+</details>
 
 ---
 
@@ -68,17 +85,31 @@
 
 ---
 
-## Donations
+## Donations — Support the JB-PS5 Fork (`chewlord76`)
 
-If the **JB-PS5 fork** (`chewlord76/save-garage-jb-ps5`) saved you time, tips help keep direct-LAN PS5 builds, testing, and releases going. Donations are optional and unlock nothing — every feature is free. *(These addresses go directly to the independent `chewlord76` JB-PS5 fork maintainer; scannable QR codes are also built into the app's startup modal and **`Donate (Fork)`** button.)*
+**SaveGarage JB-PS5 is 100% free, open-source, ad-free, and has zero paywalls.** Every feature — Windows Desktop App, Android APK, PS5 Payload ELF, 3D Studio, Wardrobe, and PC-Port Converters — is unlocked for everyone.
 
-| Coin / Network | Address |
-|---|---|
-| **Bitcoin (Taproot)** | `bc1pheq3zy87g4lygwwmesyzc7muzk9wtrd3fne6u80sd94g4pr3kfgs9cyeyz` |
-| **Bitcoin (Native SegWit)** | `bc1qfpx0ufs4tkq5nlkcc9map69ytmtzztl96fyz3q` |
-| **Solana (SOL)** | `hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6` |
+If this fork saved you time, helped rescue a save, or keeps your jailbroken PS5 workflow effortless, **tips directly support ongoing maintenance** (PS5 SDK updates across new jailbreak firmwares, Android APK builds, Payload Manager fixes, and release packaging). Scannable QR codes and 1-click copy buttons are also built into the app's **Support · Donate** panel!
 
-<p align="center"><a href="#donations"><b>Bookmark this Donations section</b></a> &nbsp;·&nbsp; <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><b>Download Latest Release</b></a></p>
+### Direct Wallet Addresses (Copy-Ready)
+
+| Coin / Network | Network Rule | Wallet Address |
+|---|---|---|
+| **Bitcoin (Taproot · `bc1p...`)** | Send **BTC only** on Bitcoin network | `bc1pheq3zy87g4lygwwmesyzc7muzk9wtrd3fne6u80sd94g4pr3kfgs9cyeyz` |
+| **Bitcoin (Native SegWit · `bc1q...`)** | Send **BTC only** on Bitcoin network | `bc1qfpx0ufs4tkq5nlkcc9map69ytmtzztl96fyz3q` |
+| **Solana (`SOL`)** | Send **SOL / SPL** on Solana network | `hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6` |
+
+**One-click plain text copy block:**
+
+```text
+Bitcoin (Taproot):       bc1pheq3zy87g4lygwwmesyzc7muzk9wtrd3fne6u80sd94g4pr3kfgs9cyeyz
+Bitcoin (Native SegWit): bc1qfpx0ufs4tkq5nlkcc9map69ytmtzztl96fyz3q
+Solana (SOL):            hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6
+```
+
+> **Note:** Donations listed above go solely to **`chewlord76`** for maintaining `chewlord76/save-garage-jb-ps5` — not to NotHGM or upstream Save Garage.
+
+<p align="center"><a href="#donations"><b>♥ Bookmark Donations</b></a> &nbsp;·&nbsp; <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><b>⬇ Download Latest Release</b></a></p>
 
 ---
 
@@ -205,9 +236,12 @@ python -m unittest tests.test_jb_ps5 -v
 
 ---
 
-## Support the JB-PS5 Fork
+## Support the JB-PS5 Fork (`chewlord76`)
 
-Found this useful? **[Grab the latest release](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest)** or **[donate via BTC / Solana](#donations)** (`bc1pheq3…cyeyz` · `bc1qfpx0…yz3q` · `hR1Et7i2…Vqk6`) to support ongoing JB-PS5 maintenance.
+Found this useful? **[Grab the latest release](https://github.com/chewlord76/save-garage-jb-ps5/releases/latest)** or send a tip in **[#donations](#donations)** to fund ongoing PS5 firmware & Android updates:
+- **Bitcoin (Taproot):** `bc1pheq3zy87g4lygwwmesyzc7muzk9wtrd3fne6u80sd94g4pr3kfgs9cyeyz`
+- **Bitcoin (Native SegWit):** `bc1qfpx0ufs4tkq5nlkcc9map69ytmtzztl96fyz3q`
+- **Solana (SOL):** `hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6`
 
 ---
 

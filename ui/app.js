@@ -2282,32 +2282,51 @@
     if (job.kind === 'enc-open') {               // an encrypted save decrypted and open: on to editing it
       passed('Save decrypted', 'Edit it, then encrypt it again for your PS5');
       S.manualView = 'edit'; S.mainKey = '';
+      promptForkDonate({eyebrow: 'Save Loaded · Optional Crypto Support', title: 'Save Decrypted! Support SaveGarage JB-PS5', sub: 'Your encrypted save is ready to edit. Everything here is 100% free — drop a BTC or SOL tip if this saved you time!'});
     } else if (job.kind === 'enc-export') {
       passed('Save encrypted', 'Download it, then copy it back over the original');
       S.mainKey = '';
+      promptForkDonate({eyebrow: 'Export Complete · Optional Crypto Support', title: 'Encrypted Save Ready! Show Some Love', sub: 'Your re-encrypted PS5 save is ready. Consider supporting ongoing JB-PS5 updates with BTC or Solana!'});
     } else if (job.kind === 'jb-open') {
       passed('Backup saved & save opened', 'Your original PS5 save was not modified');
       S.manualView = 'edit'; S.mainKey = '';
+      promptForkDonate({eyebrow: 'Save Loaded Over LAN · Backup Saved', title: 'Save Loaded! Support the JB-PS5 Fork', sub: 'Backed up automatically on your PC and opened over Wi-Fi/LAN with zero Data Transfer. Tips keep direct-LAN builds going!'});
     } else if (job.kind === 'jb-export') {
       passed('Encrypted bundle ready', 'Download it without modifying your PS5');
       S.mainKey = '';
+      promptForkDonate({eyebrow: 'Bundle Ready · Optional Crypto Support', title: 'Encrypted PS5 Bundle Ready!', sub: 'If SaveGarage JB-PS5 saved you FTP hassle, feel free to tip the fork maintainer below!'});
     } else if (job.kind === 'jb-push') {
       passed('Save written to jailbroken PS5', 'Verified with a pre-overwrite backup kept on PS5 and PC');
       S.mainKey = '';
+      promptForkDonate({eyebrow: 'PS5 Save Updated Over LAN!', title: 'Save Sent Back to PS5! Drop a Tip', sub: 'Pre-overwrite backup saved, PFS rebuilt & remount-verified cleanly. Enjoy your modded save — tips support every release!'});
     } else if (job.kind === 'patch' && S.state?.localEdit) {
       if (pendingReturnAfterSave) { pendingReturnAfterSave = false; setTimeout(() => localFileAction('local-return'), 0); }
       else passed('Edits saved', 'Edits saved on this computer');
+      promptForkDonate({eyebrow: 'Save Modified!', title: 'Edits Saved! Support SaveGarage JB-PS5', sub: 'Your modifications are packed and saved cleanly. Support independent JB-PS5 development with BTC or Solana!'});
     } else if (job.kind === 'recover') {
       S.manualView = 'send'; S.mainKey = '';
       api('/api/state?verifyBackup=1').then(st => { if (S.manualView === 'send') onState(st); }).catch(() => {});
       passed('Ready to send to your PS5', 'Your edited save is packed and ready to send back');
+      promptForkDonate({eyebrow: 'Save Packed & Ready!', title: 'Ready to Send Back! Support the Fork', sub: 'No paywalls, no ads — tips help fund SDK updates and Android/Windows releases.'});
     } else if (job.kind === 'redecrypt') {       // retrydec-161: a download decrypted from the list: its saves, to choose from
       passed('Save decrypted', 'Choose it in the list to edit it.');
       backupsAgain(job.target?.backup);
-    } else if (job.kind === 'patch') { if (!autoSkipped(job)) passed('Edits saved', 'Ready to send back to your PS5'); }   // else its card in the bar says (1.57.0)
-    else if (job.kind === 'upload') passed('Save delivered', 'Load it in GTA VI to check your changes');
-    else if (msg) toast(msg);
-    if (job.kind === 'download') S.reuse = false;
+      promptForkDonate({eyebrow: 'Save Loaded!', title: 'Save Ready to Edit — Support JB-PS5', sub: 'Every feature is 100% free. Consider tipping via BTC or Solana below!'});
+    } else if (job.kind === 'patch') {
+      if (!autoSkipped(job)) passed('Edits saved', 'Ready to send back to your PS5');
+      promptForkDonate({eyebrow: 'Save Modified!', title: 'Edits Saved! Support SaveGarage JB-PS5', sub: 'Your GTA VI story edits are applied and verified. Tips support ongoing firmware & Android updates!'});
+    }   // else its card in the bar says (1.57.0)
+    else if (job.kind === 'restore') {
+      if (msg) toast(msg);
+      promptForkDonate({eyebrow: 'Save Restored!', title: 'Originals Restored! Support JB-PS5', sub: 'Everything is free and open-source — BTC & Solana tips keep maintenance active!'});
+    } else if (job.kind === 'upload') {
+      passed('Save delivered', 'Load it in GTA VI to check your changes');
+      promptForkDonate({eyebrow: 'Save Delivered!', title: 'Enjoy Your Modded Save! Drop a Tip', sub: 'Save delivered to your PS5. Consider supporting ongoing JB-PS5 updates!'});
+    } else if (msg) toast(msg);
+    if (job.kind === 'download') {
+      S.reuse = false;
+      promptForkDonate({eyebrow: 'Save Downloaded!', title: 'Save Downloaded — Support SaveGarage JB-PS5', sub: 'Pick any slot to edit. Tips keep direct-LAN & APK builds maintained!'});
+    }
     if (job.kind === 'pair' || job.kind === 'download') {   // on to the next step; under Help or Credits, once that is closed
       if (SIDE.includes(S.manualView)) S.sideFrom = null; else S.manualView = null;
       if (returnFile) setTimeout(() => autoPackReturn(S.state), 0);
@@ -3202,6 +3221,7 @@
       S.manualView = 'edit'; S.mainKey = '';
       onState(st);
       main.focus({preventScroll: true});
+      promptForkDonate({eyebrow: 'Local Save Loaded!', title: 'Save Loaded! Support SaveGarage JB-PS5', sub: 'Your save opened cleanly. Support independent updates with BTC or Solana below!'});
     } catch (e) { pickError(e); }
   }
   // ---- saves from other platforms (engine/platforms.py; docs/API.md, "Saves from other platforms"). EXPERIMENTAL: none
@@ -3404,6 +3424,7 @@
       S.manualView = 'edit'; S.mainKey = '';
       onState(st);
       main.focus({preventScroll: true});
+      promptForkDonate({eyebrow: 'Cross-Platform Save Opened!', title: 'Save Loaded! Support SaveGarage JB-PS5', sub: 'Converted and opened cleanly. Consider tipping via BTC or Solana!'});
     } catch (e) {
       S.found = Object.assign({}, f, {busy: null}); platSay('');
       if (e.code === 'xbox_keys_missing') platLoad(true);
@@ -3738,6 +3759,7 @@
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file); link.download = file.name; link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        promptForkDonate({eyebrow: 'File Exported!', title: 'Save Exported! Support SaveGarage JB-PS5', sub: 'Your exported save download has started. Support the fork with BTC or Solana!'});
         return;
       }
       // the file waits from now: a poll that comes back before the close's own answer finds it already
@@ -4045,6 +4067,7 @@
           J.msg = res.ps5PayloadOutdated
             ? `Sent via ${via}, but an older ELF (v${res.ps5PayloadVersion || '?'}) is still listening on :${res.port}. Stop the old savegarage-jb-ps5 process in Payload Manager (or reboot the PS5) and click Connect & Scan Saves.`
             : `Payload v${res.health?.version || '?'} started via ${via} on ${res.host}:${res.port} (pprCreate: ${res.health?.pprCreate ? 'yes' : 'no'}). Click Connect & Scan Saves.`;
+          if (!res.ps5PayloadOutdated) promptForkDonate({eyebrow: 'PS5 Payload Started!', title: 'Payload Active Over LAN — Support JB-PS5', sub: 'Auto-deployed cleanly without manual ELF setup! Support ongoing PS5 & Android updates below.'});
         } else if (kind === 'scan' || kind === 'refresh-slots') {
           let res, autoNote = '';
           try {
@@ -4072,10 +4095,12 @@
             ? `Refreshed ${J.saves.length} PS5 save(s).`
             : `Connected to ${res.host}:${res.port} — found ${J.saves.length} PS5 save(s).` + (withSub ? '' : ' Click Load mission names to read GTA VI mission titles from each slot (read-only).')) + autoNote;
           if (kind === 'refresh-slots') { S.mainKey = ''; renderMain(); }
+          promptForkDonate({eyebrow: 'PS5 Connected Over Wi-Fi / LAN!', title: `Found ${J.saves.length} PS5 Save(s) — Support JB-PS5`, sub: 'No Data Transfer, no cloud queues, no manual FTP! Pick any save to edit, and consider leaving a tip below.'});
         } else if (kind === 'peek') {
           const res = await api('/api/jb-ps5/peek', {host: v.host, port: v.port});
           J.saves = res.saves || [];
           J.msg = 'Loaded mission names from your PS5 (read-only, cached on this PC).';
+          promptForkDonate({eyebrow: 'Mission Titles Loaded!', title: 'Slots Identified! Support SaveGarage JB-PS5', sub: 'Pick a slot below to modify it. BTC & Solana tips keep this fork actively updated!'});
         } else if (kind === 'open') {
           if (dirtySlots(st).length && !confirm(T('Open another save? Edits you haven’t saved here are lost.'))) { J.busy = null; jbRedrawCard(); return; }
           if (st.localEdit) await api('/api/local-close', {});
@@ -4401,6 +4426,7 @@
       <div class="stack st3-body">
         ${returnFile ? returnNote() : ''}
         ${jbPick(S.searching || running() ? 'disabled' : '')}
+        ${forkDonateBannerHtml('100% Free Direct-LAN PS5 & Android Tool — Support JB-PS5', 'Everything here runs free on your home network with zero paywalls. If this saves you FTP & transfer headaches, send a BTC or Solana tip anytime!')}
         ${pcOnlyExtras}
       </div>`;
   }
@@ -4432,6 +4458,7 @@
             <button class="btn" type="submit">Use this address</button></form>
             <p class="note">The PS5 shows its IP address here:</p>${st3Menu(['Settings', 'Network', 'Connection Status', 'View Connection Status'])}</div></details>
         ${returnFile ? '' : `<div class="st3-other"><p class="st3-other-h">No PS5 with you, or a save from somewhere else?</p><div class="row">${localButton()}</div>${localFold()}${vodkaConnect()}</div>`}
+        ${forkDonateBannerHtml('Support the JB-PS5 Fork', 'Tips help keep direct-LAN PS5 payloads, Windows & Android releases, and updates coming!')}
       </div>
       <details class="caps" data-keep="caps" ${S.keep.caps ? 'open' : ''}><summary><h2 id="caps-h">What you can change</h2>${ic('chevron-down')}</summary>
         <p class="note">Story mode only. Every edit is made on a copy, checked against the value it replaces, and can be put back.</p>
@@ -5419,7 +5446,7 @@
     // in a section the slim bar names the save (its h1), and the other saves wait one click away under Change save
     return `
       ${st.webEdit ? webEditBar() : ''}
-      ${home ? head + stepGuide('edit') + autoNote + (multi ? pickHint + row : '') + removedList(st) : sectionNav(sel) + (multi ? `<details class="other-save change-save" data-keep="changeSave" ${S.keep.changeSave ? 'open' : ''}><summary>${ic('chevron-down')}Change save</summary>${row}</details>` : '')}
+      ${home ? head + stepGuide('edit') + forkDonateBannerHtml('Modifying a Save? Support SaveGarage JB-PS5', 'Enjoying 3D Garage, Wardrobe, 100% Checklist, Money & Cheats for free? Copy a BTC or Solana address below anytime!') + autoNote + (multi ? pickHint + row : '') + removedList(st) : sectionNav(sel) + forkDonateBannerHtml('Keep This Tool Alive — Support JB-PS5 (BTC / SOL)', 'Every editor feature is unlocked and free. Drop a tip while editing if this fork helped you!') + (multi ? `<details class="other-save change-save" data-keep="changeSave" ${S.keep.changeSave ? 'open' : ''}><summary>${ic('chevron-down')}Change save</summary>${row}</details>` : '')}
       ${st.reuseSummary?.localGroup ? `<div class="callout info reused">Save Garage used an earlier download again instead of copying the saves from the PS5.${st.reuseSummary.sourceDate ? ` Download date: ${when(st.reuseSummary.sourceDate)}` : ''}</div>` : ''}
       ${snapshotNote(st)}
       ${st.localEdit ? '' : `${WDC_HOST}
@@ -30286,7 +30313,6 @@
       <span>The others are sent exactly as downloaded.</span></div>`;
   }
   // ---- Step 3 PC download & GTA VI PC ports helper + JB-PS5 fork Donations modal ----
-  const FORK_DONATE_HIDE_KEY = 'sg_jb_donate_hide_v1';
   const FORK_DONATIONS = [
     {
       id: 'btc-taproot',
@@ -30310,14 +30336,49 @@
       address: 'hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6',
     },
   ];
+  const FORK_DONATE_DEFAULT = {
+    eyebrow: 'Community Fork · Direct Crypto Support · 100% Free & Open Source',
+    title: 'Support SaveGarage JB-PS5',
+    sub: 'This unofficial direct-LAN & Android edition (chewlord76/save-garage-jb-ps5) is completely free with zero paywalls, ads, or locked features. If it saved you hours of FTP and transfer setup, a BTC or Solana tip keeps firmware updates, Android builds, and releases alive!',
+  };
 
   let forkDonateDlg = null;
-  function forkDonateHideGet() {
-    try { return localStorage.getItem(FORK_DONATE_HIDE_KEY) === '1'; } catch { return false; }
+  let pendingForkDonateCtx = null;
+  let forkDonateLastClosedAt = 0;
+
+  function forkDonateBannerHtml(heading = 'Support the JB-PS5 Fork (BTC / Solana)', note = 'Every feature is 100% free with zero paywalls. Tips directly fund PS5 SDK firmware updates, Android APK & Windows releases!') {
+    return `<section class="fd-banner" aria-label="Support the JB-PS5 Fork Donations" data-no-i18n>
+      <div class="fd-banner-top">
+        <div class="fd-banner-copy">
+          <span class="fd-banner-eyebrow">${ic('heart')} Independent Fork Support · chewlord76/save-garage-jb-ps5</span>
+          <h3>${esc(heading)}</h3>
+          <p>${esc(note)}</p>
+        </div>
+        <button class="btn small primary" type="button" data-act="fork-donate">${ic('heart')}Show Scannable QR Codes</button>
+      </div>
+      <div class="fd-banner-coins">
+        ${FORK_DONATIONS.map(item => `
+          <div class="fd-mini-coin fd-mini-coin--${item.id === 'solana' ? 'sol' : 'btc'}">
+            <div class="fd-mini-head">
+              <strong>${esc(item.name)}</strong>
+              <button class="btn small quiet fd-copy-inline" type="button" data-act="fork-copy-addr" data-addr="${esc(item.address)}">${ic('copy')}<span>Copy</span></button>
+            </div>
+            <code class="fd-mini-addr">${esc(item.address)}</code>
+          </div>`).join('')}
+      </div>
+    </section>`;
   }
-  function forkDonateHideSet(on) {
-    try { localStorage.setItem(FORK_DONATE_HIDE_KEY, on ? '1' : '0'); } catch {}
+
+  function applyForkDonateCtx(d, ctx) {
+    const c = {...FORK_DONATE_DEFAULT, ...(ctx || {})};
+    const eb = d.querySelector('.fd-eyebrow');
+    const hd = d.querySelector('#fork-donate-h');
+    const sb = d.querySelector('.fd-sub');
+    if (eb) eb.textContent = c.eyebrow;
+    if (hd) hd.textContent = c.title;
+    if (sb) sb.textContent = c.sub;
   }
+
   function ensureForkDonateDlg() {
     if (forkDonateDlg) return forkDonateDlg;
     const d = document.createElement('dialog');
@@ -30329,9 +30390,15 @@
       <div class="fd-shell">
         <div class="fd-head">
           <div class="fd-head-text">
-            <span class="fd-eyebrow">Community Fork · Optional Crypto Support</span>
-            <h2 id="fork-donate-h">Support the JB-PS5 Fork</h2>
-            <p class="fd-sub">This unofficial direct-LAN edition (<span class="fn">chewlord76/save-garage-jb-ps5</span>) is free and open-source with zero ads or paywalls. If it saved you hours of FTP/transfer headaches, tips are hugely appreciated and help keep it maintained alongside upstream updates.</p>
+            <span class="fd-eyebrow">${esc(FORK_DONATE_DEFAULT.eyebrow)}</span>
+            <h2 id="fork-donate-h">${esc(FORK_DONATE_DEFAULT.title)}</h2>
+            <p class="fd-sub">${esc(FORK_DONATE_DEFAULT.sub)}</p>
+            <div class="fd-perk-strip">
+              <span>Universal PS5 ELF (&le;13.60 + 14.00&ndash;14.42)</span>
+              <span>Auto-Deploy :9021 / :8084</span>
+              <span>Android APK + Windows EXE</span>
+              <span>3D Garage &amp; Wardrobe + PC Ports</span>
+            </div>
           </div>
           <button class="fd-x" type="button" data-act="fork-donate-close" aria-label="Close donations window">${ic('x')}</button>
         </div>
@@ -30346,36 +30413,46 @@
               <div class="fd-qr" role="img" aria-label="${esc(item.name)} QR code">${qr || '<span class="note">QR unavailable</span>'}</div>
               <p class="fd-net">${esc(item.network)}</p>
               <code class="fd-addr" data-addr-for="${item.id}">${esc(item.address)}</code>
-              <button class="btn primary fd-copy" type="button" data-act="fork-copy-addr" data-addr="${esc(item.address)}">${ic('copy')}<span>Copy address</span></button>
+              <button class="btn primary fd-copy" type="button" data-act="fork-copy-addr" data-addr="${esc(item.address)}">${ic('copy')}<span>Copy ${esc(item.badge.split(' ')[0])} Address</span></button>
             </article>`;
           }).join('')}
         </div>
         <p class="fd-disclaimer"><strong>Independent fork notice:</strong> Donations on this screen go directly to the maintainer of <code>chewlord76/save-garage-jb-ps5</code> — not to NotHGM or the upstream Save Garage project. This fork is unofficial and is not made, checked, or supported by NotHGM.</p>
         <div class="fd-foot">
-          <label class="fd-hide-lbl"><input type="checkbox" data-fork-donate-hide ${forkDonateHideGet() ? 'checked' : ''}><span>Don’t show automatically on startup</span></label>
-          <button class="btn primary fd-go" type="button" data-act="fork-donate-close"><span>Continue to App</span>${ic('arrow-right')}</button>
+          <p class="fd-foot-note">100% free forever — every tip helps fund ongoing PS5 firmware testing &amp; updates.</p>
+          <button class="btn primary fd-go" type="button" data-act="fork-donate-close"><span>Continue to SaveGarage</span>${ic('arrow-right')}</button>
         </div>
       </div>`;
     d.addEventListener('click', e => { if (e.target === d) d.close(); });
-    d.addEventListener('change', e => {
-      if (e.target.hasAttribute('data-fork-donate-hide')) forkDonateHideSet(e.target.checked);
+    d.addEventListener('close', () => {
+      forkDonateLastClosedAt = Date.now();
+      if (S.state?.update) setTimeout(() => { if (S.state?.update) updMaybePrompt(S.state.update); }, 150);
     });
     document.body.appendChild(d);
     forkDonateDlg = d;
     return d;
   }
-  function openForkDonate() {
+  function openForkDonate(ctx) {
+    if (updDlg?.open) { pendingForkDonateCtx = ctx || {}; return; }
+    pendingForkDonateCtx = null;
     const d = ensureForkDonateDlg();
-    const cb = d.querySelector('[data-fork-donate-hide]');
-    if (cb) cb.checked = forkDonateHideGet();
+    applyForkDonateCtx(d, ctx);
     if (!d.open) {
+      const openOther = $('dialog[open]');
+      if (openOther && openOther !== d) return;
       if (d.showModal) d.showModal(); else d.setAttribute('open', '');
     }
   }
-  function maybeOpenForkDonateOnStart() {
-    if (forkDonateHideGet()) return;
+  function promptForkDonate(ctx, delay = 220) {
     if (location.hash === '#usage') return;
-    if ($('dialog[open]')) return;
+    if (Date.now() - forkDonateLastClosedAt < 1200) return;
+    setTimeout(() => {
+      if (Date.now() - forkDonateLastClosedAt < 1200) return;
+      openForkDonate(ctx);
+    }, delay);
+  }
+  function maybeOpenForkDonateOnStart() {
+    if (location.hash === '#usage') return;
     openForkDonate();
   }
   function copyTextFallback(text, onDone) {
@@ -30407,6 +30484,7 @@
       a.href = url; a.download = exp.name;
       document.body.appendChild(a); a.click(); a.remove();
       toast('PC save download started.', 'ok');
+      promptForkDonate({eyebrow: 'PC Export Ready!', title: `Exported ${exp.name} — Support JB-PS5`, sub: 'Converted cleanly to Xbox/PC-port format! Support independent updates via BTC or Solana below.'});
     } catch (e) {
       P.err = e.detail ? `${e.code || 'error'}: ${e.detail}` : (ERR[e.code] || e.code || 'Export failed');
     }
@@ -30464,6 +30542,7 @@
           <div class="row" style="margin-top:.5rem"><button type="button" class="btn small primary" data-act="go" data-view="edit">&larr; Back to 2. Modify Save</button></div></div>` : ''}
         ${st.jbPs5 ? `<section class="panel">${jbPanel(s)}</section>` : st.encrypted ? `<section class="panel">${encPanel(s)}</section>` : `<section class="panel">${localPanel(s)}</section>`}
         ${jbPcDownloadCard(s, st)}
+        ${forkDonateBannerHtml('About to Send Your Modified Save? Support JB-PS5', 'Built with direct-LAN safety checks and PC-port conversion — every BTC or Solana tip helps fund future releases!')}
         <div class="row" style="justify-content: space-between;">
           <button type="button" class="btn" data-act="go" data-view="edit">&larr; Back to 2. Modify Save</button>
           <button type="button" class="btn quiet" data-act="go" data-view="connect">1. Get another save</button>
@@ -30568,6 +30647,7 @@
         <div class="opt"><label class="toggle small exp-switch"><input type="checkbox" role="switch" data-overwrite-send aria-describedby="overwrite-help" ${S.overwrite ? 'checked' : ''} ${running() ? 'disabled' : ''}><span class="track" aria-hidden="true"></span> <span>Try replacing without deleting the save on the PS5</span></label> ${riskTag('experimental')}
           <p class="help" id="overwrite-help">Stamps the current time on the outgoing save list and file headers, clears cloud auto-sync flags, and uses a fresh source console ID so the PS5 may replace the existing GTA VI save without deleting it first. Keep a backup first. If the PS5 still says there’s nothing to transfer, turn this off and delete the GTA VI save on the PS5 as usual.</p></div>`, 'If sending fails')}
         ${uploading ? '' : CLOUD_HOST}
+        ${forkDonateBannerHtml('Support the JB-PS5 Fork', 'Tips help keep direct-LAN PS5 builds and updates going!')}
       </div>`;
   }
   // under the job box: the network checklist when the upload sits at "PS5 connected" (renderStall). The slot stays in
@@ -30663,6 +30743,8 @@
         <section aria-labelledby="cr-map"><h2 id="cr-map">Teleport map</h2>
           <p>The Teleport tab’s map and ground heights are derived from the game’s own files: its height map, water, roads and navigation mesh. Save Garage’s own tool turns them into small height grids and lines; the game files themselves aren’t included. The 3D map is drawn with three.js (version 170), MIT licence.</p>
           <ul class="src-links" data-no-i18n><li>${outLink('vendor/three/LICENSE', 'three.js LICENSE')}</li></ul></section>
+        <section aria-labelledby="cr-donations"><h2 id="cr-donations">Support &amp; Crypto Donations (JB-PS5 Fork)</h2>
+          ${forkDonateBannerHtml('Support chewlord76/save-garage-jb-ps5', 'Donations here go directly to the independent JB-PS5 fork developer — every feature in this app stays 100% free forever.')}</section>
         <div class="row"><button class="btn primary" data-act="go" data-view="back">Continue${ic('arrow-right', 1)}</button></div>
       </div>`;
   }
@@ -30932,7 +31014,9 @@
       <div class="help">
         <nav class="help-toc" aria-label="Help"><ol>${toc}</ol></nav>
         <div class="help-groups">${groups}
-          <div class="row"><button class="btn primary" data-act="go" data-view="back">Continue${ic('arrow-right', 1)}</button></div>
+          <section aria-labelledby="cr-donations"><h2 id="cr-donations">Support &amp; Crypto Donations (JB-PS5 Fork)</h2>
+          ${forkDonateBannerHtml('Support chewlord76/save-garage-jb-ps5', 'Donations here go directly to the independent JB-PS5 fork developer — every feature in this app stays 100% free forever.')}</section>
+        <div class="row"><button class="btn primary" data-act="go" data-view="back">Continue${ic('arrow-right', 1)}</button></div>
         </div>
       </div>`;
   }
@@ -31767,6 +31851,10 @@
       updFrom = null; updDlg = null; S.updErr = null;
       d.remove();
       if (back?.isConnected) back.focus({preventScroll: true});
+      if (pendingForkDonateCtx) {
+        const ctx = pendingForkDonateCtx; pendingForkDonateCtx = null;
+        setTimeout(() => openForkDonate(ctx), 120);
+      }
     });
     d.addEventListener('cancel', e => { if (S.restarting) e.preventDefault(); });   // Escape closes it, except while it restarts
     d.addEventListener('click', e => { if (e.target === d && !S.restarting) d.close(); });
@@ -33515,6 +33603,10 @@
         const card = t ? $('#task-' + t[0]) : was === 'npcswap' ? $('#task-npcswap') : $(`.chip-btn[data-tab="${was}"]`);   // NPC swap's card: the hub's Play as card
         card?.scrollIntoView({block: 'center'}); card?.focus({preventScroll: true});
       }
+      if (was !== S.tab && S.tab !== 'overview') {
+        const sec = SECTIONS.find(x => x[0] === S.tab);
+        promptForkDonate({eyebrow: 'Save Modification Tool Opened', title: `Editing ${sec ? sec[1] : 'Your Save'} — Support JB-PS5`, sub: 'Enjoy full 3D Garage, Wardrobe, Stats, Cheats & Teleport completely free. Support ongoing updates with BTC or Solana!'});
+      }
       return;
     }
     if (a === 'pp3-who') {                     // Lucia and Jason on a phone: which character's column shows
@@ -34498,6 +34590,7 @@
         toast(!copied ? 'Nothing to copy: those saves already have these edits, or don’t have what they change.'
           : (copied === 1 ? 'Copied to 1 save.' : `Copied to ${copied} saves.`) + leftOut);
         renderPending(); renderCounts();
+        if (copied) promptForkDonate({eyebrow: 'Edits Copied Across Saves!', title: `Copied Edits to ${copied} Save(s) — Support JB-PS5`, sub: 'Tips keep direct-LAN & multi-slot tools maintained!'});
       }).catch(e => { S.copyBusy = false; renderPending(); problemToast(e); });
       return;
     }
