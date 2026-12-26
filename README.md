@@ -80,7 +80,7 @@ Solana (SOL):            hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6
 - **No `elfldr` Required:** Runs straight from **Payload Manager** *(with optional `:9021` LAN deploy)*.
 - **Native On-Console PFS Engine:** Mounts temporary copies only, rebuilds containers cleanly, and verifies by remounting before swapping.
 - **Mission-Labeled Slots:** Shows `Manual save 1 (SARC0000) — Company Cars · <date>` instead of cryptic folder IDs.
-- **Cross-Slot Safe & Retail Ready:** Handles pushing to another slot safely and supports retail `PPSA38500` saves.
+- **Exclusively for Jailbroken PS5:** Built strictly for jailbroken PS5 consoles over direct LAN (`:9024`), with Retail PS5 Data Transfer mode removed.
 - **Simple 3-Step UI:** `1. Get Save` → `2. Modify Save` → `3. Send Back` — no cluttered cloud steps in your way.
 
 ---
@@ -119,11 +119,11 @@ Story mode only. Every edit is clearly labeled **Tested on PS5**, **Experimental
 
 | Category | Highlights |
 |---|---|
-| **Money** | Bank (up to `$2,000,000` spendable tier), Family Savings, and cash (`$20,000`) for Lucia & Jason, plus optional BuckMe pending deposits & stacks. |
-| **Garage & Car Editor Studio** | Add up to **40 vehicles** (163 cars/bikes, 328 with Experimental), **94 plate designs** (bulk plate editor), trunks & loot bags, tracker removal, paint finishes, and full-screen 3D **Car Editor Studio** with parts merging, presets (`SGP3-`), and Undo/Redo. |
+| **Money** | Bank (up to `$2,000,000` spendable tier), Family Savings, and cash (`$20,000`) for Lucia & Jason, plus BuckMe bank repair & experimental higher BuckMe tiers (`#774`). |
+| **Garage & Car Editor Studio** | Add up to **40 vehicles** (163 cars/bikes, 328 with Experimental), parked-car **drive sets** (FWD/AWD/RWD, experimental), **Wyman's cars**, post-story safehouses (**Key Lento / Starlet Motel / Bayside / Y Hotel**, experimental), **Charred Toros** & **Rosebud's Speedo**, **94 plate designs** (bulk plate editor), trunks & loot bags, tracker removal, paint finishes, and full-screen 3D **Car Editor Studio** with parts merging, presets (`SGP3-`), and Undo/Redo. |
 | **Police, Standout & Special** | **67 police/emergency/slicktop looks**, **55 standout builds**, **3 edition cars**, plus military/service vehicles like the **Rhino Tank**, **Brigade**, **'20 Marshall**, and **'92 Patriot**. |
 | **3D Wardrobe & Outfits** | Full **3D Wardrobe** (up to HD+ textures), **Unlock all clothing for both**, **4,328+ buildable NPC clothes/chains**, hats/neckwear/watches/jewellery, body sliders, eye colours, tattoos, experimental fursuit colours, outfit editor, and `SG2-` share codes. |
-| **Character Looks (Experimental)** | Swap NPC looks onto Lucia or Jason (Mandy, Vicki, Sexyy Red, Valentina & more) with one-click restore to their original look. |
+| **Character Looks (Experimental)** | Mix hair, face & body across NPC looks (Mandy, Vicki, Sexyy Red, Valentina & more), whole looks with body & piercings (`#788`), body-code + look fixes, and one-click restore to their original look. |
 | **Guns, Ammo & Consumables** | Refill every carried ammo type, add guns & weapon kits, preview **55 guns in 3D** with attachments, unlock finishes, and max consumables (Adrenaline, Zombix, Cigarettes, Cigars, Vapes, Manifesticks). |
 | **Completion & Cheats** | Complete the full **100% checklist** (stunts, collectibles, gyms, robberies, hoops, shooting ranges, races, Bret's Target Decks, compendium), unlock all **62 story cheats**, re-offer missed events, and fix softlocks. |
 | **Stats, World & Map** | 90 named stats, trophy counters, health/armour/vest, strength/cardio/focus levels & capacity bars, time of day, relationship, full **889-region map reveal**, and **2D/3D Teleport map** of Leonida. |
