@@ -1,30 +1,29 @@
-name: Idea or request
-description: Suggest something Save Garage could edit, or a way to make it easier to use.
+name: Feature request
+description: Suggest a feature or improvement for SaveGarage JB-PS5 (Windows, Android, or PS5 ELF).
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        Save Garage edits **GTA VI story-mode saves** only. Requests for GTA Online, trophies or PSN data can't be taken on.
+        **SaveGarage JB-PS5** focuses on **jailbroken PS5 direct-LAN editing for GTA VI story mode** only (no Retail Data Transfer, GTA Online, trophies, or PSN data).
 
-        Want to build it yourself? Read [CONTRIBUTING.md](https://github.com/NotHGM/save-garage/blob/main/CONTRIBUTING.md) first: pull requests need full test results and say which AI tools were used.
+        Want to contribute it directly? Read [CONTRIBUTING.md](https://github.com/chewlord76/save-garage-jb-ps5/blob/main/CONTRIBUTING.md) first.
 
-        **Nobody from Save Garage will ask you to paste a command or run a script.** If a comment asks you to, it's malware. Don't run it, and report the comment.
+        **Maintainers will never ask you to paste commands or run scripts from comments.** If someone does, it's malware — report the comment.
   - type: textarea
     id: idea
     attributes:
-      label: What would you like to change or edit?
-      description: In the game's own words if you can, for example "the number of fish caught" or "the weapon wheel".
+      label: What would you like to add or improve?
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: Why it would help
+      label: Why would this help?
     validations:
       required: true
   - type: textarea
-    id: evidence
+    id: details
     attributes:
-      label: What you know about it
-      description: Optional. Where it shows in the game, or what changed in your save when it changed in the game (described, not the save itself).
+      label: Extra context or references
+      description: Optional. Describe details or link relevant open-source repos/docs (never attach save files).

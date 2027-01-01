@@ -1,4 +1,2 @@
-# "Sponsor" button on GitHub:
-# 1) Independent JB-PS5 fork maintainer (chewlord76/save-garage-jb-ps5)
-# 2) Original Save Garage project (savegarage.dev/support)
-custom: ["https://github.com/chewlord76/save-garage-jb-ps5#donations", "https://savegarage.dev/support"]
+# "Sponsor" button on GitHub — JB-PS5 fork maintainer (chewlord76/save-garage-jb-ps5)
+custom: ["https://github.com/chewlord76/save-garage-jb-ps5#donations"]

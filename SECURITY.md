@@ -1,28 +1,43 @@
-# Security
+# Security Policy
 
-## Reporting a problem
+## Reporting a Vulnerability
 
-Please don't open a public issue for a security problem. Report it privately, by email to george@hgmartist.net.
+Please **do not** open a public GitHub issue for security or privacy vulnerabilities.
 
-Say what you found, which version, and how to reproduce it. You'll get an answer, and a fix goes into the next release
-with credit if you want it.
+Instead, report them privately using GitHub Private Vulnerability Reporting on this repository:
+**[Report a security vulnerability](https://github.com/chewlord76/save-garage-jb-ps5/security/advisories/new)**
 
-## What counts
+*(If private reporting is not enabled yet on this repository, open a short issue saying only "Private security contact
+needed" with **no** exploit details, save data, or logs.)*
 
-Save Garage runs on your own computer, and the PS5 talks to it over your home network. A security problem is, for
-example:
+Include:
+- the version of **SaveGarage JB-PS5** (Windows, Android APK, and/or `savegarage-jb-ps5.elf`);
+- the PS5 firmware and jailbreak/loader setup;
+- clear steps to reproduce.
 
-- a way for another device on the network to reach the app's pages, its files or the saves it holds;
-- an update that installs without a valid signature (releases are signed, and the app checks `SHA256SUMS.txt.sig`);
-- the app sending a save, an account ID or a sign-in anywhere it shouldn't;
-- a crafted save or zip that makes the app write outside its own folders.
+## What Counts as a Security Issue
 
-## Versions
+**SaveGarage JB-PS5** runs locally on your PC or Android phone and communicates directly with `savegarage-jb-ps5.elf`
+on your jailbroken PS5 over LAN (port `:9024`, optional loader deploy via `:8084` / `:9021`). Examples include:
 
-Only the latest release gets security fixes. Save Garage 1.31.0 and later install updates by themselves.
+- unintended exposure of the local web UI, API, save backups, or `keys.json` to other devices;
+- path traversal or archive-handling bugs (e.g. crafted `.zip` or save files writing outside app/backup folders);
+- bypassing overwrite confirmation or pre-overwrite backups in `savegarage-jb-ps5.elf` or `/api/jb-ps5/*`;
+- sending saves, `keys.json`, or account IDs off your local network;
+- update-check or payload-deploy vulnerabilities.
 
-## Downloads
+## Supported Versions
 
-Download Save Garage only from [savegarage.dev](https://savegarage.dev) or the
-[releases on this repository](https://github.com/NotHGM/save-garage/releases). Fake "GTA 6" tools spread malware; the
-site's [Safety page](https://savegarage.dev/safety) shows how to check a download.
+Only the **latest release** (`chewlord76/save-garage-jb-ps5/releases/latest`) receives security and bug fixes.
+Auto-download is **off by default** — the app performs a single read-only release check on startup and prompts before
+updating.
+
+## Official Downloads & Verification
+
+Download **SaveGarage JB-PS5** **only** from
+**[github.com/chewlord76/save-garage-jb-ps5/releases](https://github.com/chewlord76/save-garage-jb-ps5/releases)**
+and verify downloads against the release's **`SHA256SUMS.txt`**.
+
+*Note: This repository (`chewlord76/save-garage-jb-ps5`) is an unofficial modified fork of Save Garage by NotHGM
+(https://github.com/NotHGM/save-garage) and is maintained independently — do not send JB-PS5 fork security reports to
+upstream.*

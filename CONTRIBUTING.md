@@ -1,120 +1,77 @@
-# Contributing to Save Garage
+# Contributing to SaveGarage JB-PS5
 
-Thanks for wanting to help. Save Garage is a free, open-source save editor for GTA VI story mode, and it gets better
-because players report what works, what doesn't, and send fixes.
+Thanks for wanting to help improve **SaveGarage JB-PS5** (`chewlord76/save-garage-jb-ps5`), the free, open-source,
+direct-LAN GTA VI story save editor for jailbroken PS5 consoles (Windows app, Android APK, and `savegarage-jb-ps5.elf`
+payload).
 
-A pull request changes saves that people care about, on a console they can't easily repair. So the rules below are
-strict. They are short, and every one of them is checked.
+A pull request touches real saves on jailbroken consoles, so keep changes focused, safe, and thoroughly tested.
 
-## Nobody here will ask you to run a command
+## Safety notice
 
-- Save Garage and its maintainers **never** ask anyone to paste a command into PowerShell, Terminal, the Run box or a
-  browser, or to download a "fix" from a link in a comment.
-- Comments like that have been posted on our issues recently. They are malware. Don't run them. Report the comment and
-  we'll delete it.
-- Download Save Garage only from [savegarage.dev](https://savegarage.dev) or the
-  [releases on this repository](https://github.com/NotHGM/save-garage/releases).
+- Maintainers of **SaveGarage JB-PS5** **never** ask users to paste random shell commands into PowerShell, Terminal,
+  Run, or a browser, or to download "fixes" from comment links. Report suspicious comments immediately.
+- Official builds of this fork are published **only** on
+  [chewlord76/save-garage-jb-ps5/releases](https://github.com/chewlord76/save-garage-jb-ps5/releases).
 
-## Reporting a problem or asking for a feature
+## Reporting a bug or requesting a feature
 
-- Use the [issue forms](https://github.com/NotHGM/save-garage/issues/new/choose). They ask for the version, how you
-  run Save Garage, where the save is from and which step went wrong, which is usually enough to find the cause.
-- Check the [troubleshooting guide](https://savegarage.dev/guide#troubleshooting) first. It covers every error message
-  the app shows.
-- **Never attach a save file or a backup.** A GTA VI save holds your PlayStation account ID. If a save is needed, it
-  will be asked for privately. Hide account names in screenshots.
-- A security problem goes through [SECURITY.md](SECURITY.md), not a public issue.
+- Open an issue using the [issue forms](https://github.com/chewlord76/save-garage-jb-ps5/issues/new/choose). Include
+  your app version (e.g. `1.70.1`), platform (Windows / Android), PS5 firmware, and Payload Manager / `elfldr` setup.
+- **Never attach a save file, backup ZIP, or `keys.json`.** Hide console/account IDs in screenshots.
+- Report security issues privately through [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## Pull requests
 
-### Keep it small and on one topic
+### Keep it focused
 
-- **One topic per pull request.** Larger changes are easier to agree on in an issue first.
-- **Keep it small.** A small change gets read and merged. A large one waits.
-- **No unrelated changes.** No reformatting, renaming, reordering or "while I was here" fixes. Send those separately.
-- **Story mode only.** Nothing for GTA Online, trophies or PSN data.
-- **Edits that match what the game writes.** Save Garage changes a save the way the game itself would. A change that
-  writes rows or values no game-written save has needs evidence from real saves, and is offered as experimental until
-  it has been loaded on a console.
-- **Don't change evidence notes or test results.** Notes in the code that say what was seen on a real save or a
-  console, and the expected values in tests, are evidence. Don't edit them to make your change pass. If you think one
-  is wrong, open an issue and show what you found.
-- **No prebuilt binaries.** No `.exe`, `.dll`, `.so`, `.dylib`, installers, zips or minified bundles. Send source only.
-  Releases are built and signed by the maintainer.
-- **Never ask users to run scripts or commands.** Not in the code, the page, the docs, the description or a comment. If
-  a change only works when someone runs something by hand, it isn't ready.
-- **No save files, backups, account names or IDs** in the code, tests, screenshots or the description.
-- **Text in the page:** English is enough. The 14 translations can be left to the maintainer.
-- **Code from other projects:** say where it comes from and under which licence, so its notice can be kept.
+- **One topic per pull request.** Open an issue first for large changes.
+- **No unrelated edits.** Keep diffs minimal — no drive-by formatting, renaming, or refactoring.
+- **Jailbroken PS5 direct-LAN scope only.** Do not reintroduce Retail PS5 Data Transfer mode, upstream Discord/VIP
+  links, or unrelated promo links.
+- **Story mode only.** Nothing for GTA Online, trophies, or PSN data.
+- **No prebuilt binaries.** Do not commit `.exe`, `.apk`, `.dll`, `.so`, `.elf`, installers, or ZIPs. Releases are built
+  by the maintainer.
+- **No save files, backups, `keys.json`, or account IDs** in code, tests, screenshots, or PR descriptions.
+- **Don't alter evidence notes or existing test expectations** just to make a PR pass.
+- **Version bumps (maintainer releases):** Keep `FORK_VERSION` (`engine/app.py`, leaving upstream `VERSION` as the sync
+  base), `PAYLOAD_VERSION` (`engine/jbps5.py`), `JB_PAYLOAD_VERSION` (`ps5-payload/src/main.c`), and Android
+  `versionName` (`android/app/build.gradle`) in sync using plain `vX.Y.Z` release tags.
+- **Third-party code:** Name the source and licence so attribution stays accurate in [CREDITS.md](CREDITS.md).
 
-### Testing is required
+### Testing required
 
-Every pull request says exactly what was tested and how. The template has a place for each of these.
+Include exact test results in the PR template:
 
-1. **The full test suite.** Run all of it, from the repository root:
+1. **Relevant test suite (or full suite):**
 
-   ```
-   python3 -m pytest tests -q
+   ```bash
+   python -m unittest tests.test_jb_send_file tests.test_jb_ps5 tests.test_update_prompt
    ```
 
-   (or `cd tests && python3 -m unittest discover -s .`). Paste the command and the last line of the output, with the
-   pass count. Everything must pass. A fix or a new feature comes with a test that fails without your change.
-2. **`node --check` on every UI file you changed**, for example `node --check ui/app.js`. List the files.
-3. **A real console test for anything that changes what's written to a save.** Load the edited save on a PS5 or an
-   Xbox and say:
-   - the console, its system software and the game version;
-   - the save before: what the game showed for the thing you changed;
-   - what you did in Save Garage;
-   - the save after: what you saw in the game once it loaded.
+   Paste the command and the final summary line (`Ran X tests ... OK`). New features and bug fixes should include tests.
+2. **`node --check` on every changed JS file** (for example `node --check ui/app.js`).
+3. **Hardware testing notes:** State clearly what console firmware, Windows/Android device, and steps were tested — or
+   explicitly write **"Not tested on hardware"**. Never claim console testing without describing what changed before
+   and after.
+4. **Screenshots** (before and after) for UI changes.
 
-   Screenshots or a short clip from the console help a lot. Never attach the save itself.
+### AI disclosure
 
-   If you couldn't test it on a console, write **"Not tested on a console"** plainly. That's allowed. The change then
-   stays experimental, and it may wait until someone has loaded it on a console.
-4. **Screenshots for any change to the page**, before and after.
+Using AI tools is fine, as long as it's disclosed honestly in the PR template (none / some / most / all, tool/model,
+affected files, and confirmation that a human reviewed and tested the code).
 
-"Tested on a PS5" with nothing to show for it counts as not tested on a console. Pull requests that are untested, or
-only partly tested without saying which parts, are closed.
+## Running from source
 
-### Say which AI tools you used
-
-Using AI tools is allowed. Hiding it isn't. Every pull request fills in the AI section of the template:
-
-- whether AI tools were used: **none, some, most or all** of the change;
-- which tools and models, for example Claude Code with the model it ran, Cursor with its model, GitHub Copilot, or
-  ChatGPT with the model;
-- which parts they wrote: the code, the tests, the description, or which files;
-- a confirmation that a human read, understood and tested every line.
-
-You are responsible for every line you send, whoever or whatever wrote it.
-
-**Disclosures are checked.** A pull request with undisclosed or misstated AI use is closed, and anyone who does it
-again can't contribute again.
-
-### What gets a pull request closed
-
-- No test results, or tests that weren't run in full.
-- A console test claimed with no evidence.
-- The AI section missing, or not true.
-- More than one topic, or unrelated changes mixed in.
-- Edited evidence notes or test results.
-- Prebuilt binaries.
-- Asking users to run scripts or commands.
-- Save files, backups, account names or IDs.
-
-## Running it from source
-
-- Windows: `scripts\run_from_source.bat`
-- macOS and Linux: `scripts/run_from_source.sh`
-
-See the README for what each needs.
+See [Build from Source in README.md](README.md#build-from-source) for Windows, Linux, PS5 payload (`clang-18` /
+`lld-18` + `ps5-payload-dev/sdk >= dfcd88c5`), and Android APK (`android/prepare_assets.py` + Gradle) instructions.
 
 ## Credit
 
-Everyone whose pull request, report or research goes into a release is named in the release notes, and contributors are
-listed in [CREDITS.md](CREDITS.md) and the app's Credits view.
+Contributors whose pull requests, bug reports, or research ship in a release are credited in the release notes and
+[CREDITS.md](CREDITS.md).
 
-## Licence
+## Licence & Attribution
 
-Save Garage is released under the GNU GPL v3 with the additional terms in [NOTICE](NOTICE). By sending a pull request,
-you agree that your contribution is released under the same terms.
+SaveGarage JB-PS5 is an unofficial modified fork based on Save Garage by NotHGM
+(https://github.com/NotHGM/save-garage), distributed under the **GNU GPL v3.0** with the additional terms in
+[NOTICE](NOTICE). By submitting a pull request, you agree your contribution is licensed under the same terms.
