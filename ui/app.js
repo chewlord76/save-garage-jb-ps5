@@ -271,7 +271,8 @@
     jb_packing: 'Packing edited save data',
     jb_exported: 'Encrypted PS5 bundle ready to download',
     jb_pushing: 'Backing up target slot, rebuilding PFS, and verifying on PS5',
-    jb_pushed: 'Saved and verified on your jailbroken PS5'};
+    jb_pushed: 'Saved and verified on your jailbroken PS5',
+    jb_file_reading: 'Checking your save file'};
   // GarlicSaves limits the jobs it takes from each sign-in's key: in a download's key requests (key_rate_limited) or in
   // decrypting and encrypting a save (garlic_rate_limited). It is the player's OWN limit, not GarlicSaves being busy
   // for everyone, so the words say so (03-smart-line.md: DOWN vs BUSY vs RATE-LIMITED, each with what is safe).
@@ -2196,6 +2197,7 @@
     if (job.status === 'running' && job.kind === 'restore' && Array.isArray(job.slotFiles) && S.manualView !== 'send') return 'edit';
     // retrydec-161: a download decrypted from Open a save on this computer runs where that list is, on the step shown
     if (job.status === 'running' && job.kind === 'jb-open') return 'connect';
+    if (job.status === 'running' && job.kind === 'jb-send-file') return S.manualView === 'send' && (st.localEdit || st.hasSession) ? 'send' : 'connect';
     if (job.status === 'running' && (job.kind === 'jb-push' || job.kind === 'jb-export')) return 'send';
     if (job.status === 'running' && job.kind !== 'redecrypt') return {pair: 'pair', download: 'download', patch: 'edit', restore: 'send', upload: 'send', repack: 'send', 'send-prep': 'send'}[job.kind] || 'edit';
     if (jbModeOn(st)) {
@@ -2332,6 +2334,7 @@
     if (prevJob !== jobKey && S.localError?.code === 'busy') S.localError = null;   // the job it waited for moved on: never a stale "busy"
     const downloadFailed = !!(prevJob && prevJob !== jobKey && job.kind === 'download' && job.status === 'error');
     S.lastJob = jobKey;
+    if (prevJob && prevJob !== jobKey) setTimeout(jbFileRedraw, 0);        // its buttons wait while a job runs
     const signin = st.garlic?.signin?.status;
     if (S.lastSignin && S.lastSignin !== 'done' && signin === 'done') signedIn();
     S.lastSignin = signin || null;
@@ -2418,6 +2421,9 @@
       passed('Encrypted bundle ready', 'Download it without modifying your PS5');
       S.mainKey = '';
       promptForkDonate({eyebrow: 'Bundle Ready · Optional Crypto Support', title: 'Encrypted PS5 Bundle Ready!', sub: 'If SaveGarage JB-PS5 saved you FTP hassle, feel free to tip the fork maintainer below!'});
+    } else if (job.kind === 'jb-send-file') {
+      passed('Save written to jailbroken PS5', `The save it replaced is backed up on PS5 and ${window.SG ? 'phone' : 'PC'}`);
+      Object.assign(jbFileState(), {info: null, save: 0, target: '', ok: false});
     } else if (job.kind === 'jb-push') {
       passed('Save written to jailbroken PS5', 'Verified with a pre-overwrite backup kept on PS5 and PC');
       S.mainKey = '';
@@ -4317,6 +4323,7 @@
   }
   function jbRedrawCard() {
     for (const el of $$('#jb-ps5-card')) el.outerHTML = jbPick(running() ? 'disabled' : '');
+    jbFileRedraw();
   }
   function jbPickConsole(host, port) {
     if (running() || jbState().busy) return;
@@ -4522,6 +4529,94 @@
         </div>
       </details>
     </div>`;
+  }
+  // ---- a save file from this PC straight into a PS5 slot (POST /api/jb-ps5/send-file), without the editor: a save edited
+  // on another site or in another program, or one downloaded earlier. Shown on Get Save and on Send Back.
+  const jbFileState = () => S.jbFile || (S.jbFile = {reading: null, err: null, info: null, save: 0, target: '', ok: false, fresh: false});   // fresh: chosen since the last send
+  const JB_FILE_ENC = 'This is an encrypted PS5 save image (sdimg_…), so its save can’t be read here. Choose the decrypted save file, or a ZIP that Save Garage made.';
+  const JB_FILE_ERR = {
+    file_ps5_image: JB_FILE_ENC, platform_encrypted: JB_FILE_ENC,
+    platform_json_only: 'This is save data as text (JSON), not a save file. Export the save file itself from the other editor, then choose that.',
+    xbox_keys_missing: 'This save is locked by the game. Set up the key file (keys.json) first, then choose the file again.',
+    jb_not_story: 'Only GTA VI story save slots (the Autosave or a manual save) can take a file.',
+    invalid_recovery_file: 'This isn’t a GTA VI story save the PS5 can load, or it is damaged. Nothing was sent.',
+  };
+  const jbFileErr = code => JB_FILE_ERR[code] || platErr(code);
+  const jbFileSlots = () => (jbState().saves || []).filter(x => x.isGta && x.isStory)
+    .sort((a, b) => a.uid.localeCompare(b.uid) || a.titleId.localeCompare(b.titleId) || (a.isAutosave ? 1 : 0) - (b.isAutosave ? 1 : 0) || a.saveName.localeCompare(b.saveName));
+  function jbFileSlotLabel(sv, all) {
+    const more = [new Set(all.map(x => x.titleId)).size > 1 ? sv.titleId : '', new Set(all.map(x => x.uid)).size > 1 ? `User ${sv.uid}` : ''].filter(Boolean);
+    return jbSlotLabel(sv) + (more.length ? ` (${more.join(', ')})` : '');
+  }
+  function jbFileSaveLabel(x) {
+    return [x.name ? slotLabel(x.name) : '', x.title ? missionName({subtitle: x.title}) : '', x.percent != null ? `${nf2.format(x.percent)}%` : ''].filter(Boolean).join(' · ');
+  }
+  const jbFileReady = () => { const F = jbFileState(); return !!(F.info && F.target && F.ok && !F.reading && !running() && S.state?.jbPs5Status?.keysReady); };
+  function jbFileBody(where) {
+    const devWord = window.SG ? 'this phone' : 'this PC', devCap = window.SG ? 'Phone' : 'PC';
+    const st = S.state, F = jbFileState(), J = jbState(), off = running() || F.reading || J.busy ? 'disabled' : '';
+    const slots = jbFileSlots(), f = F.info, save = f?.saves.find(x => x.id === F.save), slot = slots.find(x => x.path === F.target);
+    const last = !f && !F.err && !F.reading && !running() ? st?.jbPs5Status?.lastFileSend : null, lastSlot = last ? last.targetPath.split('/').pop() : '';
+    const job = st?.job || {}, showJob = job.kind === 'jb-send-file' && (job.status === 'running' || (job.status === 'error' && !F.fresh));
+    const cross = save?.name && slot && (save.name === 'memory.dat') !== !!slot.isAutosave;
+    const pick = !f ? '' : `
+      <dl class="from-to"><div><dt>Your file</dt><dd data-no-i18n>${esc(f.fileName)}</dd></div>
+        ${save && f.saves.length === 1 && jbFileSaveLabel(save) ? `<div><dt>Save in it</dt><dd data-no-i18n>${esc(jbFileSaveLabel(save))}</dd></div>` : ''}</dl>
+      ${f.saves.length > 1 ? `<label class="plat-slot"><span>Which save in this file</span><select id="jbf-save" data-jb-file-save ${off}>${f.saves.map(x => `<option value="${x.id}"${x.id === F.save ? ' selected' : ''}>${esc(jbFileSaveLabel(x) || `Save ${x.id + 1}`)}</option>`).join('')}</select></label>` : ''}
+      ${slots.length ? `<label class="plat-slot"><span>PS5 slot to replace</span><select id="jbf-slot" data-jb-file-slot ${off}><option value="">Choose a slot</option>${slots.map(x => `<option value="${esc(x.path)}"${x.path === F.target ? ' selected' : ''}>${esc(jbFileSlotLabel(x, slots))}</option>`).join('')}</select></label>`
+        : J.saves ? '<p class="note">No GTA VI story saves on this PS5 yet. Save once in the game, close it, then scan again.</p>'
+        : where === 'send' ? `<div class="row"><button class="btn small" type="button" data-act="jb-refresh-slots" ${off}>${ic('refresh')}${J.busy === 'refresh-slots' ? 'Loading slots from PS5…' : 'Load PS5 slots'}</button></div>`
+        : '<p class="note">Next, click <strong>Connect &amp; Scan Saves</strong> above to choose the PS5 slot.</p>'}
+      ${cross ? '<div class="callout">This moves progress between the Autosave and a manual save. Continue in the game loads the Autosave.</div>' : ''}
+      ${slot ? `<p class="note">The load menu can show the slot’s old mission name until you save again in the game.</p>
+      <label class="jb-confirm"><input type="checkbox" id="jbf-ok" data-jb-file-ok ${F.ok ? 'checked' : ''} ${off}>
+        <span>I closed GTA VI on the PS5 and want to replace this slot. It is backed up on ${devWord} and on the PS5 first.</span></label>` : ''}
+      ${st?.jbPs5Status?.keysReady ? '' : '<p class="note">The key file (keys.json) is needed to pack the save for the PS5. Set it up first.</p>'}
+      <div class="row"><button class="btn primary" type="button" id="jbf-send" data-act="jb-file-send" ${jbFileReady() ? '' : 'disabled'}>${ic('send')}Send this file to PS5</button></div>`;
+    return `<p class="note">Edited your save on another site or in another program? Choose that file and it goes straight into a PS5 slot. Save Garage doesn’t change what’s in the save.</p>
+      <div class="row"><label class="btn file-btn">${ic('upload')}<span>${f ? 'Choose another file' : 'Choose a save file'}</span><input type="file" id="jbf-file" data-jb-file ${off}></label></div>
+      ${F.reading ? '<p class="loading" role="status">Reading the file…</p>' : ''}
+      ${F.err ? `<div class="callout danger" role="alert">${esc(F.err)}</div>` : ''}
+      ${where === 'send' && !st?.jbPs5 && J.err ? `<div class="callout danger" role="alert">${esc(J.err)}</div>` : ''}
+      ${pick}
+      ${showJob ? jobBox('jb-send-file') : ''}
+      ${last ? `<div class="callout info" role="status"><p><strong>Sent and verified on your PS5.</strong></p>
+        <p class="note"><span class="fn" data-no-i18n>${esc(last.fileName)}</span> is now in <span data-no-i18n>${esc(encName(lastSlot))} (${esc(lastSlot.replace(/^sdimg_(?:SAVEDATA)?/, ''))})</span>.<br>${devCap} backup of the old save: <span class="fn" data-no-i18n>${esc(last.pcBackup)}</span><br>PS5 backup: <span class="fn" data-no-i18n>${esc(last.ps5Backup)}</span></p></div>` : ''}`;
+  }
+  const jbFilePanel = where => `<section class="panel jb-file" aria-labelledby="jbf-h"><h2 class="h3" id="jbf-h">Send a different save to PS5</h2>
+      <div class="jb-file-body" data-jb-file-box="${where}">${jbFileBody(where)}</div></section>`;
+  function jbFileRedraw() {
+    const boxes = $$('[data-jb-file-box]');
+    for (const el of boxes) swap(el, jbFileBody(el.dataset.jbFileBox));
+    if (boxes.length) renderJob();
+  }
+  async function jbFileChoose(file) {
+    if (running()) return;
+    const F = jbFileState(), turn = {};
+    Object.assign(F, {reading: turn, err: null, info: null, save: 0, target: '', ok: false, fresh: true});
+    jbFileRedraw();
+    try {
+      if (!file.size || file.size > platMax()) throw {code: file.size ? 'platform_too_big' : 'file_empty'};
+      const info = await api('/api/jb-ps5/send-file/inspect?' + new URLSearchParams({name: file.name}), file);
+      if (F.reading !== turn) return;
+      if (!info.saves?.length) throw {code: 'platform_no_saves'};
+      F.info = info; F.save = info.saves[0].id;
+    } catch (e) {
+      if (F.reading !== turn) return;
+      F.err = jbFileErr(e.code);
+    }
+    F.reading = null;
+    jbFileRedraw();
+  }
+  async function jbFileSend() {
+    if (!jbFileReady()) return;
+    const F = jbFileState(), v = jbVals(S.state);
+    F.err = null; F.fresh = false; S.localError = null;
+    try {
+      await api('/api/jb-ps5/send-file', {id: F.info.id, save: F.save, fileName: F.info.fileName, host: v.host, port: v.port, targetPath: F.target, confirmOverwrite: true});
+      onState(await api('/api/state'));
+    } catch (e) { F.err = jbFileErr(e.code); }
+    jbFileRedraw();
   }
   function jbExport() {
     const st = S.state, s = slotOf(S.slot), J = jbState();
@@ -4795,6 +4890,7 @@
       <div class="stack st3-body">
         ${returnFile ? returnNote() : ''}
         ${jbPick(S.searching || running() ? 'disabled' : '')}
+        ${jbFilePanel('connect')}
         ${forkDonateBannerHtml('100% Free Direct-LAN PS5 & Android Tool — Support JB-PS5', 'Everything here runs free on your home network with zero paywalls. If this saves you FTP & transfer headaches, send a BTC or Solana tip anytime!')}
         ${pcOnlyExtras}
       </div>`;
@@ -33194,6 +33290,7 @@
         ${dirty(s) ? `<div class="callout danger" role="alert"><strong>Save your edits first.</strong> Go back to <strong>2. Modify Save</strong> and click <strong>Save edits</strong>, otherwise your latest changes won’t be included.
           <div class="row" style="margin-top:.5rem"><button type="button" class="btn small primary" data-act="go" data-view="edit">&larr; Back to 2. Modify Save</button></div></div>` : ''}
         ${st.jbPs5 ? `<section class="panel">${jbPanel(s)}</section>` : st.encrypted ? `<section class="panel">${encPanel(s)}</section>` : `<section class="panel">${localPanel(s)}</section>`}
+        ${jbFilePanel('send')}
         ${jbPcDownloadCard(s, st)}
         ${forkDonateBannerHtml('About to Send Your Modified Save? Support JB-PS5', 'Built with direct-LAN safety checks and PC-port conversion — every BTC or Solana tip helps fund future releases!')}
         <div class="row" style="justify-content: space-between;">
@@ -35192,6 +35289,7 @@
     'jb-open': ['jb_backing_up', 'jb_pulling', 'jb_opening', 'jb_opened'],
     'jb-export': ['jb_packing', 'jb_exported'],
     'jb-push': ['jb_packing', 'jb_pushing', 'jb_pushed'],
+    'jb-send-file': ['jb_file_reading', 'jb_backing_up', 'jb_pushing', 'jb_pushed'],
     redecrypt: ['decrypting', 'decrypted']};
   // waiting_receipts: the PS5 closed its side before the last files were confirmed, still part of sending (PR #32)
   const STAGE_AT = {key_retry: 'connecting', key_rate_wait: 'connecting', key_queue_wait: 'connecting', pair_key_retry: 'pair_waiting_console', choose_account: 'reading_list', resigning: 'preparing', resign_check: 'preparing',
@@ -36327,6 +36425,7 @@
     if (a === 'jb-open') { jbAction('open', {path: b.dataset.path}); return; }
     if (a === 'jb-export') { jbExport(); return; }
     if (a === 'jb-push') { jbPush(); return; }
+    if (a === 'jb-file-send') { jbFileSend(); return; }
     if (a === 'saved-edit') { openLocalSave('/api/local-reopen', {id: b.dataset.id}); return; }
     if (a === 'local-delete') { deleteLocalItem(b); return; }
     if (a === 'remove-save') { removeSave(b); return; }                 // 1.60.1: out of the send-back (removedSaves)
@@ -38059,6 +38158,10 @@
       for (const btn of $$('[data-act="jb-push"]')) btn.disabled = !ok || running() || !el.checked;
       return;
     }
+    if (el.hasAttribute('data-jb-file')) { const f = el.files?.[0]; el.value = ''; if (f) jbFileChoose(f); return; }
+    if (el.hasAttribute('data-jb-file-save')) { Object.assign(jbFileState(), {save: Number(el.value), ok: false}); jbFileRedraw(); return; }
+    if (el.hasAttribute('data-jb-file-slot')) { Object.assign(jbFileState(), {target: el.value, ok: false}); jbFileRedraw(); return; }
+    if (el.hasAttribute('data-jb-file-ok')) { jbFileState().ok = el.checked; for (const b of $$('[data-act="jb-file-send"]')) b.disabled = !jbFileReady(); return; }
     if (el.hasAttribute('data-jb-target')) { jbState().targetPath = el.value; S.mainKey = ''; renderMain(); return; }
     if (el.hasAttribute('data-jb-keys') && el.files?.[0]) {
       const f = el.files[0]; el.value = '';

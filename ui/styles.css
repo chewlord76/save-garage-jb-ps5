@@ -3947,6 +3947,9 @@ div.help { display: grid; gap: var(--sg-space-6); align-items: start; }   /* the
 .jb-push-box h4 { margin: 0; font-size: var(--sg-text-body); font-weight: 600; }
 .jb-confirm { display: flex; align-items: flex-start; gap: .55rem; font-size: var(--sg-text-meta); cursor: pointer; }
 .jb-confirm input { margin-top: .2rem; }
+.jb-file, .jb-file-body { display: grid; gap: var(--sg-space-3); }
+.jb-file h2, .jb-file-body > p { margin: 0; }
+.jb-file .plat-slot { max-width: 38rem; min-width: 0; }
 /* a save of the PS5 download for another platform: under "Open another save", the same panel as a file's */
 .other-save + .other-save { margin-top: calc(-1 * var(--sg-space-5)); }
 .other-save > .plat-panel { margin: var(--sg-space-2) 0 0; }

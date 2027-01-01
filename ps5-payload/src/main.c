@@ -56,7 +56,7 @@
 #include "CMP/upload_io.h"
 
 #define JB_PORT 9024
-#define JB_PAYLOAD_VERSION "1.70.0"
+#define JB_PAYLOAD_VERSION "1.70.1"
 #define MAX_PATH_LEN CMP_PATH_BYTES
 #define IO_BUF_SIZE (512 * 1024)
 #define MAX_ZIP_UPLOAD (96u * 1024u * 1024u)

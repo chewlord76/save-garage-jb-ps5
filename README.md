@@ -70,9 +70,16 @@ Solana (SOL):            hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6
 - **Close GTA VI on your PS5** first so the game doesn't overwrite your slot from RAM.
 - Pick your **Target PS5 slot**, tick the confirmation box, and click **`Send Save to PS5`** — or use the **PC Download** card to export for PC ports.
 
+**Edited the save somewhere else?** Use **`Send a different save to PS5`** (on **1. Get Save** and **3. Send Back**): choose any GTA VI story save from your PC or Android phone (a decrypted `SARC####` / `memory.dat` under any file name, or a `.zip`), pick the PS5 slot, and send. The save goes in unmodified, without opening the editor, and the slot is backed up on your device and the PS5 first. To get a file for another editor, open your save and use **`Download Raw Save`** on **3. Send Back**.
+
 *Tip: Want a new slot instead of overwriting an existing one? Save into an empty slot in GTA VI, close the game, click **`Refresh slots & mission names`**, and pick the new slot.*
 
 ---
+
+## What's New in `v1.70.1`
+
+- **Send a different save to PS5 (PR #2 by [CazymirTM](https://github.com/CazymirTM)):** Send any decrypted GTA VI story save (`SARC####`, `memory.dat`, or `.zip`, including Save Garage backups) straight into a PS5 slot from **1. Get Save** or **3. Send Back** without opening the editor. Both your PC/phone and PS5 slot are backed up first, and the save goes in unmodified.
+- **Hardening & polish:** Bounded `decrypted_bundle.zip` extraction against oversized archives, empty-saves and invalid-index request guards, lock-protected send status state, Android progress-bar tracking for `jb-send-file`, and PC/Android device-aware wording.
 
 ## What's New in `v1.70.0`
 

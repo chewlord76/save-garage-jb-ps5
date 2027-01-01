@@ -1,7 +1,7 @@
 # Save Garage - Copyright (C) 2026 CoreyLyu76 (gta6-save-editor) and NotHGM - GNU GPL v3; NotHGM's parts also carry
 # the additional terms in NOTICE. See LICENSE.
 """Save Garage local service. The web UI only talks to the /api endpoints here; see docs/API.md."""
-import atexit, errno, json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, mimetypes, re, traceback, ipaddress, math, secrets, hashlib, queue, filecmp, tempfile
+import atexit, errno, json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, mimetypes, re, traceback, ipaddress, math, secrets, hashlib, queue, filecmp, tempfile, io, zlib
 from contextlib import closing
 from functools import lru_cache
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -63,7 +63,7 @@ elif os.name == 'nt':
 else:
     GT_DIR = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'garlic-transfer'
 VERSION = '1.70.0'
-FORK_VERSION = '1.70.0'
+FORK_VERSION = '1.70.1'
 # the 3D models' grant (engine/assetgrant.py, 1.57.0): asked of savegarage.dev's relay when the page first wants them
 ASSET_GRANTS = assetgrant.Grants(version=VERSION)
 # The ports the PS5's Data Transfer is offered when it pairs and when a save is sent back: TCP 1004 (control), TCP 1005
@@ -10995,6 +10995,8 @@ def jb_cfg():
 def jb_status_public():
     c = jb_cfg()
     same = JB_LAST_HEALTH.get('host') == c['host'] and JB_LAST_HEALTH.get('port') == c['port']
+    with LOCK:
+        last_file_send = dict(JB_LAST_FILE_SEND) or None
     return {
         'host': c['host'],
         'port': c['port'],
@@ -11006,6 +11008,7 @@ def jb_status_public():
         'payloadVersion': jbps5.PAYLOAD_VERSION,
         'ps5PayloadVersion': JB_LAST_HEALTH.get('version') if same else None,
         'ps5PayloadOutdated': bool(JB_LAST_HEALTH.get('outdated')) if same else False,
+        'lastFileSend': last_file_send,
     }
 
 
@@ -11332,6 +11335,33 @@ def _jb_build_for_session(selection, account_given):
     return sess, jb, info, zip_bytes, meta
 
 
+def _jb_build_for_target(host, port, target, jsav, keys, acct=None):
+    """Back up the PS5 slot at target on this PC, then pack jsav for it: (the push ZIP, its meta, the PC backup)."""
+    parts = target.split('/')
+    t_uid, t_title, t_save_name = parts[3], parts[5], parts[6]
+    t_canon = encsave.canon_image(t_save_name)
+    if not t_canon:
+        raise Fail('jb_not_story', 'Only GTA VI story saves (Autosave or manual slots) are supported: %s' % t_save_name)
+    t_inner = encsave.inner_name(t_canon)
+    if t_inner == savedit.AUTOSAVE_FILE and len(jsav) > savedit.AUTOSAVE_MAX:
+        raise Fail('save_autosave_too_big', '%d bytes, at most %d' % (len(jsav), savedit.AUTOSAVE_MAX))
+    log('Reading target slot %s and saving PC backup before replacing...' % t_save_name)
+    t_raw = jbps5.download_raw(host, port, target)
+    t_bundle = jbps5.pull_bundle(host, port, target)
+    pc_backup = jbps5.save_immutable_backup(jb_backups_root(), host, t_uid, t_title, t_save_name, t_raw, t_bundle)
+    t_ex = jbps5.extract_save_from_bundle(t_bundle, t_save_name, keys)
+    zip_bytes, meta = jbps5.build_push_zip(
+        t_bundle,
+        t_ex['asavTemplate'],
+        t_ex['inner'],
+        jsav,
+        keys,
+        account_hex=acct,
+        raw_old_save=t_ex['rawSave'],
+    )
+    return zip_bytes, meta, pc_backup
+
+
 def jb_export_start(body):
     with LOCK:
         if not STATE.get('localEdit') or body.get('selectionId') != STATE.get('selectionId'):
@@ -11400,28 +11430,7 @@ def job_jb_push(selection, account_given, target_path):
     if target == info['ps5Path']:
         _, _, _, zip_bytes, meta = _jb_build_for_session(selection, account_given)
     else:
-        parts = target.split('/')
-        t_uid, t_title, t_save_name = parts[3], parts[5], parts[6]
-        t_canon = encsave.canon_image(t_save_name)
-        if not t_canon:
-            raise Fail('jb_not_story', 'Only GTA VI story saves (Autosave or manual slots) are supported: %s' % t_save_name)
-        t_inner = encsave.inner_name(t_canon)
-        if t_inner == savedit.AUTOSAVE_FILE and len(jsav) > savedit.AUTOSAVE_MAX:
-            raise Fail('save_autosave_too_big', '%d bytes, at most %d' % (len(jsav), savedit.AUTOSAVE_MAX))
-        log('Reading target slot %s and saving PC backup before replacing...' % t_save_name)
-        t_raw = jbps5.download_raw(host, port, target)
-        t_bundle = jbps5.pull_bundle(host, port, target)
-        jbps5.save_immutable_backup(jb_backups_root(), host, t_uid, t_title, t_save_name, t_raw, t_bundle)
-        t_ex = jbps5.extract_save_from_bundle(t_bundle, t_save_name, keys)
-        zip_bytes, meta = jbps5.build_push_zip(
-            t_bundle,
-            t_ex['asavTemplate'],
-            t_ex['inner'],
-            jsav,
-            keys,
-            account_hex=acct,
-            raw_old_save=t_ex['rawSave'],
-        )
+        zip_bytes, meta, _ = _jb_build_for_target(host, port, target, jsav, keys, acct)
     stage('jb_pushing')
     log('Backing up target slot on PS5, rebuilding PFS, verifying, and writing %s...' % target)
     res = jbps5.push_bundle(
@@ -11442,6 +11451,100 @@ def job_jb_push(selection, account_given, target_path):
     with LOCK:
         if STATE.get('session') == str(sess):
             STATE['jbPs5'] = jb_public(sess)
+    stage('jb_pushed')
+
+
+# ---- a save file from this PC straight into a PS5 slot, without opening it in the editor
+JB_LAST_FILE_SEND = {}
+
+
+def jb_file_inspect(name, data):
+    """Keep a save file the player chose and say what it holds, as POST /api/platform/inspect does (platform_store),
+    for POST /api/jb-ps5/send-file. The slot is chosen on the page, so here a decrypted save may have any name (another
+    editor's "my save.dat"), and one of Save Garage's own PC backups (save_immutable_backup) is read as the save in it.
+    A file with one save is read all the way now, so a damaged one is refused before anything is sent."""
+    shown = str(name or '').replace('\\', '/').rsplit('/', 1)[-1][-200:] or 'save'
+    read_as = str(name or '')
+    if data[:4] == b'PK\x03\x04':
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                inner = next((i for i in z.infolist() if i.filename == 'decrypted_bundle.zip'), None)
+                if inner is not None:
+                    with z.open(inner) as zf:
+                        data = zf.read(platforms.MAX_UPLOAD + 1)
+                    if len(data) > platforms.MAX_UPLOAD:
+                        raise Fail('platform_too_big', '> %d bytes' % platforms.MAX_UPLOAD)
+        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OSError, ValueError):
+            raise Fail('platform_bad_zip') from None
+    unnamed = data[:4] == b'JSAV' and platforms._jsav_name(read_as) is None
+    if unnamed:
+        read_as = 'SARC0000'
+    info = platform_store(read_as, data)
+    if not info['supported']:
+        raise Fail(info.get('why') or 'platform_no_saves', shown)
+    saves = [{k: s.get(k) for k in ('id', 'name', 'title', 'time', 'percent', 'autosave')} for s in info['saves'] if s.get('supported')]
+    if not saves:
+        raise Fail(info.get('why') or 'platform_no_saves', shown)
+    if unnamed:
+        saves[0]['name'] = None
+    if len(saves) == 1:
+        _jb_file_save(info['id'], saves[0]['id'], xbox_keys())
+    return {'id': info['id'], 'fileName': shown, 'platform': info['platform'], 'saves': saves}
+
+
+def _jb_file_save(uid, save_id, keys):
+    """The JSAV of one save of a kept file, checked as every file the editor opens is; its content is never changed."""
+    data, info = platform_upload(uid)
+    name = info.get('fileName') or ''
+    try:
+        got = platforms.extract(name, data, save_id, keys)
+    except xboxsave.XboxSaveError as e:
+        if e.code != 'xbox_bad_tag' or info.get('platform') != 'ps5':
+            raise
+        got = platforms.extract(name, data, save_id, keys, check_tag=False)     # PPSA38500's other trailer (jbps5.py)
+    jsav = got['jsav']
+    validate_recovery(jsav)
+    if len(jsav) - len(jsav.rstrip(b'\0')) > 17:            # as open_decrypted: only the zero bytes after the JSON
+        jsav = money.repad(jsav)
+    return jsav
+
+
+def jb_file_send_start(body):
+    if not isinstance(body, dict):
+        raise Fail('bad_request', 'JSON object expected')
+    if body.get('confirmOverwrite') is not True:
+        raise Fail('jb_overwrite_not_confirmed', 'You must explicitly confirm overwriting the PS5 save slot')
+    host, port = _jb_resolve_target(body.get('host'), body.get('port'))
+    if not host or not jbps5.valid_host(host):
+        raise Fail('jb_bad_host', 'Enter a valid PS5 IP address')
+    target = str(body.get('targetPath') or '').strip()
+    if not jbps5.valid_ps5_path(target):
+        raise Fail('jb_bad_path', target)
+    uid, save_id = body.get('id'), body.get('save')
+    if not isinstance(save_id, int) or isinstance(save_id, bool):
+        raise Fail('bad_request', 'Invalid save index')
+    platform_upload(uid)                        # platform_no_upload now rather than in the job
+    keys = xbox_keys()
+    if keys is None:
+        raise Fail('xbox_keys_missing', 'Download or load the GTA VI save key file (keys.json) first')
+    shown = str(body.get('fileName') or '')[-200:]
+    return start_job('jb-send-file', lambda: job_jb_file_send(host, port, target, uid, save_id, shown, keys))
+
+
+def job_jb_file_send(host, port, target, uid, save_id, shown, keys):
+    stage('jb_file_reading')
+    with LOCK:
+        JB_LAST_FILE_SEND.clear()
+    jsav = _jb_file_save(uid, save_id, keys)
+    stage('jb_backing_up')
+    zip_bytes, meta, pc_backup = _jb_build_for_target(host, port, target, jsav, keys)
+    stage('jb_pushing')
+    log('Backing up target slot on PS5, rebuilding PFS, verifying, and writing %s...' % target)
+    res = jbps5.push_bundle(host, port, target, zip_bytes, confirm_overwrite=True)
+    log('PS5 write verified (PS5 backup at %s)' % (res.get('backupPath') or 'saved'))
+    with LOCK:
+        JB_LAST_FILE_SEND.update(targetPath=target, fileName=shown, pcBackup=str(pc_backup),
+                                 ps5Backup=res.get('backupPath') or '', writtenAt=int(time.time()))
     stage('jb_pushed')
 
 
@@ -11652,8 +11755,12 @@ class H(BaseHTTPRequestHandler):
                     raise Fail('jb_elf_missing', str(p))
                 return self._send(200, raw=p.read_bytes(), ctype='application/octet-stream',
                                   headers={'Content-Disposition': content_disposition(p.name)})
+            if method == 'POST' and path == '/api/jb-ps5/send-file/inspect':     # a save file of this PC, kept for send-file
+                return self._send(200, jb_file_inspect((q.get('name') or [''])[0], self._octets(n, limit=platforms.MAX_UPLOAD)))
             if method == 'POST':
                 body = self._json_body(n)
+                if path == '/api/jb-ps5/send-file':
+                    return self._send(200, {'job': jb_file_send_start(body)})
                 if path == '/api/jb-ps5/settings':
                     return self._send(200, jb_settings(body))
                 if path == '/api/jb-ps5/discover':

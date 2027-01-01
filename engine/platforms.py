@@ -830,10 +830,11 @@ def _inspect_files_zip(z, members, hint):
 
 
 # ---------------------------------------------------------------- one save out of an upload
-def extract(name, data, save_id, keys):
+def extract(name, data, save_id, keys, check_tag=True):
     """One save of an upload, ready for the editor: {'jsav', 'name' (memory.dat or SARCnnnn), 'slot', 'title',
     'container' (the ASAV it came in, or None), 'platform', 'kind', 'profile' (for a profile or backup: the profile, to
-    write back into)}. An encrypted save needs keys (xbox_keys_missing otherwise)."""
+    write back into)}. An encrypted save needs keys (xbox_keys_missing otherwise). check_tag=False: as xboxsave.decode's,
+    for a PS5 build that ends its containers in another trailer (jbps5.extract_save_from_bundle)."""
     info = inspect(name, data)
     saves = info['saves']
     if not isinstance(save_id, int) or not 0 <= save_id < len(saves):
@@ -871,7 +872,7 @@ def extract(name, data, save_id, keys):
         X.check_jsav(raw)
         out['jsav'] = bytes(raw)
         return out
-    jsav, h = X.decode(raw, keys)
+    jsav, h = X.decode(raw, keys, check_tag=check_tag)
     out['jsav'] = jsav
     out['container'] = bytes(raw[:h.end])
     out['title'] = out['title'] or h.title

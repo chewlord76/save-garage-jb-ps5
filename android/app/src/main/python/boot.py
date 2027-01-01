@@ -84,6 +84,7 @@ STEPS = {
     "jb-open": ("Getting your save", ["jb_backing_up", "jb_pulling", "jb_opening", "jb_opened"]),
     "patch": ("Saving your edits", ["patching", "encrypting", "importing", "ready_to_upload"]),
     "jb-push": ("Sending to PS5", ["jb_packing", "jb_pushing", "jb_pushed"]),
+    "jb-send-file": ("Sending to PS5", ["jb_file_reading", "jb_backing_up", "jb_pushing", "jb_pushed"]),
 }
 WORDS = {
     "jb_backing_up": "backing up",
@@ -94,6 +95,7 @@ WORDS = {
     "importing": "finishing",
     "jb_packing": "packing",
     "jb_pushing": "uploading",
+    "jb_file_reading": "checking save file",
 }
 
 
@@ -107,7 +109,7 @@ def status():
     if job.get("status") == "error":
         return "failed|%s0|%s did not finish. See the message on screen." % (key, title)
     if job.get("status") == "done":
-        done = "Sent to your PS5 and verified" if job["kind"] == "jb-push" else title + ": done"
+        done = "Sent to your PS5 and verified" if job["kind"] in ("jb-push", "jb-send-file") else title + ": done"
         return "done|%s100|%s" % (key, done)
     stage = job.get("stage")
     step = stages.index(stage) if stage in stages else 0
