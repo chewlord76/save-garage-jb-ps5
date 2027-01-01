@@ -114,6 +114,7 @@
       : `<ol class="sgxb-kept-list">${list.slice(0,keptMore?list.length:KEPT_SHOWN).map(keptItem).join('')}</ol>${list.length>KEPT_SHOWN&&!keptMore?`<button type="button" class="btn quiet" data-xbox-action="kept-more">Show older backups</button>`:''}`;
     return `<section class="panel sgxb-kept" id="sgxb-kept" aria-labelledby="sgxb-kept-h"><h2 id="sgxb-kept-h">Restore an older save</h2>
       <p>Every download stays on this PC, and so does the backup Save Garage makes of your cloud saves before each send. Tick the saves to put back, in place of the saves in the same slots on your Xbox. Newest first.</p>
+      <p class="note">This list is only for going back: a save from it goes to your Xbox as it was then. Edits you haven’t sent aren’t in it. To put your edits on your Xbox, choose Open editor on the Edit step, save your edits, then choose Send to Xbox on the Send back step.</p>
       ${c.connected?'':`<p class="sgxb-status sgxb-hint">${ic('info')}To put a save back, sign in first: Check Xbox account, then Use this account (step 2).</p>`}
       ${body}${kept.others?'<p class="note">Downloads of your other Xbox accounts stay on this PC too: sign in with that account to see them.</p>':''}</section>`;
   }
@@ -208,7 +209,7 @@
     const sending = busy() && (requestPending || /^xbox-(upload|restore|putback)$/.test(job.kind||''));
     // 1.57.0: another device holds the cloud's lock, and the send waits to ask again (job.wait: the seconds left)
     const lockWait = sending && job.stage==='xbox_lock_wait' && t?.lockWait;
-    const status = lockWait ? `<div class="sgxb-status" role="status">${ic('spinner')}<p>Another device is using this save. Save Garage asks again in ${esc(job.wait ?? 0)} s (try ${esc(t.lockWait.try)} of ${esc(t.lockWait.tries)}).</p><p>Close GTA VI on your Xbox and on any PC now, and the send goes on by itself.</p>${button('stop-wait','Stop waiting')}</div>`
+    const status = lockWait ? `<div class="sgxb-status" role="status">${ic('spinner')}<div class="sgxb-wait"><p>Another device is using this save. Save Garage asks again in ${esc(job.wait ?? 0)} s (try ${esc(t.lockWait.try)} of ${esc(t.lockWait.tries)}).</p><p>Close GTA VI on your Xbox and on any PC now, and the send goes on by itself.</p></div>${button('stop-wait','Stop waiting')}</div>`
       : sending ? `<p class="sgxb-status">${ic('spinner')}Sending to Xbox…</p>`
       : t?.status==='verified' ? `<p class="sgxb-status sgxb-status--done">${ic('check-circle')}${t.putBack?'Put back and checked: the cloud has the saves you chose. Start GTA VI on the Xbox to load them.':t.restore?'Restored and checked: the cloud has your saves from before the send.':'Sent and checked: the cloud has your edited saves. Start GTA VI on the Xbox to load them.'}</p>${t.putBack||t.restore?'':`<p class="sgxb-pct-note">${esc(PCT_NOTE)}</p>`}`
       : t?.status==='error' || message ? `${problemHtml()||problemHtml({code:'xbox_cloud_failed'})}${c.canRestore?'<p>If anything was written, Restore backup puts back the saves from before this send.</p>':''}`
@@ -404,7 +405,7 @@
     xbox_windows_required:'Xbox cloud saves need Windows and the Xbox app.',
     xbox_game_missing:'Save Garage hasn’t checked an Xbox account for GTA VI yet. Choose Check Xbox account, then Use this account.',
     xbox_game_not_played:'GTA VI isn’t in this Xbox account’s game history, and its cloud has no GTA VI saves. Check that the Xbox app is signed in to the account you play GTA VI on, then choose Check Xbox account again. Downloads you already made stay on this PC.',
-    xbox_not_connected:'Confirm your Xbox account first.',
+    xbox_not_connected:'Save Garage isn’t connected to your Xbox account right now. Choose Check Xbox account, then Use this account.',
     xbox_no_download:'Download Xbox saves first.',
     xbox_no_story_saves:'No editable GTA VI story saves were found in this download.',
     xbox_save_file_missing:'One of this download’s save files is missing from your computer, so that save couldn’t be opened. Nothing was sent, and no save was changed. Download your Xbox saves again, then try again. If it keeps happening, check whether your antivirus is removing files from the download.',

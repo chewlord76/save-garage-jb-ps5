@@ -19,6 +19,7 @@ import ipaddress
 import json
 import os
 import re
+import select
 import socket
 import struct
 import sys
@@ -35,7 +36,7 @@ import xboxsave
 DEFAULT_PORT = 9024
 DEFAULT_ELFLDR_PORT = 9021
 DEFAULT_PLDMGR_PORT = 8084
-PAYLOAD_VERSION = '1.69.6'
+PAYLOAD_VERSION = '1.70.0'
 CONNECT_TIMEOUT = 3
 PULL_TIMEOUT = 120
 PUSH_TIMEOUT = 240
@@ -277,7 +278,7 @@ def shutdown_payload(host, port=DEFAULT_PORT):
         return None
 
 
-def _wait_for_health(host, jb_port, timeout_s=8.0, unreachable_msg=None, expected_version=None, prev_nonce=None, prev_pid=None, replace_wait_s=2.5):
+def _wait_for_health(host, jb_port, timeout_s=12.0, unreachable_msg=None, expected_version=None, prev_nonce=None, prev_pid=None, replace_wait_s=2.5):
     deadline = time.monotonic() + timeout_s
     last_err = None
     last_doc = None
@@ -319,7 +320,7 @@ def send_elfldr(host, elf_path, elfldr_port=DEFAULT_ELFLDR_PORT, jb_port=DEFAULT
         raise JbPs5Error('jb_elf_invalid', 'Payload is not a valid ELF binary')
     port = check_port(elfldr_port, DEFAULT_ELFLDR_PORT)
     try:
-        with socket.create_connection((host.strip(), port), timeout=5) as sock:
+        with socket.create_connection((host.strip(), port), timeout=2.5) as sock:
             sock.settimeout(30)
             sock.sendall(data)
     except OSError as e:
@@ -645,44 +646,137 @@ def _rfc1918_rank(ip):
     return 3
 
 
+VIRTUAL_IFACE_WORDS = (
+    'vethernet', 'wsl', 'hyper-v', 'vmware', 'vmnet', 'virtualbox', 'vbox',
+    'docker', 'virbr', 'br-', 'tailscale', 'zerotier', 'hamachi', 'tun',
+    'tap', 'wg', 'bridge', 'npcap', 'bluetooth', 'pseudo',
+)
+
+
+def _is_virtual_iface(name):
+    low = str(name or '').lower()
+    return any(w in low for w in VIRTUAL_IFACE_WORDS)
+
+
+def _scan_open_ports(targets, ports, timeout=0.35):
+    """Non-blocking parallel TCP connect sweep (0 bytes sent) returning {host: set(open_ports)}."""
+    open_map = {}
+    ipv4_pairs = []
+    other_pairs = []
+    for host in targets:
+        try:
+            ipaddress.IPv4Address(host)
+            for p in ports:
+                ipv4_pairs.append((host, p))
+        except ValueError:
+            for p in ports:
+                other_pairs.append((host, p))
+
+    for host, p in other_pairs:
+        if _tcp_open(host, p, timeout=timeout):
+            open_map.setdefault(host, set()).add(p)
+
+    # Batch <= 60 sockets per select() call to stay below Windows FD_SETSIZE (64).
+    batch_size = 60
+    batches = [ipv4_pairs[i:i + batch_size] for i in range(0, len(ipv4_pairs), batch_size)]
+
+    def run_batch(pairs):
+        hits = []
+        pending = {}
+        try:
+            for host, p in pairs:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                sock.setblocking(False)
+                err = sock.connect_ex((host, p))
+                if err == 0:
+                    hits.append((host, p))
+                    sock.close()
+                elif err in (10035, 10036, 115, 36, 11):  # WSAEWOULDBLOCK / WSAEINPROGRESS / EINPROGRESS / EAGAIN
+                    pending[sock] = (host, p)
+                else:
+                    sock.close()
+            deadline = time.monotonic() + timeout
+            while pending:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                socks = list(pending.keys())
+                try:
+                    _, writable, exceptional = select.select([], socks, socks, left)
+                except OSError:
+                    break
+                done = set(writable) | set(exceptional)
+                if not done:
+                    break
+                for sock in done:
+                    host, p = pending.pop(sock)
+                    try:
+                        if sock in writable and sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0:
+                            hits.append((host, p))
+                    except OSError:
+                        pass
+                    finally:
+                        sock.close()
+        finally:
+            for sock in pending:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+        return hits
+
+    if batches:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(batches))) as pool:
+            for hits in pool.map(run_batch, batches):
+                for host, p in hits:
+                    open_map.setdefault(host, set()).add(p)
+    return open_map
+
+
 def local_lan_ips():
-    """Return non-loopback local IPv4 addresses sorted with private LAN subnets first."""
-    found = []
+    """Return non-loopback local IPv4 addresses with default-route NIC first and virtual NICs last."""
+    meta = {}  # ip -> is_virtual
+    default_ip = None
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(('192.0.2.1', 80))
+            cand = s.getsockname()[0]
+            if cand and not cand.startswith(('127.', '169.254.', '0.')):
+                default_ip = cand
+                meta[cand] = False
+    except OSError:
+        pass
+
     use_netifs = os.environ.get('SAVEGARAGE_NETIFS') == '1' or sys.platform in ('android', 'ios')
     if use_netifs:
         try:
             import netifs
-            for ip, _ in netifs.ipv4_with_broadcast():
-                if ip not in found:
-                    found.append(ip)
+            for name, rows in netifs.addresses().items():
+                virt = _is_virtual_iface(name)
+                for addr in rows:
+                    if addr.family == socket.AF_INET and addr.address:
+                        meta[addr.address] = virt if addr.address not in meta else (meta[addr.address] and virt)
         except Exception:
             pass
-    if not found:
+    if len(meta) <= (1 if default_ip else 0):
         try:
             import psutil
-            for rows in psutil.net_if_addrs().values():
+            for name, rows in psutil.net_if_addrs().items():
+                virt = _is_virtual_iface(name)
                 for addr in rows:
-                    if addr.family == socket.AF_INET and addr.address not in found:
-                        found.append(addr.address)
+                    if addr.family == socket.AF_INET and addr.address:
+                        meta[addr.address] = virt if addr.address not in meta else (meta[addr.address] and virt)
         except Exception:
             pass
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(('192.0.2.1', 80))
-            ip = s.getsockname()[0]
-            if ip and ip not in found:
-                found.append(ip)
-    except OSError:
-        pass
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
             ip = info[4][0]
-            if ip and ip not in found:
-                found.append(ip)
+            if ip and ip not in meta:
+                meta[ip] = False
     except OSError:
         pass
-    clean = [ip for ip in found if not ip.startswith(('127.', '169.254.', '0.'))]
-    clean.sort(key=lambda ip: (_rfc1918_rank(ip), ip))
+    clean = [ip for ip in meta if not ip.startswith(('127.', '169.254.', '0.'))]
+    clean.sort(key=lambda ip: (ip != default_ip, bool(meta[ip]), _rfc1918_rank(ip), ip))
     return clean
 
 
@@ -730,16 +824,61 @@ def discover_lan(cfg=None, local_ips=None, extra_hosts=(), timeout=0.35, max_wor
 
     found = []
     if targets:
-        workers = min(max_workers, len(targets))
-        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            futs = [pool.submit(probe_ps5_host, h, jb_port, elfldr_port, pldmgr_port, timeout) for h in targets]
-            for fut in concurrent.futures.as_completed(futs):
+        open_map = _scan_open_ports(targets, (jb_port, pldmgr_port, elfldr_port), timeout=timeout)
+
+        def inspect_host(h, open_ports):
+            has_sg = False
+            has_pldmgr = False
+            has_elfldr = elfldr_port in open_ports
+            sg_ver = None
+            sg_outdated = False
+            fg_user = None
+            if jb_port in open_ports:
                 try:
-                    res = fut.result()
-                except Exception:
-                    res = None
-                if res is not None:
-                    found.append(res)
+                    doc = health(h, jb_port)
+                    has_sg = True
+                    sg_ver = doc.get('version')
+                    sg_outdated = payload_outdated(doc)
+                    fg_user = doc.get('foregroundUser')
+                except JbPs5Error:
+                    pass
+            if pldmgr_port in open_ports:
+                has_pldmgr = _probe_pldmgr(h, pldmgr_port, timeout=max(0.8, timeout))
+            services = []
+            if has_sg:
+                services.append('savegarage')
+            if has_pldmgr:
+                services.append('pldmgr')
+            if has_elfldr:
+                services.append('elfldr')
+            if not services:
+                return None
+            return {
+                'host': h,
+                'port': jb_port,
+                'elfldrPort': elfldr_port,
+                'pldmgrPort': pldmgr_port,
+                'services': services,
+                'savegarage': has_sg,
+                'pldmgr': has_pldmgr,
+                'elfldr': has_elfldr,
+                'verified': bool(has_sg or has_pldmgr),
+                'version': sg_ver,
+                'outdated': bool(sg_outdated),
+                'foregroundUser': fg_user,
+            }
+
+        if open_map:
+            workers = min(max_workers, len(open_map))
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                futs = [pool.submit(inspect_host, h, ps) for h, ps in open_map.items()]
+                for fut in concurrent.futures.as_completed(futs):
+                    try:
+                        res = fut.result()
+                    except Exception:
+                        res = None
+                    if res is not None:
+                        found.append(res)
 
     found.sort(key=lambda item: (
         not item['savegarage'],

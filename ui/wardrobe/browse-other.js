@@ -13,6 +13,9 @@
 // engine's own gates (bad_state, not_compatible, not_shown on Xbox, hides_outfit). It works for a hash the catalogue
 // does not even hold: the preview is then a placeholder, but the apply still goes through the same gated path. This
 // file never writes to a save itself.
+//
+// 1.70.0: the same view is the Police section, over police-list.js (create's opts.police): whole uniforms on top, then
+// the police pieces of the character that is dressed, by group. What it puts on goes the same way.
 export const NAME = 'browse-other';
 export const LANE = 'D';
 // a manifest slot -> the friendly filter it falls under. Anything not named (head, lashes, eyes, teeth, brows, the
@@ -39,6 +42,11 @@ export const SLOT_FILTERS = Object.freeze([
   ['neck', 'Neck', 'tag'], ['gloves', 'Gloves', 'tag'], ['masks', 'Masks', 'tag'], ['watches', 'Watches', 'gem'],
   ['bracelets', 'Bracelets', 'gem'], ['accessories', 'Accessories', 'gem'], ['hair', 'Hair', 'scissors'],
   ['beards', 'Beards', 'scissors'], ['other', 'Other', 'bag']]);
+// the Police section's groups (police-list.js PIECES)
+export const POLICE_FILTERS = Object.freeze([
+  ['all', 'All', 'grid'], ['hats', 'Hats', 'hat'], ['masks', 'Masks', 'tag'], ['vests', 'Vests and armor', 'armour'], ['belts', 'Belts and badges', 'tag'],
+  ['tops', 'Shirts', 'shirt'], ['bottoms', 'Pants', 'pants'], ['boots', 'Boots', 'shoe'], ['gloves', 'Gloves', 'tag'], ['glasses', 'Glasses', 'glasses'],
+  ['watches', 'Watches', 'gem']]);
 const CHARS = Object.freeze([['lucia', 'Lucia'], ['jason', 'Jason'], ['both', 'Both characters']]);
 export const LIMIT_MSG = Object.freeze({
   bad_state: 'The game has no wearable state for this on your character.',
@@ -101,7 +109,17 @@ export function loadNames() {
   return namesPending;
 }
 
-export function create(ctx = {}) {
+// pure: the Police section's catalogue for one character: [piece, who, state, group, name, worn by] rows as catalogFrom's
+export function policeFrom(pieces, manifest, who) {
+  const items = manifest && manifest.items && manifest.items[who] ? manifest.items[who] : {};
+  return pieces.filter(p => p[1] === who && HEX8.test(p[0])).map(([id, w, state, group, name, worn]) => {
+    const g = items[id] || {};
+    return {id, who: w, state, slot: String(g.slot || ''), filter: group, body: false, name, worn, hasModel: !!(g.src && g.src.web)};
+  }).sort((a, b) => b.hasModel - a.hasModel);     // the ones with a picture first, else in the list's order
+}
+
+export function create(ctx = {}, opts = {}) {
+  const POLICE = opts.police || null, FILTERS = POLICE ? POLICE_FILTERS : SLOT_FILTERS;
   const bus = ctx.bus, host = ctx.host || {};
   const esc = typeof ctx.esc === 'function' ? ctx.esc : escHtml;
   const tr = (s, ...a) => (typeof ctx.t === 'function' ? ctx.t(s, ...a) : String(s).replace(/\{(\d+)\}/g, (m, i) => a[i] ?? m));
@@ -114,14 +132,15 @@ export function create(ctx = {}) {
   let addHash = '';
   // npcwearmerge-168: the NPC pieces the user has tapped on here, per character (a growing set). Reconciled against what
   // the builder actually has on, so a piece knocked off by a same-slot pick drops out of the set too.
-  const picked = {lucia: new Set(), jason: new Set()};
+  // One set for the NPC clothes and the Police section, so neither forgets what the other put on.
+  const picked = ctx.npcPicked || (ctx.npcPicked = {lucia: new Set(), jason: new Set()});
 
-  const curWho = () => (typeof host.who === 'function' ? host.who() : 'lucia');
+  const curWho = () => { try { const w = ctx.store?.get().who; if (w) return w; } catch { /* the page's then */ } return typeof host.who === 'function' ? host.who() : 'lucia'; };
   function manifest() { try { return typeof host.models3d === 'function' ? (host.models3d() || {}).manifest || null : null; } catch { return null; } }
   function catalogue(who) {
     if (cat[who]) return cat[who];
     const m = manifest();
-    cat[who] = m ? catalogFrom(m, who, NAMES) : [];
+    cat[who] = POLICE ? policeFrom(POLICE.PIECES, m, who) : m ? catalogFrom(m, who, NAMES) : [];
     return cat[who];
   }
   function drawable(id, who) {
@@ -138,8 +157,8 @@ export function create(ctx = {}) {
     if (filter !== 'all') src = src.filter(e => e.filter === filter);
     const S = search(), compiled = q && S ? S.compile(q, {partial: true}) : null;
     if (compiled) {
-      const label = f => (SLOT_FILTERS.find(([k]) => k === f) || [])[1] || '';
-      src = src.filter(e => compiled.test([e.name, e.id, label(e.filter), tr(label(e.filter))]));
+      const label = f => (FILTERS.find(([k]) => k === f) || [])[1] || '';
+      src = src.filter(e => compiled.test([e.name, e.id, e.worn || '', label(e.filter), tr(label(e.filter))]));
     }
     list = src;
   }
@@ -179,8 +198,8 @@ export function create(ctx = {}) {
         : `<span class="wdx-oc-pic wdx-is-ph">${icon(e.hasModel ? 'cube' : 'eyeoff', 'wdx-oc-ic')}</span>`;
     const no3d = e.hasModel ? '' : `<span class="wdx-oc-pill">${icon('eyeoff')}<span>No 3D</span></span>`;
     return `<button type="button" class="wdx-oc-tile${previewId === e.id ? ' wdx-is-preview' : ''}" role="gridcell" data-wdx-oc-try data-wdx-id="${esc(e.id)}" data-wdx-who="${esc(e.who)}" title="${esc(tr('Try on'))}: ${esc(e.name)}" data-no-i18n>
-      <span class="wdx-oc-picwrap">${pic}<span class="wdx-oc-badges">${no3d}</span></span>
-      <span class="wdx-oc-txt"><span class="wdx-oc-name" data-no-i18n>${esc(e.name)}</span><span class="wdx-oc-hash" data-no-i18n>${esc(e.id)}</span></span>
+      <span class="wdx-oc-picwrap">${pic}<span class="wdx-oc-badges">${no3d}</span><span class="wdx-oc-on">${icon('check')}</span></span>
+      <span class="wdx-oc-txt"><span class="wdx-oc-name" data-no-i18n>${esc(e.name)}</span><span class="wdx-oc-hash" data-no-i18n>${esc(POLICE ? e.worn || tr('Police outfit') : e.id)}</span></span>
       <span class="wdx-oc-limit" data-wdx-oc-limit hidden></span>
     </button>`;
   }
@@ -217,8 +236,9 @@ export function create(ctx = {}) {
     if (!box) return;
     drawFilters();
     recompute();
+    drawSets();
     const empty = box.querySelector('[data-wdx-oc-empty]'), loading = box.querySelector('[data-wdx-oc-loading]');
-    const ready = !!manifest();
+    const ready = !!POLICE || !!manifest();
     if (loading) loading.hidden = ready;
     if (empty) empty.hidden = !(ready && !list.length);
     syncWear();
@@ -226,7 +246,7 @@ export function create(ctx = {}) {
   }
   function drawFilters() {
     const by = counts(), fbar = box.querySelector('[data-wdx-oc-filters]');
-    if (fbar) fbar.innerHTML = SLOT_FILTERS.filter(([k]) => k === 'all' || by[k]).map(([k, label, ic]) =>
+    if (fbar) fbar.innerHTML = FILTERS.filter(([k]) => k === 'all' || by[k]).map(([k, label, ic]) =>
       `<button type="button" class="wdx-oc-chip${filter === k ? ' wdx-is-on' : ''}" data-wdx-oc-filter="${k}" aria-pressed="${filter === k}">${icon(ic)}<span>${esc(tr(label))}</span><span class="wdx-oc-n" data-no-i18n>${by[k] || 0}</span></button>`).join('');
     const cbar = box.querySelector('[data-wdx-oc-chars]'), want = charFilter || curWho();
     if (cbar) for (const b of cbar.querySelectorAll('[data-wdx-oc-char]')) {
@@ -234,16 +254,72 @@ export function create(ctx = {}) {
     }
   }
 
+  // ---- the Police section's uniforms: a card each, four of its pieces as its picture; one press dresses the character ----
+  const setsNow = () => (POLICE ? POLICE.SETS.filter(s => s[1] === curWho()) : []);
+  function cellHtml(id, who) {
+    const th = thumb(id, who), sprite = th && th.sheet ? spriteStyle(th) : '';
+    return th && th.url ? `<span class="wdx-oc-mini"><img src="${esc(th.url)}" alt="" loading="lazy" decoding="async" draggable="false" width="128" height="128"></span>`
+      : sprite ? `<span class="wdx-oc-mini"><span class="wdx-oc-cell" style="background-image: url(&quot;${esc(th.sheet)}&quot;); ${sprite}"></span></span>` : '';
+  }
+  // the pieces that say most about a uniform, first
+  const LEAD = ['vests', 'tops', 'hats', 'bottoms', 'boots', 'belts'];
+  function leadOf(kits, who) {
+    const g = Object.fromEntries(POLICE.PIECES.filter(p => p[1] === who).map(p => [p[0], p[3]]));
+    return LEAD.map(k => (kits.find(([id]) => g[id] === k) || [])[0]).filter(Boolean);
+  }
+  function drawSets() {
+    const wrap = box.querySelector('[data-wdx-oc-sets]');
+    if (!wrap) return;
+    const S = search(), compiled = q && S ? S.compile(q, {partial: true}) : null;
+    const sets = filter === 'all' ? setsNow().filter(([, , name]) => !compiled || compiled.test([name, tr(name)])) : [];
+    wrap.hidden = !sets.length;
+    // a piece without a 3D model can't be drawn: the card says how many, so the 3D view never looks like it lost them
+    const no3d = noModels();
+    wrap.querySelector('[data-wdx-oc-setlist]').innerHTML = sets.map(([id, who, name, kits]) => {
+      const lost = no3d ? kits.filter(([k]) => no3d.has(k)).length : 0;
+      const pics = leadOf(kits, who).map(k => cellHtml(k, who)).filter(Boolean).slice(0, 4).join('');
+      return `<li><button type="button" class="wdx-oc-set" data-wdx-oc-set="${esc(id)}" aria-pressed="false"><span class="wdx-oc-setpic" aria-hidden="true">${pics || icon('armour', 'wdx-oc-ic')}</span>
+        <span class="wdx-oc-settxt"><span class="wdx-oc-name">${esc(tr(name))}</span><span class="wdx-oc-hash">${esc(tr('{0} pieces', kits.length))}</span>${lost ? `<span class="wdx-oc-hash">${esc(tr('{0} not shown in 3D', lost))}</span>` : ''}</span><span class="wdx-oc-on">${icon('check')}</span></button></li>`;
+    }).join('');
+    markSets();
+  }
+  // the dressed character's police pieces without a 3D model; null while the list of models isn't there
+  function noModels() {
+    if (!manifest()) return null;
+    return new Set((cat[curWho()] || []).filter(p => !p.hasModel).map(p => p.id));
+  }
+  function markSets() {
+    if (!POLICE || !box) return;
+    const on = new Set(wornKits(curWho()).map(k => k[0]));
+    // the one worn whole; of two (the plain SWAT outfit is part of the full gear) the fuller one
+    const best = POLICE.SETS.filter(s => s[1] === curWho() && s[3].every(([id]) => on.has(id))).sort((a, b) => b[3].length - a[3].length)[0];
+    for (const b of box.querySelectorAll('[data-wdx-oc-set]')) {
+      const all = !!best && best[0] === b.dataset.wdxOcSet;
+      b.setAttribute('aria-pressed', String(all)); b.classList.toggle('wdx-is-worn', all);
+    }
+  }
+  function wearUniform(id) {
+    const s = POLICE.SETS.find(x => x[0] === id);
+    if (!s || !ctx.looks || typeof ctx.looks.wear !== 'function') return;
+    const [, who, name, kits] = s;
+    previewOff();
+    picked[who] = new Set([...(picked[who] || []), ...kits.map(k => k[0])]);
+    ctx.looks.wear({id: `police:${id}`, who, source: 'story', name: tr(name), outfit: {who, kits, allowUnwritten: true, untested: true}});
+  }
+
   // reflect the builder's outcome for pieces on view: a refused or experimental tried-on piece shows its honest line
   function markWorn() {
     if (!box || !ctx.builder || typeof ctx.builder.status !== 'function') return;
-    const codes = {};
+    const codes = {}, on = {lucia: new Set(wornKits('lucia').map(k => k[0])), jason: new Set(wornKits('jason').map(k => k[0]))};
     try { for (const w of ['lucia', 'jason']) for (const b of (ctx.builder.blockers ? ctx.builder.blockers(w) : []) || []) for (const id of (b.ids || [])) codes[id] = b.code; } catch { /* none */ }
     for (const t of box.querySelectorAll('[data-wdx-oc-try]')) {
       const id = t.dataset.wdxId, w = t.dataset.wdxWho, limit = t.querySelector('[data-wdx-oc-limit]');
+      const worn = !!on[w] && on[w].has(id);
+      t.classList.toggle('wdx-is-worn', worn);
+      t.setAttribute('aria-selected', String(worn));
       let st = 'unknown';
       try { st = ctx.builder.status(id, w) || 'unknown'; } catch { st = 'unknown'; }
-      const code = codes[id], msg = code && LIMIT_MSG[code] ? tr(LIMIT_MSG[code]) : (st === 'refused' ? tr('This one can’t be written to your save.') : '');
+      const code = codes[id], msg = code && LIMIT_MSG[code] ? tr(LIMIT_MSG[code]) : (worn && st === 'refused' ? tr('This one can’t be written to your save.') : '');
       if (limit) { if (msg) { limit.textContent = msg; limit.hidden = false; limit.dataset.wdxState = st; } else { limit.textContent = ''; limit.hidden = true; } }
     }
   }
@@ -286,7 +362,8 @@ export function create(ctx = {}) {
       for (const h of [...set]) if (!(h in stateOf)) set.delete(h);   // reconcile: drop any the builder no longer has on
       const requested = [...set].filter(h => !already.has(h));        // the NPC pieces this picker is asking to wear
       const withData = requested.filter(h => offer.has(h));           // has a render-cache entry
-      const noData = requested.filter(h => !offer.has(h));            // no entry: can never draw on a retail console
+      const own = h => { try { return !!ctx.data?.item?.(h, who); } catch { return false; } };
+      const noData = requested.filter(h => !offer.has(h) && !own(h));  // no entry, not one of the character's own: can never draw on a retail console
       const cap = Number.isInteger(w.cap) ? w.cap : 0;
       const free = Number.isInteger(w.free) ? Math.max(0, w.free) : cap;
       const canWrite = exp && w.on === true;
@@ -303,8 +380,9 @@ export function create(ctx = {}) {
   function drawWear(view) {
     const tray = box && box.querySelector('[data-wdx-oc-wear]');
     if (!tray) return;
-    if (!view) { tray.hidden = true; tray.innerHTML = ''; return; }
-    const who = charFilter === 'both' ? curWho() : (charFilter || curWho());
+    const who = charFilter === 'both' ? curWho() : (charFilter || curWho()), some = x => (x || []).length > 0;
+    // the Police section speaks up only once a piece is on that needs it
+    if (!view || POLICE && !some(view[who]?.placed) && !some(view[who]?.overBudget) && !some(view[who]?.noData)) { tray.hidden = true; tray.innerHTML = ''; return; }
     const v = view[who] || {}, name = NAME_OF[who] || tr('This character');
     const other = who === 'lucia' ? 'jason' : 'lucia', ov = view[other] || {};
     const plural = (n, one, many) => tr(n === 1 ? one : many, n);
@@ -359,7 +437,10 @@ export function create(ctx = {}) {
     const onNow = wornKits(w).some(k => k[0] === id);
     if (!picked[w]) picked[w] = new Set();
     if (onNow) picked[w].delete(id); else picked[w].add(id);
-    emit('item:try', {id, who: w, force: true, skin: skinFull(id, w)});
+    // a piece that is on comes off (as in Your wardrobe); a police piece goes on in the state its officer wears it in
+    const row = POLICE && POLICE.PIECES.find(p => p[0] === id && p[1] === w);
+    if (onNow) emit('item:try', {id, who: w, off: true});
+    else emit('item:try', {id, who: w, force: true, skin: skinFull(id, w), ...(row ? {state: row[2]} : {})});
     setTimeout(markWorn, 0);
   }
   function previewOn(id, who) {
@@ -389,6 +470,8 @@ export function create(ctx = {}) {
     if (c) { charFilter = c.dataset.wdxOcChar; const w = charFilter; if (w !== 'both') ensureWho(w).then(() => { cat = {lucia: null, jason: null}; draw(); toResults(); }); else { draw(); toResults(); } return; }
     if (e.target.closest && e.target.closest('[data-wdx-oc-qclear]')) { q = ''; const i = box.querySelector('[data-wdx-oc-q]'); if (i) i.value = ''; box.querySelector('[data-wdx-oc-qx]').hidden = true; draw(); return; }
     if (e.target.closest && e.target.closest('[data-wdx-oc-addtry]')) { if (HEX8.test(addHash)) tryOn(addHash, curWho()); return; }
+    const u = e.target.closest && e.target.closest('[data-wdx-oc-set]');
+    if (u) { wearUniform(u.dataset.wdxOcSet); return; }
     const t = e.target.closest && e.target.closest('[data-wdx-oc-try]');
     if (t) { tryOn(t.dataset.wdxId, t.dataset.wdxWho); }
   }
@@ -407,27 +490,54 @@ export function create(ctx = {}) {
     // intros and the red warning tucked into the app's own "How it works" folds, the character toggle, the search, the
     // category cards and the add-by-code fold) stays on top; the windowed tile grid gets the rest of the panel as one
     // smooth scroll, so there are no nested scroll strips and the clothes are the hero.
-    el.insertAdjacentHTML('beforeend', `<div class="wdx-oc" data-wdx-oc-root hidden>
-      <div class="wdx-oc-top">
-        <p class="wdx-oc-lead">Every clothing item in the game, other characters’ pieces included. Try one on, or add a code.</p>
-        <div class="wdx-oc-meta">
-          <details class="wd3-fold wdx-oc-fold"><summary>${icon('chevron-down')}<span>How it works</span></summary>
-            <div class="wd3-fold-body">
-              <p>Every clothing item in the game, other characters’ pieces included. Try one on, or paste any item code below. Some have no 3D model yet. You can force a piece the game did not give you, so please read the warning below.</p>
-              <p>These are NPC-only and other non-shop garments, so a piece can be experimental and may not show in the game yet. A forced NPC piece only applies when you turn on Try NPC-only clothes in Wear it now.</p>
-            </div>
-          </details>
-          <details class="wd3-fold wdx-oc-fold wdx-oc-cautionfold"><summary>${icon('sign-caution')}<span>Warning: forcing a piece the game did not give you</span></summary>
-            <div class="wd3-fold-body">
-              <p>This can make the outfit not show in the game, load a default look or a wrong skin, not carry to a console, or in rare cases stop a save loading. It is best effort from community data, it changes the bytes in your save, and it is not tested on a console. Keep a backup first.</p>
-            </div>
-          </details>
-        </div>
-        <div class="wdx-oc-chars" data-wdx-oc-chars role="group" aria-label="Character">${CHARS.map(([k, l]) => `<button type="button" class="wdx-oc-charb" data-wdx-oc-char="${k}" aria-pressed="false">${esc(l)}</button>`).join('')}</div>
-        <div class="wdx-oc-search">${icon('search', 'wdx-oc-sicon')}
-          <input type="search" class="wdx-oc-q" data-wdx-oc-q placeholder="Search every piece" aria-label="Search every piece" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    const searchHtml = label => `<div class="wdx-oc-search">${icon('search', 'wdx-oc-sicon')}
+          <input type="search" class="wdx-oc-q" data-wdx-oc-q placeholder="${label}" aria-label="${label}" autocomplete="off" spellcheck="false" enterkeyhint="search">
           <button type="button" class="wdx-oc-qx" data-wdx-oc-qx aria-label="Clear the search" hidden>${icon('x')}</button>
+        </div>`;
+    if (POLICE) el.insertAdjacentHTML('beforeend', `<div class="wdx-oc wdx-oc-police" data-wdx-oc-root hidden>
+      <div class="wdx-oc-top">
+        ${searchHtml('Search police wear')}
+        <div class="wdx-oc-cats" data-wdx-oc-filters role="group" aria-label="Category"></div>
+        <div class="wdx-oc-wear" data-wdx-oc-wear role="status" hidden></div>
+        <section class="wdx-oc-sets" data-wdx-oc-sets aria-labelledby="wdx-oc-sets-h" hidden>
+          <h4 id="wdx-oc-sets-h">Uniforms</h4>
+          <ul data-wdx-oc-setlist></ul>
+          <button type="button" class="wdx-oc-play" data-wdx-chars data-wdx-chars-find="police">${icon('user')}<span class="wdx-oc-settxt"><span class="wdx-oc-name">Play as a police officer</span><span class="wdx-oc-hash">Pick one of the game’s own officers as your character’s look</span></span>${icon('chevron-right')}</button>
+        </section>
+        <h4 class="wdx-oc-ph">Pieces</h4>
+      </div>
+      <div class="wdx-oc-grid" data-wdx-oc-scroll>
+        <div class="wdx-oc-space" data-wdx-oc-space role="grid" aria-label="Police wear"></div>
+        <p class="wdx-oc-empty" data-wdx-oc-empty hidden>Nothing matches. Try fewer words, another category or fewer filters.</p>
+      </div>
+      <details class="wd3-fold wdx-oc-fold wdx-oc-more"><summary>${icon('chevron-down')}<span>How it works</span></summary>
+        <div class="wd3-fold-body">
+          <p>A uniform replaces the whole outfit, a piece goes on over what is worn. Undo brings the old outfit back.</p>
+          <p>Some officers in the game wear a shirt that is part of their body. That one can’t be taken over, so the uniforms here use the closest real shirt.</p>
+          <p>Many of these pieces belong to other characters. They are experimental and not tested on a console yet, so keep a backup of your save.</p>
         </div>
+      </details>
+    </div>`);
+    // what the tab is and its warning: over the clothes, in the studio under them (there the tab's name says it)
+    const intro = `<p class="wdx-oc-lead">Every clothing item in the game, other characters’ pieces included. Try one on, or add a code.</p>
+    <div class="wdx-oc-meta">
+      <details class="wd3-fold wdx-oc-fold"><summary>${icon('chevron-down')}<span>How it works</span></summary>
+        <div class="wd3-fold-body">
+          <p>Every clothing item in the game, other characters’ pieces included. Try one on, or paste any item code below. Some have no 3D model yet. You can force a piece the game did not give you, so please read the warning below.</p>
+          <p>These are NPC-only and other non-shop garments, so a piece can be experimental and may not show in the game yet. A forced NPC piece only applies when you turn on Try NPC-only clothes in Wear it now.</p>
+        </div>
+      </details>
+      <details class="wd3-fold wdx-oc-fold wdx-oc-cautionfold"><summary>${icon('sign-caution')}<span>Warning: forcing a piece the game did not give you</span></summary>
+        <div class="wd3-fold-body">
+          <p>This can make the outfit not show in the game, load a default look or a wrong skin, not carry to a console, or in rare cases stop a save loading. It is best effort from community data, it changes the bytes in your save, and it is not tested on a console. Keep a backup first.</p>
+        </div>
+      </details>
+    </div>`;
+    if (!POLICE) el.insertAdjacentHTML('beforeend', `<div class="wdx-oc" data-wdx-oc-root hidden>
+      <div class="wdx-oc-top">
+        ${host.studio ? '' : intro}
+        <div class="wdx-oc-chars" data-wdx-oc-chars role="group" aria-label="Character">${CHARS.map(([k, l]) => `<button type="button" class="wdx-oc-charb" data-wdx-oc-char="${k}" aria-pressed="false">${esc(l)}</button>`).join('')}</div>
+        ${searchHtml('Search every piece')}
         <div class="wdx-oc-cats" data-wdx-oc-filters role="group" aria-label="Category"></div>
         <details class="wd3-fold wdx-oc-fold wdx-oc-addfold"><summary>${icon('chevron-down')}<span>Add any item</span></summary>
           <div class="wd3-fold-body">
@@ -445,8 +555,9 @@ export function create(ctx = {}) {
         <p class="wdx-oc-empty" data-wdx-oc-empty hidden>Nothing matches. Try fewer words, another category or fewer filters.</p>
         <p class="wdx-oc-loading" data-wdx-oc-loading>Loading the wardrobe…</p>
       </div>
+      ${host.studio ? intro : ''}
     </div>`);
-    box = el.querySelector('[data-wdx-oc-root]');
+    box = el.lastElementChild;                             // this view's own (NPC clothes and Police share the panel)
     scroller = box;                                        // onescroll-168: the panel root is the single scroll region
     gridBox = box.querySelector('[data-wdx-oc-scroll]');
     spaceEl = box.querySelector('[data-wdx-oc-space]');
@@ -459,19 +570,19 @@ export function create(ctx = {}) {
     on(spaceEl, 'pointerout', onOut);
     if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => schedule()); ro.observe(scroller); offs.push(() => ro.disconnect()); }
     if (bus) {
-      offs.push(bus.on('char:change', () => { if (!charFilter || charFilter !== 'both') { previewOff(); q = ''; const i = box && box.querySelector('[data-wdx-oc-q]'); if (i) i.value = ''; } if (active) draw(); }));
+      offs.push(bus.on('char:change', () => { if (charFilter !== 'both') { if (charFilter) charFilter = curWho(); previewOff(); q = ''; const i = box && box.querySelector('[data-wdx-oc-q]'); if (i) i.value = ''; } if (active) draw(); }));
       offs.push(bus.on('host:update', () => { cat = {lucia: null, jason: null}; if (active) draw(); }));
       offs.push(bus.on('check:result', () => { if (active) markWorn(); }));
-      offs.push(bus.on('outfit:change', () => { if (active) { markWorn(); syncWear(); } }));
+      offs.push(bus.on('outfit:change', () => { if (active) { markWorn(); markSets(); syncWear(); } }));
     }
   }
   async function activate() {
     active = true;
     if (box) box.hidden = false;
-    charFilter = charFilter || curWho();
+    if (!POLICE) charFilter = charFilter || curWho();
     if (!manifest() && typeof host.loadModels3d === 'function') { try { host.loadModels3d(); } catch { /* the page says why */ } }
     // real item names: load the shipped index once, then rebuild the catalogue and redraw so hashes turn into names
-    if (!NAMES) { try { loadNames().then(() => { cat = {lucia: null, jason: null}; if (active) draw(); }).catch(() => {}); } catch { /* hashes then */ } }
+    if (!NAMES && !POLICE) { try { loadNames().then(() => { cat = {lucia: null, jason: null}; if (active) draw(); }).catch(() => {}); } catch { /* hashes then */ } }
     try { if (ctx.data && ctx.data.load && !(ctx.data.ready && ctx.data.ready(curWho()))) await ctx.data.load(curWho()); } catch { /* icons then */ }
     draw();
   }

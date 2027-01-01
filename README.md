@@ -74,6 +74,17 @@ Solana (SOL):            hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6
 
 ---
 
+## What's New in `v1.70.0`
+
+- **Synced Step 2 features from upstream Save Garage `v1.70.0`** (while keeping Retail PS5 / Discord / VIP / Safety bloat out):
+  - **Map builder (Experimental):** 3D stunt/race studio (`1,132` objects, `13` ready stunt maps, test drive, street-race ramps, share codes).
+  - **New Wardrobe Studio:** `43` Police uniforms (`360+` pieces), `449` NPC hairstyles, `74` make-ups, `82` nail sets, `44` skin tones, `1,184` crowd NPC bodies, `My outfits`, and multi-outfit drawing-data fixes.
+  - **Car Editor Studio & Homes:** Underglow, window/light tints & `176` model bulbs without imported 3D files, body paint & rim colours, `6` corrected Standout Vehicles + `84` liveries, police-spec customization, Jason's restored house + remove-homes option, and duplicate car.
+  - **Completion, World & Story fixes:** Race trials, track races, magazine/poster scans, Season switcher, Days later (`+1–30`), no hunger/tiredness/fitness loss, stronger vest armour, Moses/Wyman/VCIA/Skunk Apeology/Buddy/Cellerica/Growler/Dumpster Lawyer fixes, **Hungarian** (17th language), and responsive folding Step 2 section bar.
+- **Direct-LAN PS5 hardening:** Default-route NIC priority + virtual-adapter deprioritization in Wi-Fi radar, faster parallel TCP port sweep, and `12 s` startup health wait for Payload Manager cold starts (plus `v1.69.6` pure `clang-18` ELF & `8084`/`9021` auto port recovery).
+
+---
+
 ## Why JB-PS5?
 
 - **Direct LAN (`:9024`):** Your saves and `keys.json` never leave your home network.

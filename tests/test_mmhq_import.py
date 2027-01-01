@@ -78,17 +78,17 @@ class Import(unittest.TestCase):
         """Import src as the route does (data: the data folder is known, as it always is in the app) and wait for it."""
         mmhq.start(str(src), str(self.ui), self.data if data else None)
         for _ in range(1000):
-            st = mmhq.status(str(self.ui))
+            st = mmhq.status(str(self.ui), self.data if data else None)
             if st['state'] != 'running':
                 return st
             time.sleep(0.01)
         self.fail('the import did not end')
 
     def index(self):
-        return json.loads((self.ui / 'mm-hq' / 'index.json').read_text('utf-8'))
+        return json.loads((Path(mmhq.where(self.ui, self.data)) / 'index.json').read_text('utf-8'))
 
     def held(self):
-        d = self.ui / 'mm-hq'
+        d = Path(mmhq.where(self.ui, self.data))
         return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
 
 
@@ -108,7 +108,7 @@ class Colours(Import):
         idx = self.index()
         self.assertEqual(idx['colours'], self.GOOD, 'the two real colours, in their order; every other one dropped')
         self.assertEqual(idx['paint'], {'growler': {'P': '101010', 'S': ''}}, 'a bad layer is left empty, a car with no real one left out')
-        text = (self.ui / 'mm-hq' / 'index.json').read_text('utf-8')
+        text = (self.data / 'mm-hq' / 'index.json').read_text('utf-8')
         for bit in ('<a ', 'onerror', 'position:fixed', 'example.invalid'):
             self.assertNotIn(bit, text)
 
@@ -215,8 +215,8 @@ class DataFolder(Import):
         self.assertEqual(st['result']['imported'], {'parts': 1, 'rims': 0, 'tyres': 0, 'plates': 0, 'textures': 1, 'cars': 1, 'files': 5})
         self.assertEqual(self.held(), ['growler.glb', 'growler.opts.json', 'growler_parts.opts.json', 'index.json', 'part_1.glb',
                                        'search.json', 'skin.webp'])
-        self.assertEqual((self.ui / 'mm-hq' / 'growler.glb').read_bytes(), glb())
-        again = self.run_import(self.ui / 'mm-hq')          # the web folder's own files, read again: nothing is copied
+        self.assertEqual((self.data / 'mm-hq' / 'growler.glb').read_bytes(), glb())
+        again = self.run_import(pack)                       # the same files once more: nothing is copied
         self.assertEqual((again['state'], again['result']['kept']), ('done', 5), again)
         st = self.run_import(pack, data=False)              # mmhq.start without a data folder, as before
         self.assertEqual(st['state'], 'done', st)
@@ -246,8 +246,72 @@ class DataFolder(Import):
                 time.sleep(0.01)
         self.assertEqual(mmhq.status(str(self.ui))['state'], 'done')
         self.assertIn('growler.glb', self.held())
+        self.assertFalse((self.ui / 'mm-hq').exists())                # 1.70.0: nothing goes into the app's own folder
         # the page has words for it already (ST_IMP_ERR): no new text
         self.assertIn("cant_read: 'That folder can’t be read.'", APP_JS.read_text('utf-8'))
+
+
+class Place(Import):
+    """1.70.0 (Discord, a71g: OSError(30, 'Read-only file system')): the files are in the data folder, an earlier
+    version's come over, and the page's mm-hq/<file> is answered from there."""
+
+    def old(self, *parts):
+        d = self.tmp.joinpath(*parts) / 'mm-hq'
+        return write(d, {**car_files(), 'index.json': b'{"cars": {"growler": {}}, "files": ["growler.glb"]}'})
+
+    def test_an_app_folder_that_cannot_be_written(self):
+        self.ui.chmod(0o555)
+        self.addCleanup(self.ui.chmod, 0o755)
+        st = self.run_import(write(self.tmp / 'pack', car_files()))
+        self.assertEqual((st['state'], st['have']['cars']), ('done', 1))
+        self.assertTrue((self.data / 'mm-hq' / 'growler.glb').is_file())
+
+    def test_the_files_of_an_earlier_version(self):
+        for parts in (('app', 'ui'), ('.update', 'previous', 'app', 'ui'), ('.app.previous', 'ui')):
+            with self.subTest(parts=parts):
+                d = self.old(*parts)
+                self.assertTrue(mmhq.adopt(self.ui, self.data))
+                self.assertTrue((self.data / 'mm-hq' / 'growler.glb').is_file())
+                self.assertTrue((d / 'growler.glb').is_file())            # the old folder stays as it was
+                self.assertFalse(mmhq.adopt(self.ui, self.data))          # only once
+                shutil.rmtree(d)
+                shutil.rmtree(self.data / 'mm-hq')
+        self.assertFalse(mmhq.adopt(self.ui, self.data))
+
+    def test_an_import_adds_to_them(self):
+        self.old('app', 'ui')
+        (self.ui / 'mm-hq' / 'part_old.glb').write_bytes(b'x')
+        self.run_import(write(self.tmp / 'pack', car_files()))
+        self.assertIn('part_old.glb', self.held())
+        self.assertEqual(Path(mmhq.where(self.ui, self.data)), self.data / 'mm-hq')
+
+    def test_read_from_the_old_place_until_then(self):
+        d = self.old('app', 'ui')
+        self.assertEqual(Path(mmhq.where(self.ui, self.data)), d)
+
+    def test_the_page_gets_only_the_car_files(self):
+        self.run_import(write(self.tmp / 'pack', car_files()))
+        from http.server import ThreadingHTTPServer
+        import threading
+        import urllib.error
+        import urllib.request
+        with patch.object(app, 'UI', self.ui), patch.object(app, 'DATA', self.data):
+            srv = ThreadingHTTPServer(('127.0.0.1', 0), app.H)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            self.addCleanup(srv.server_close)
+            self.addCleanup(srv.shutdown)
+            base = 'http://127.0.0.1:%d/' % srv.server_address[1]
+
+            def status(p):
+                try:
+                    with urllib.request.urlopen(base + p, timeout=10) as r:
+                        return r.status
+                except urllib.error.HTTPError as e:
+                    return e.code
+            self.assertEqual(status('mm-hq/growler.glb'), 200)
+            self.assertEqual(status('mm-hq/index.json'), 200)
+            for p in ('mm-hq/../config.json', 'mm-hq/%2e%2e/config.json', 'mm-hq/..%2fconfig.json', 'mm-hq/x.txt', 'mm-hq/', 'config.json'):
+                self.assertEqual(status(p), 404, p)
 
 
 # The studio's own code, cut out of ui/app.js and run with the colours a pack could hold.
@@ -276,11 +340,12 @@ out.dots = [dot('aBc123'), ...BAD.map(v => dot(v))];
 // 4. a list of colours as the studio draws it (stLightList: rows with a dot, or the grid of swatches)
 const opts = [[1, 'Good', '00ff00'], ...BAD.filter(v => v).map((v, i) => [10 + i, 'Bad ' + i, v])];
 while (opts.length < 8) opts.push([50 + opts.length, 'More', '123456']);
-const stLightList = new Function('ST', 'ST_LIGHT', 'ST_PAINT_GRP', 'ST_DOOR_GRP', 'stLightNow', 'stLightFor', 'stLightSaved', 'stLightNone',
+const stLightList = new Function('ST', 'ST_LIGHT', 'ST_PAINT_GRP', 'ST_RIM_GRP', 'ST_DOOR_GRP', 'stLightNow', 'stLightFor', 'stLightSaved', 'stLightNone',
   'stLightOpts', 'stDoorIs', 'T', 'esc', 'mmHex', 'ic', 'nf', 'pmWrites',
+  'stOptT', 'stPaintHead',
   take('function stLightList(s, car, M) {', '\n  // ') + '; return stLightList;');
-const draw = swList => stLightList({light: 'gA', swList}, [['Tints', 'A note.', [['gA', 'Glass tint']]]], ['', '', []], ['', '', []],
-  () => ({w: 1}), () => opts, () => [1], () => 'Not set', () => opts, () => false, T, esc, mmHex, n => `<i-${n}>`, new Intl.NumberFormat('en'), () => true)
+const draw = swList => stLightList({light: 'gA', swList}, [['Tints', 'A note.', [['gA', 'Glass tint']]]], ['', '', []], ['', '', []], ['', '', []],
+  () => ({w: 1}), () => opts, () => [1], () => 'Not set', () => opts, () => false, T, esc, mmHex, n => `<i-${n}>`, new Intl.NumberFormat('en'), () => true, T, r => r[1])
   ({file: 'f'}, {kind: 'car'}, {});
 out.grid = draw(false);
 out.rows = draw(true);
@@ -330,7 +395,7 @@ class Page(unittest.TestCase):
     def test_every_swatch_of_the_car_files_goes_through_the_check(self):
         js = APP_JS.read_text('utf-8')
         sinks = re.findall(r'--sw:#\$\{([^}]*)\}', js)
-        self.assertEqual(len(sinks), 9)
+        self.assertEqual(len(sinks), 8)
         for s in sinks:
             self.assertTrue(s.startswith('mmHex('), s)
 

@@ -837,6 +837,15 @@ REWORDED = {'Save Garage holds your turn for {0} more minutes.',
             'When GarlicSaves is overloaded or coming back from an outage, Save Garage players take turns instead of all asking at once, so it doesn’t get swamped and everyone gets through sooner. Only a ticket goes to savegarage.dev: no save, no key request, no account and no sign-in. If the line can’t be reached, Save Garage goes to GarlicSaves directly, as before.'}
 SMART = json.loads((Path('/home/helm/projects/gta-6-save/dev_scratch/i18n/smartline_157/keys.json')).read_text('utf-8')) \
     if Path('/home/helm/projects/gta-6-save/dev_scratch/i18n/smartline_157/keys.json').exists() else []
+# 1.70.0: the limit's text no longer promises that it passes within a minute (on 24 and 25 Dec 2026 it lasted for hours)
+SMART = ['GarlicSaves limits how much one sign-in can ask for, and yours reached that limit. The limit lifts by itself, but on '
+         'a very busy day it can come back for hours. Your saves are safe on this computer.'
+         if k.startswith('GarlicSaves lets each sign-in send only so many jobs a minute') else k for k in SMART]
+
+# 1.70.0 (hiddenagenda724, Discord: "I signed in once"): "Your sign-in reached" was read as a number of sign-ins
+SMART = [k.replace('Your sign-in reached GarlicSaves’ limit', 'You’ve reached GarlicSaves’ limit')
+         .replace('You’ve reached GarlicSaves’ limit for now', 'You’ve reached GarlicSaves’ limit')
+         .replace('You’ve reached GarlicSaves’ limit', 'You’ve reached GarlicSaves’ limit for now') for k in SMART]
 
 
 # 02-research.md: the ETA range, the limit warning, slow keys and the line-not-answering note

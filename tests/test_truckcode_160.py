@@ -155,7 +155,7 @@ class ShareWhatThePageShows(unittest.TestCase):
 
     def test_the_page_sends_its_edit(self):
         js = UI.read_text('utf-8')
-        i = js.index("if (a === 'vsh-copy' || a === 'vsh-file' || a === 'vsh-all') {")
+        i = js.index("if (a === 'vsh-copy' || a === 'vsh-file' || a === 'vsh-all' || a === 'vsh-dup') {")
         body = js[i:js.index("if (a === 'vsh-read')", i)]
         self.assertIn('gaEdit(g)', body)
         self.assertIn('garage: edit', body)

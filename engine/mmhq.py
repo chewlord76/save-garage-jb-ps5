@@ -1,5 +1,5 @@
-# EXPCODES' FORK: not part of Save Garage by NotHGM. Import 3D models (the optional high-quality car files in ui/mm-hq).
-"""Import 3D models (expcodes' fork): bring a folder or a zip of high-quality car files into <ui>/mm-hq and build its index.
+# EXPCODES' FORK: not part of Save Garage by NotHGM. Import 3D models (the optional high-quality car files on this computer).
+"""Import 3D models (expcodes' fork): bring a folder or a zip of high-quality car files into <data>/mm-hq and build its index.
 
 THE FOLDER OR ZIP
   The player picks a folder or a .zip on this computer that holds the car files. Three layouts are read:
@@ -12,13 +12,19 @@ THE FOLDER OR ZIP
   name never carries a folder, so a zip can't write outside mm-hq.
 
 WHAT IT DOES
-  From a folder each file is hard-linked into <ui>/mm-hq (no second copy when both are on one drive), else copied;
+  From a folder each file is hard-linked into <data>/mm-hq (no second copy when both are on one drive), else copied;
   from a zip it is unpacked there. Files already there stay, so a second import adds to the first. Then
   mm-hq/index.json is written: the cars that have a body and both of their lists, every file name, the rims' paint
   zones, which paint zone a respray category colours, and for each fitment and handling kind the car with the longest
   list of it (so another car can borrow it). The factory paint and the named colours come from the vehicle table
   (gta6-table.json) when the folder, its parent or the zip has one; else from an index.json that came with the files
   (a copied or zipped mm-hq folder); else the ones of an earlier import are kept.
+
+WHERE THE FILES ARE (1.70.0)
+  In Save Garage's data folder. Up to 1.69 they were in the app's own <ui>/mm-hq, which can't be written on a Mac that
+  runs Save Garage from the disk image or a protected folder (Discord: "OSError(30, 'Read-only file system')"), and
+  which an update takes away with the old version. The page still asks for mm-hq/<file>: engine/app.py looks in where().
+  adopt() brings the files of an earlier version over once, from <ui>/mm-hq or from the version the update kept.
 
 Local only: no network, and the picked folder or zip is only read.
 """
@@ -30,6 +36,7 @@ import string
 import threading
 import time
 import zipfile
+from pathlib import Path
 
 NAME = re.compile(r'[a-z0-9_]+(\.opts)?\.(glb|json|webp|png)')   # png: the game's print pictures (tyre decals, aircraft liveries)
 MADE = ('index.json', 'search.json')      # written here from the car files: never taken as car files themselves
@@ -255,6 +262,54 @@ def _put(src, out):
         shutil.copyfile(src, tmp)
         os.replace(tmp, out)
         return 'copy'
+
+
+def _store(ui, data=None):
+    """The folder an import writes to: <data>/mm-hq, or <ui>/mm-hq without a data folder (tests, tools)."""
+    return os.path.join(str(data or ui), 'mm-hq')
+
+
+def where(ui, data=None):
+    """The folder the page's mm-hq/<file> comes from: the data folder's once it has an index, else the one an earlier
+    version left in the app's own folder."""
+    own, old = _store(ui, data), _store(ui)
+    return own if os.path.isfile(os.path.join(own, 'index.json')) or not os.path.isfile(os.path.join(old, 'index.json')) else old
+
+
+def _older(ui):
+    """The mm-hq folders an earlier version may have left: in the app's folder, and in the version the update kept
+    (engine/bootstrap.py: <install>/.update/previous or backup; Linux: .<name>.previous or backup next to the folder)."""
+    ui = Path(os.path.abspath(str(ui)))
+    out = [ui / 'mm-hq']
+    for up in list(ui.parents)[:5]:
+        rel = ui.relative_to(up)
+        for kept in ('previous', 'backup'):
+            out += [up / '.update' / kept / rel / 'mm-hq', up.parent / ('.%s.%s' % (up.name, kept)) / rel / 'mm-hq']
+    return [p for p in out if (p / 'index.json').is_file()]
+
+
+ADOPT = threading.Lock()
+
+
+def adopt(ui, data):
+    """Bring the files of an earlier version into the data folder, once: hard links where the drive allows, else copies.
+    index.json comes last, so a run cut short starts again and the page never reads half a set. True when files came."""
+    with ADOPT:
+        own = _store(ui, data)
+        if not data or os.path.isfile(os.path.join(own, 'index.json')):
+            return False
+        for old in _older(ui):
+            try:
+                names = [e.name for e in os.scandir(old) if NAME.fullmatch(e.name) and e.is_file()]
+                os.makedirs(own, exist_ok=True)
+                for n in sorted(names, key=lambda n: n in MADE):
+                    if n != 'index.json':
+                        _put(os.path.join(old, n), os.path.join(own, n))
+                _put(os.path.join(old, 'index.json'), os.path.join(own, 'index.json'))
+                return True
+            except OSError:                     # a full disk, or the folder went away: tried again at the next start
+                continue
+        return False
 
 
 def _load(path):
@@ -548,7 +603,8 @@ def _run(folder, ui, data=None):
         srcs = [] if got['zip'] or not data else list(got['files'].values())
         if any(_inside(p, data) for p in {os.path.dirname(s) for s in srcs} | {s for s in srcs if os.path.islink(s)}):
             raise ImportError_('cant_read')
-        dst = os.path.join(str(ui), 'mm-hq')
+        adopt(ui, data)                         # what is there already stays: an import adds to it
+        dst = _store(ui, data)
         os.makedirs(dst, exist_ok=True)
         z = zipfile.ZipFile(got['zip']) if got['zip'] else None
         todo = sorted(got['files'].items())
@@ -589,9 +645,9 @@ def _run(folder, ui, data=None):
 
 
 def start(folder, ui, data=None):
-    """Start importing a folder or a zip into <ui>/mm-hq on a thread; status() follows it. data: Save Garage's data
+    """Start importing a folder or a zip into <data>/mm-hq on a thread; status() follows it. data: Save Garage's data
     folder (config.json with the sign-in, the saves, the pairings). Nothing in it is ever imported: every file here ends
-    up in the web folder, where the page can read it, so a folder or zip that is the data folder or lies in it is
+    up where the page can read it, so a folder or zip that is the data folder or lies in it is
     refused as one that can't be read, and so is one whose files turn out to lie in it (_run)."""
     folder = os.path.abspath(os.path.expanduser(str(folder or '').strip().strip('"')))
     if not os.path.isdir(folder) and not is_zip(folder):
@@ -606,17 +662,17 @@ def start(folder, ui, data=None):
         JOB.update(state='running', stage='scan', done=0, total=0, error='', source=folder, result=None, started=time.time())
         JOB.pop('detail', None)
     threading.Thread(target=_run, args=(folder, ui, data), name='mmhq-import', daemon=True).start()
-    return status(ui)
+    return status(ui, data)
 
 
-def status(ui):
-    """The import now (state idle / running / done / error) and what <ui>/mm-hq holds."""
+def status(ui, data=None):
+    """The import now (state idle / running / done / error) and what mm-hq holds."""
     with LOCK:
         out = {k: JOB.get(k) for k in ('state', 'stage', 'done', 'total', 'error', 'detail', 'source', 'result')}
     have = {'cars': 0, 'files': 0}
     if out['state'] != 'running':
         try:
-            idx = _load(os.path.join(str(ui), 'mm-hq', 'index.json'))
+            idx = _load(os.path.join(where(ui, data), 'index.json'))
             have = {'cars': len(idx.get('cars') or {}), 'files': len(idx.get('files') or [])}
         except (OSError, ValueError, AttributeError):
             pass

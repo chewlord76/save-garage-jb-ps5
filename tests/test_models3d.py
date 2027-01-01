@@ -213,7 +213,8 @@ class Endpoints(unittest.TestCase):
                    'data-form="ip"': "dataset.form !== 'ip'", 'data-ah-form': "matches?.('[data-ah-form]')",
                    'data-addc-form': "matches?.('[data-addc-form]')", 'data-ic-form': 'dataset.icForm !== undefined',
                    'data-eq-form': 'dataset.eqForm !== undefined', 'data-wdx-lk-rename': 'dataset?.wdxLkRename',
-                   'data-wdx-lk-form': 'dataset?.wdxLkForm !== undefined'}
+                   'data-wdx-lk-form': 'dataset?.wdxLkForm !== undefined',
+                   'data-myo-form': "closest?.('[data-myo-form]')"}
         forms, listeners = [], ''
         for f in sorted((ROOT / 'ui').rglob('*')):
             if f.suffix not in ('.js', '.html') or 'vendor' in f.parts:
@@ -222,8 +223,8 @@ class Endpoints(unittest.TestCase):
             forms += re.findall(r'<form\b[^>]*>', src)
             for gone in ('.submit(', 'requestSubmit', 'formAction', 'formaction'):
                 self.assertNotIn(gone, src, f.name)
-            listeners += ''.join(re.findall(r"addEventListener\('submit', e => \{.*?\n  \}\);|function onSubmit\(e\) \{.*?\n  \}", src, re.S))
-        self.assertEqual(len(forms), 9)
+            listeners += ''.join(re.findall(r"addEventListener\('submit', (?:async )?e => \{.*?\n  \}\);|function onSubmit\(e\) \{.*?\n  \}", src, re.S))
+        self.assertEqual(len(forms), 10)
         marks = set()
         for tag in forms:
             self.assertIsNone(re.search(r'\s(action|method)=', tag), tag)

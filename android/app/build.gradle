@@ -10,8 +10,8 @@ android {
         applicationId 'io.github.chewlord76.savegarage'
         minSdk 26
         targetSdk 34
-        versionCode 13
-        versionName '1.69.6'
+        versionCode 14
+        versionName '1.70.0'
         ndk {
             abiFilters 'arm64-v8a'
         }

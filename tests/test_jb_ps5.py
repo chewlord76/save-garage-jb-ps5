@@ -746,6 +746,45 @@ class JbPs5Tests(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertEqual(m.group(1), jbps5.PAYLOAD_VERSION)
 
+    def test_local_lan_ips_prefers_default_route_and_deprioritizes_virtual_nics(self):
+        from types import SimpleNamespace
+        import psutil
+
+        fake_ifaces = {
+            'vEthernet (WSL)': [SimpleNamespace(family=socket.AF_INET, address='172.25.16.1')],
+            'VirtualBox Host-Only Network': [SimpleNamespace(family=socket.AF_INET, address='192.168.56.1')],
+            'Wi-Fi': [SimpleNamespace(family=socket.AF_INET, address='10.0.0.25')],
+            'Loopback': [SimpleNamespace(family=socket.AF_INET, address='127.0.0.1')],
+        }
+
+        class FakeUdpSock:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def connect(self, addr):
+                pass
+
+            def getsockname(self):
+                return ('10.0.0.25', 55555)
+
+        real_socket = jbps5.socket.socket
+
+        def fake_socket(family=socket.AF_INET, type=socket.SOCK_STREAM, *a, **kw):
+            if type == socket.SOCK_DGRAM:
+                return FakeUdpSock()
+            return real_socket(family, type, *a, **kw)
+
+        with patch.object(psutil, 'net_if_addrs', return_value=fake_ifaces), \
+                patch.object(jbps5.socket, 'socket', side_effect=fake_socket), \
+                patch.object(jbps5.socket, 'getaddrinfo', return_value=[]):
+            ips = jbps5.local_lan_ips()
+
+        self.assertEqual(ips[0], '10.0.0.25')
+        self.assertEqual(ips, ['10.0.0.25', '192.168.56.1', '172.25.16.1'])
+
 
 if __name__ == '__main__':
     unittest.main()
