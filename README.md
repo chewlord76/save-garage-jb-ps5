@@ -4,8 +4,13 @@
 <p>Edit jailbroken PS5 GTA VI story saves directly over Wi-Fi / LAN — no Data Transfer, no cloud queues, no manual FTP.</p>
 
 <p>
-  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><img alt="Download Latest Release" src="https://img.shields.io/badge/Download-Windows_%2B_Android_%2B_ELF-fa2889?style=for-the-badge&labelColor=1e1b33"></a>
-  <a href="#donations"><img alt="Donate" src="https://img.shields.io/badge/Donate-BTC_%2F_SOL-f7931a?style=for-the-badge&labelColor=1e1b33"></a>
+  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><img alt="Download Latest Release" src="https://img.shields.io/badge/⬇_DOWNLOAD_LATEST_RELEASE-Windows_%2B_Android_%2B_ELF-fa2889?style=for-the-badge&labelColor=1e1b33" height="36"></a>
+</p>
+
+<p>
+  <a href="#donations"><img alt="Donate Bitcoin Taproot" src="https://img.shields.io/badge/₿_DONATE_BITCOIN_(TAPROOT)-f7931a?style=for-the-badge&labelColor=1e1b33" height="34"></a>
+  <a href="#donations"><img alt="Donate Bitcoin SegWit" src="https://img.shields.io/badge/₿_DONATE_BITCOIN_(SEGWIT)-ff943c?style=for-the-badge&labelColor=1e1b33" height="34"></a>
+  <a href="#donations"><img alt="Donate Solana" src="https://img.shields.io/badge/◎_DONATE_SOLANA_(SOL)-14f195?style=for-the-badge&labelColor=1e1b33" height="34"></a>
 </p>
 
 <p>
@@ -45,6 +50,10 @@
    Make your edits, pick the target slot, tick the confirmation checkbox, and click **`Send Save to PS5`**.
 
 **Edited a save somewhere else?** Use **`Send a different save to PS5`** on **1. Get Save** or **3. Send Back** to push any decrypted `SARC####` / `memory.dat` / `.zip` (including Save Garage backups) straight into a PS5 slot unmodified, with device and PS5 backups saved first.
+
+<p align="center">
+  <a href="#donations"><img alt="Support JB-PS5 with Crypto" src="https://img.shields.io/badge/♥_SUPPORT_JB--PS5-DONATE_BTC_%2F_SOL-f7931a?style=for-the-badge&labelColor=1e1b33" height="36"></a>
+</p>
 
 ---
 
@@ -102,6 +111,11 @@ Story mode only. Every edit is labeled **Tested on PS5**, **Experimental**, or *
 | **3D Wardrobe & NPCs** | 3D Wardrobe (up to HD+), unlock all clothes, `4,328+` NPC items, `43` police uniforms, `449` NPC hairstyles, `74` make-ups, `82` nail sets, body sliders, tattoos, `My outfits`, NPC looks/swap, and `SG2-` share codes. |
 | **Guns, Stats & World** | Refill ammo, preview **55 guns in 3D** with finishes/parts, max consumables, 90 named stats, stamina/health/armour/vest, **100% completion** checklist, **62 story cheats**, season/time, **889-region map reveal**, **2D/3D Teleport map**, and 3D **Map builder**. |
 | **Languages & Themes** | **17 languages** (including RTL Arabic and Hungarian), Dark/Light/System themes, accessibility modes, and scalable text. |
+
+<p align="center">
+  <a href="#donations"><img alt="Donate BTC or SOL" src="https://img.shields.io/badge/♥_LIKE_THIS_TOOL%3F-DONATE_BTC_%2F_SOL-fa2889?style=for-the-badge&labelColor=1e1b33" height="36"></a>
+  <a href="https://github.com/chewlord76/save-garage-jb-ps5/releases/latest"><img alt="Download Latest Release" src="https://img.shields.io/badge/⬇_DOWNLOAD-v1.70.1-35c26d?style=for-the-badge&labelColor=1e1b33" height="36"></a>
+</p>
 
 ---
 
@@ -178,6 +192,12 @@ python -m unittest tests.test_jb_send_file tests.test_jb_ps5 tests.test_update_p
 
 ## Donations
 
+<p align="center">
+  <a href="#donations"><img alt="Donate Bitcoin Taproot" src="https://img.shields.io/badge/₿_BITCOIN_(TAPROOT)-bc1pheq3...cyeyz-f7931a?style=for-the-badge&labelColor=1e1b33" height="38"></a>
+  <a href="#donations"><img alt="Donate Bitcoin SegWit" src="https://img.shields.io/badge/₿_BITCOIN_(SEGWIT)-bc1qfpx0...yz3q-ff943c?style=for-the-badge&labelColor=1e1b33" height="38"></a>
+  <a href="#donations"><img alt="Donate Solana" src="https://img.shields.io/badge/◎_SOLANA_(SOL)-hR1Et7i2...Vqk6-14f195?style=for-the-badge&labelColor=1e1b33" height="38"></a>
+</p>
+
 SaveGarage JB-PS5 is **100% free with zero paywalls or ads**. Optional tips support **`chewlord76`** maintaining `chewlord76/save-garage-jb-ps5` (PS5 firmware SDK rebuilds, Payload Manager compatibility, Windows EXE & Android APK releases). Scannable QR codes are built into the app's **Support · Donate** panel.
 
 | Coin / Network | Network Rule | Address |
@@ -185,6 +205,12 @@ SaveGarage JB-PS5 is **100% free with zero paywalls or ads**. Optional tips supp
 | **Bitcoin (Taproot)** | **BTC only** (Bitcoin network) | `bc1pheq3zy87g4lygwwmesyzc7muzk9wtrd3fne6u80sd94g4pr3kfgs9cyeyz` |
 | **Bitcoin (Native SegWit)** | **BTC only** (Bitcoin network) | `bc1qfpx0ufs4tkq5nlkcc9map69ytmtzztl96fyz3q` |
 | **Solana (`SOL`)** | **SOL / SPL** (Solana network) | `hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6` |
+
+```text
+Bitcoin (Taproot):       bc1pheq3zy87g4lygwwmesyzc7muzk9wtrd3fne6u80sd94g4pr3kfgs9cyeyz
+Bitcoin (Native SegWit): bc1qfpx0ufs4tkq5nlkcc9map69ytmtzztl96fyz3q
+Solana (SOL):            hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6
+```
 
 > *Donations above go solely to `chewlord76` — not to NotHGM or upstream Save Garage.*
 
