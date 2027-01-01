@@ -16,6 +16,7 @@
 <p>
   <img alt="PS5 Firmware" src="https://img.shields.io/badge/PS5_FW-%E2%89%A413.60_%2B_14.00%E2%80%9314.42-ff943c?style=flat-square&labelColor=1e1b33">
   <img alt="100% Local LAN" src="https://img.shields.io/badge/LAN-Port_9024-35c26d?style=flat-square&labelColor=1e1b33">
+  <img alt="AI-Written Code Only" src="https://img.shields.io/badge/Code_Policy-AI--Written_Only-fa2889?style=flat-square&labelColor=1e1b33">
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-7d2569?style=flat-square&labelColor=1e1b33"></a>
 </p>
 
@@ -26,6 +27,7 @@
   <a href="#pc-port-exports">PC Ports</a> ·
   <a href="#safety">Safety</a> ·
   <a href="#build-from-source">Build</a> ·
+  <a href="#contributing--ai-only-code-policy">Contributing</a> ·
   <a href="#donations">Donate</a>
 </p>
 
@@ -213,6 +215,14 @@ Solana (SOL):            hR1Et7i2ta7NTZpDMuxKwswFMvK6iqvmdPqNm3VVqk6
 ```
 
 > *Donations above go solely to `chewlord76` — not to NotHGM or upstream Save Garage.*
+
+---
+
+## Contributing & AI-Only Code Policy
+
+> **AI-written code only:** All code in this repository must be **100% AI-written**. **Human-written code is unacceptable** — whether in pull requests, patches, tests, code snippets in issues, or any other code contribution — and will be rejected and closed.
+
+Every pull request must disclose the exact AI tool(s) and model(s) used, list which files/parts they wrote, confirm zero human-written code is included, and include test results. Read **[CONTRIBUTING.md](CONTRIBUTING.md)** and fill out **[.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)**.
 
 ---
 

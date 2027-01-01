@@ -6,6 +6,10 @@ payload).
 
 A pull request touches real saves on jailbroken consoles, so keep changes focused, safe, and thoroughly tested.
 
+> **Policy — AI-Written Code Only:** All code in this repository must be **AI-written only**. **Human-written code
+> is unacceptable** — whether in pull requests, patches, code snippets, tests, or any other code contribution — and
+> will be rejected and closed.
+
 ## Safety notice
 
 - Maintainers of **SaveGarage JB-PS5** **never** ask users to paste random shell commands into PowerShell, Terminal,
@@ -55,10 +59,20 @@ Include exact test results in the PR template:
    and after.
 4. **Screenshots** (before and after) for UI changes.
 
-### AI disclosure
+### AI-written code only (required disclosure)
 
-Using AI tools is fine, as long as it's disclosed honestly in the PR template (none / some / most / all, tool/model,
-affected files, and confirmation that a human reviewed and tested the code).
+**Code in this repository must be AI-written only. Human-written code is unacceptable** — whether in pull requests,
+patches, fixes posted in issues, tests, scripts, or any other code contribution. Any submission containing
+human-written code will be rejected and closed.
+
+Every pull request must complete the AI-only code disclosure section in the PR template:
+
+- confirm that **all (100%)** of the code, tests, and patches are **AI-written** (zero human-written code);
+- state the exact AI tool(s) and model(s) used;
+- list which files and parts they wrote.
+
+Disclosures are checked. Missing/false disclosures or any human-written code will result in the pull request being
+closed.
 
 ## Running from source
 

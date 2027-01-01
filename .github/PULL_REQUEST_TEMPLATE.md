@@ -1,4 +1,5 @@
-<!-- Fill in every section. Never paste a save file, backup ZIP, keys.json, or account ID. -->
+<!-- Fill in every section. All code must be AI-written only — human-written code is unacceptable and will be closed.
+     Never paste a save file, backup ZIP, keys.json, or account ID. -->
 
 ## What this changes
 
@@ -37,23 +38,22 @@ If tested on hardware:
 
 <!-- For UI changes: before and after (Windows and/or Android). -->
 
-## AI use
+## AI-only code disclosure (required)
 
-AI tools used for this pull request (tick one):
+<!-- Code in this repository must be AI-written only. Human-written code is unacceptable and will be closed. -->
 
-- [ ] None
-- [ ] Some
-- [ ] Most
-- [ ] All
+- [ ] **All code, tests, and patches in this pull request are 100% AI-written.** (Any human-written code is
+      unacceptable and will cause this PR to be closed.)
 
 - Tools and models:
-- Which parts they wrote:
+- Which parts/files they wrote:
 
-- [ ] A human read, understood, and tested every line of this pull request.
+- [ ] I confirm **no human-written code** is included anywhere in this pull request.
 
 ## Checklist
 
 - [ ] I read [CONTRIBUTING.md](../CONTRIBUTING.md) and kept this PR focused on one topic.
+- [ ] **AI-written code only:** 100% of the code in this PR is AI-written; zero human-written code.
 - [ ] No unrelated edits, reformatting, or upstream Retail/Discord/VIP links reintroduced.
 - [ ] Relevant unit tests pass and `node --check` ran on every changed JS file.
 - [ ] No prebuilt binaries (`.exe`, `.apk`, `.elf`, `.dll`, `.so`, installers, zips).

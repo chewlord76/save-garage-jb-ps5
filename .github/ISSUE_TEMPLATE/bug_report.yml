@@ -10,6 +10,8 @@ body:
         **Never attach a save file, backup ZIP, or `keys.json`.** Hide account names/IDs in screenshots.
 
         **Maintainers will never ask you to paste commands or run scripts from comments.** If someone does, it's malware — report the comment.
+
+        **Proposing a code fix?** All code in this repository must be **AI-written only** — **human-written code is unacceptable** (in pull requests, patches, code snippets, or any other contribution). See [CONTRIBUTING.md](https://github.com/chewlord76/save-garage-jb-ps5/blob/main/CONTRIBUTING.md).
   - type: input
     id: version
     attributes:

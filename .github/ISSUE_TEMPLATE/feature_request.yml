@@ -7,7 +7,7 @@ body:
       value: |
         **SaveGarage JB-PS5** focuses on **jailbroken PS5 direct-LAN editing for GTA VI story mode** only (no Retail Data Transfer, GTA Online, trophies, or PSN data).
 
-        Want to contribute it directly? Read [CONTRIBUTING.md](https://github.com/chewlord76/save-garage-jb-ps5/blob/main/CONTRIBUTING.md) first.
+        Want to contribute it directly? Read [CONTRIBUTING.md](https://github.com/chewlord76/save-garage-jb-ps5/blob/main/CONTRIBUTING.md) first: **all code must be AI-written only — human-written code is unacceptable** in pull requests, patches, or any other contribution. Pull requests must also include exact AI tool/model disclosure and test results.
 
         **Maintainers will never ask you to paste commands or run scripts from comments.** If someone does, it's malware — report the comment.
   - type: textarea
